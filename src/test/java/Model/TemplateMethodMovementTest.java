@@ -180,8 +180,20 @@ public class TemplateMethodMovementTest {
         GameState g = new GameState(List.of(RED, GREEN), firstSeat());
         Piece red = piece(g, RED, 0);
         Piece green = piece(g, GREEN, 0);
-        place(red, 5);
-        place(green, 47);                  // index 8
+
+        // Choose an unprotected square for the capture test.
+        int targetIndex = java.util.stream.IntStream
+                .rangeClosed(3, 11)
+                .filter(i -> !g.isProtectedSquare(
+                        new EasyBoard().getSharedTrackCell(i)))
+                .findFirst()
+                .orElseThrow();
+
+        // Red will land on Green after moving 3 steps.
+        place(red, targetIndex - 3);
+        place(green, 39 + targetIndex);
+
+
 
         MoveResult result = new LoggedMove(g, new ArrayList<>(), 3, false)
                 .execute(red);             // red lands on index 8
@@ -242,26 +254,51 @@ public class TemplateMethodMovementTest {
         assertEquals(List.of("place", "capture", "record"), g.calls);
     }
 
-    @Test
-    void forwardAndBackwardLandingsCaptureThroughTheSameSharedStep() {
-        SpyGame g = new SpyGame();
-        Piece red = piece(g, RED, 0);
-        Piece green = piece(g, GREEN, 0);
-        place(red, 5);
-        place(green, 47);                  // index 8
 
-        g.recordRoll(RED, 3);
-        g.movePiece(RED, red);             // forward capture
-        assertEquals(State.CASTLE, green.getState());
+@Test
+void forwardAndBackwardLandingsCaptureThroughTheSameSharedStep() {
 
-        place(green, 4);                   // index 17
-        place(red, 20);
-        g.calls.clear();
-        g.moveBackward(red, 3);            // backward capture
+    SpyGame g = new SpyGame();
+    Piece red = piece(g, RED, 0);
+    Piece green = piece(g, GREEN, 0);
+    EasyBoard board = new EasyBoard();
 
-        assertEquals(State.CASTLE, green.getState());
-        assertEquals(List.of("place", "capture", "record"), g.calls);
-    }
+    // Find an unprotected square for forward capture.
+    int forwardTarget = java.util.stream.IntStream
+            .rangeClosed(3, 11)
+            .filter(i -> !g.isProtectedSquare(
+                    board.getSharedTrackCell(i)))
+            .findFirst()
+            .orElseThrow();
+
+    place(red, forwardTarget - 3);
+    place(green, 39 + forwardTarget);
+
+    g.recordRoll(RED, 3);
+    g.movePiece(RED, red);
+
+    assertEquals(State.CASTLE, green.getState());
+
+    // Find an unprotected square for backward capture.
+    int backwardTarget = java.util.stream.IntStream
+            .rangeClosed(14, 23)
+            .filter(i -> !g.isProtectedSquare(
+                    board.getSharedTrackCell(i)))
+            .findFirst()
+            .orElseThrow();
+
+    place(green, backwardTarget - 13);
+    place(red, backwardTarget + 3);
+
+    g.calls.clear();
+    g.moveBackward(red, 3);
+
+    assertEquals(State.CASTLE, green.getState());
+    assertEquals(
+            List.of("place", "capture", "record"),
+            g.calls);
+}
+
 
     @Test
     void aBackwardMoveThatChangesNothingSkipsPlacingAndCapture() {

@@ -236,4 +236,43 @@ public class SpecialSquarePlacementStrategyTest {
                 safe.size() + questions.size() + surprise.size(),
                 combined.size());
     }
+
+@Test
+void testEasyHasFourValidSafeSquares() {
+
+    EasyBoard board = new EasyBoard();
+    GameBoardTopology topology =
+            new GameBoardTopology(GameDifficulty.EASY);
+
+    Set<BoardCell> safeSquares =
+            topology.getSafeSquares();
+
+    // Easy must have exactly 4 Safe squares.
+    assertEquals(4, safeSquares.size());
+
+    for (BoardCell safe : safeSquares) {
+
+        // Safe squares must belong to the shared track.
+        assertTrue(board.getSharedTrackCells().contains(safe));
+
+        // Safe squares must protect pieces from capture.
+        assertTrue(topology.isProtectedSquare(safe));
+
+        // Starts and arrows are fixed, not random Safe squares.
+        for (GameSetup.PlayerColor color :
+                GameSetup.PlayerColor.values()) {
+
+            BoardCell start = board.getSharedTrackCell(
+                    board.getStartSquare(color));
+
+            assertNotEquals(start, safe);
+            assertNotEquals(board.getArrowSquare(color), safe);
+        }
+    }
+
+    // Easy must not contain Question or Surprise squares.
+    assertTrue(topology.getQuestionSquares().isEmpty());
+    assertTrue(topology.getSurpriseSquares().isEmpty());
+}
+
 }

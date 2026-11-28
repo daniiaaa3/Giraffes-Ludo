@@ -58,11 +58,36 @@ public final class GameBoardTopology {
 
         switch (difficulty) {
 
-            case EASY -> {
-                for (PlayerColor color : PlayerColor.values()) {
-                    paths.put(color, createEasyPath(easyBoard, color));
-                }
-            }
+
+case EASY -> {
+
+    for (PlayerColor color : PlayerColor.values()) {
+        paths.put(color, createEasyPath(easyBoard, color));
+    }
+
+    // Fixed starting squares and arrows cannot be Safe squares.
+    Set<BoardCell> fixedSquares = new HashSet<>();
+
+    for (PlayerColor color : PlayerColor.values()) {
+
+        fixedSquares.add(easyBoard.getSharedTrackCell(
+                easyBoard.getStartSquare(color)));
+
+        fixedSquares.add(easyBoard.getArrowSquare(color));
+    }
+
+    // Place exactly 4 random Safe squares on the shared track.
+    safes = new RandomSpecialSquarePlacementStrategy()
+            .place(
+                    easyBoard.getSharedTrackCells(),
+                    fixedSquares,
+                    4,  // Safe squares
+                    0,  // Question squares
+                    0   // Surprise squares
+            )
+            .safeSquares();
+}
+
 
             case MEDIUM -> {
                 MediumBoard board = new MediumBoard();
