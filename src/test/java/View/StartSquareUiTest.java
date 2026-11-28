@@ -63,10 +63,27 @@ public class StartSquareUiTest {
                         color + " # is on its own start square");
             }
 
-            assertTrue(FxSupport.find(f.boardView(), n ->
-                    n instanceof Label l && l.getText() != null
-                            && (l.getText().contains("★") || l.getText().contains("☆"))).isEmpty(),
-                    "no star symbols are used for start squares");
+
+List<Node> safeMarkers = FxSupport.find(f.boardView(),
+        n -> n instanceof Label
+                && "safe-marker".equals(n.getUserData()));
+
+assertEquals(4, safeMarkers.size(),
+        "Easy must display exactly 4 Safe stars");
+
+for (Node marker : safeMarkers) {
+
+    BoardCell where = cellOf(marker.getParent());
+
+    assertTrue(
+            f.state.getBoardTopology()
+                    .getSafeSquares().contains(where));
+
+    for (PlayerColor color : PlayerColor.values()) {
+        assertNotEquals(expectedStart(color), where);
+    }
+}
+
         });
     }
 
