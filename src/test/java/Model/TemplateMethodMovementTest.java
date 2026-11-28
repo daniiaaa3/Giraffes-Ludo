@@ -193,7 +193,7 @@ public class TemplateMethodMovementTest {
         place(red, targetIndex - 3);
         place(green, 39 + targetIndex);
 
-    
+
 
         MoveResult result = new LoggedMove(g, new ArrayList<>(), 3, false)
                 .execute(red);             // red lands on index 8
