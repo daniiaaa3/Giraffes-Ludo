@@ -47,7 +47,7 @@ public class StartSquareUiTest {
     }
 
     @Test
-    void fourHashMarkersSitOnTheFourStartSquaresAndNoStarsRemain() throws Exception {
+    void fourHashMarkersAndFourSafeStarsAreDisplayedCorrectly() throws Exception {
         GameplayFixture f = new GameplayFixture(1, 4);
 
         FxSupport.fx(() -> {
