@@ -549,6 +549,33 @@ public class EasyBoardView extends StackPane {
 
         lastState = gameState;
 
+        // Remove previous Safe markers.
+        for (StackPane[] row : cells) {
+            for (StackPane cell : row) {
+                cell.getChildren().removeIf(
+                        node -> "safe-marker".equals(node.getUserData())
+                );
+            }
+        }
+
+        // Display the four random Safe squares.
+        for (BoardCell safe :
+                gameState.getBoardTopology().getSafeSquares()) {
+
+            Label marker = new Label("★");
+            marker.setUserData("safe-marker");
+            marker.setMouseTransparent(true);
+
+            marker.setFont(Font.font(
+                    "Segoe UI", FontWeight.BOLD, 24));
+
+            marker.setTextFill(Color.web("#D49C23"));
+
+            cells[safe.row()][safe.col()]
+                    .getChildren().add(marker);
+        }
+
+
         // Remove previous pieces, preserving arrows.
         for (StackPane[] row : cells) {
             for (StackPane cell : row) {

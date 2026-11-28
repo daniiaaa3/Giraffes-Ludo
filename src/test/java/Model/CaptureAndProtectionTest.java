@@ -73,76 +73,156 @@ public class CaptureAndProtectionTest {
 
     // ---------- capture (FR-5.4) ----------
 
-    @Test
-    void landingOnASingleOpponentOnAnUnprotectedSquareCapturesIt() {
-        GameState g = game(RED, GREEN);
-        Piece red = piece(g, RED, 0);
-        Piece green = piece(g, GREEN, 0);
-        place(red, 5);              // track index 5
-        place(green, 47);           // (13 + 47) % 52 = 8
 
-        Outcome outcome = play(g, RED, 3, red);   // red lands on 8
+@Test
+void landingOnASingleOpponentOnAnUnprotectedSquareCapturesIt() {
 
-        assertEquals(Outcome.TURN_PASSED, outcome);
-        assertEquals(8, red.getProgress());
-        assertInCastle(green);
-        assertEquals(g.getBoardCell(red),
-                Optional.of(new EasyBoard().getSharedTrackCell(8)));
-    }
+    GameState g = game(RED, GREEN);
+    EasyBoard board = new EasyBoard();
 
-    @Test
-    void capturedPieceCanBeReleasedAgainWithASix() {
-        GameState g = game(RED, GREEN);
-        Piece red = piece(g, RED, 0);
-        Piece green = piece(g, GREEN, 0);
-        place(red, 5);
-        place(green, 47);
-        play(g, RED, 3, red);
+    int target = java.util.stream.IntStream
+            .rangeClosed(3, 10)
+            .filter(i -> !g.isProtectedSquare(
+                    board.getSharedTrackCell(i)))
+            .findFirst()
+            .orElseThrow();
 
-        assertEquals(GREEN, g.getActivePlayer());
-        assertEquals(Outcome.MOVE_REQUIRED, g.recordRoll(GREEN, 6));
-        assertTrue(g.getLegalPieces(GREEN, 6).contains(green));
-    }
+    Piece red = piece(g, RED, 0);
+    Piece green = piece(g, GREEN, 0);
 
-    @Test
-    void captureGivesNoExtraRollByItself() {
-        GameState g = game(RED, GREEN);
-        Piece red = piece(g, RED, 0);
-        place(red, 5);
-        place(piece(g, GREEN, 0), 47);
+    place(red, target - 3);
+    place(green, 39 + target);
 
-        assertEquals(Outcome.TURN_PASSED, play(g, RED, 3, red));
-        assertEquals(GREEN, g.getActivePlayer());
-    }
+    Outcome outcome = play(g, RED, 3, red);
 
-    @Test
-    void aSixThatCapturesStillGivesItsNormalBonusRoll() {
-        GameState g = game(RED, GREEN);
-        Piece red = piece(g, RED, 0);
-        Piece green = piece(g, GREEN, 0);
-        place(red, 5);
-        place(green, 50);           // (13 + 50) % 52 = 11
+    assertEquals(Outcome.TURN_PASSED, outcome);
+    assertEquals(target, red.getProgress());
+    assertInCastle(green);
+    assertEquals(g.getBoardCell(red),
+            Optional.of(board.getSharedTrackCell(target)));
+}
 
-        Outcome outcome = play(g, RED, 6, red);   // red lands on 11
 
-        assertEquals(Outcome.BONUS_ROLL, outcome);
-        assertInCastle(green);
-        assertEquals(RED, g.getActivePlayer());
-    }
+@Test
+void capturedPieceCanBeReleasedAgainWithASix() {
 
-    @Test
-    void captureWorksAcrossTheWrapAroundOfTheSharedTrack() {
-        GameState g = game(GREEN, RED);
-        Piece green = piece(g, GREEN, 0);
-        Piece red = piece(g, RED, 0);
-        place(green, 36);           // index 49
-        place(red, 1);              // index 1
+    GameState g = game(RED, GREEN);
+    EasyBoard board = new EasyBoard();
 
-        play(g, GREEN, 4, green);   // 49 + 4 = 53 -> index 1
+    // Choose an unprotected square for capture.
+    int target = java.util.stream.IntStream
+            .rangeClosed(3, 11)
+            .filter(i -> !g.isProtectedSquare(
+                    board.getSharedTrackCell(i)))
+            .findFirst()
+            .orElseThrow();
 
-        assertEquals(40, green.getProgress());
-        assertInCastle(red);
-    }
+    Piece red = piece(g, RED, 0);
+    Piece green = piece(g, GREEN, 0);
+
+    place(red, target - 3);
+    place(green, 39 + target);
+
+    // Red captures Green.
+    play(g, RED, 3, red);
+    assertInCastle(green);
+
+    // Green must be able to leave the castle again.
+    assertEquals(GREEN, g.getActivePlayer());
+    assertEquals(Outcome.MOVE_REQUIRED,
+            g.recordRoll(GREEN, 6));
+
+    assertTrue(g.getLegalPieces(GREEN, 6)
+            .contains(green));
+}
+
+
+
+@Test
+void captureGivesNoExtraRollByItself() {
+
+    GameState g = game(RED, GREEN);
+    EasyBoard board = new EasyBoard();
+
+    // Choose an unprotected square.
+    int target = java.util.stream.IntStream
+            .rangeClosed(3, 11)
+            .filter(i -> !g.isProtectedSquare(
+                    board.getSharedTrackCell(i)))
+            .findFirst()
+            .orElseThrow();
+
+    Piece red = piece(g, RED, 0);
+    Piece green = piece(g, GREEN, 0);
+
+    place(red, target - 3);
+    place(green, 39 + target);
+
+    // Capturing with a roll of 3 does not grant an extra turn.
+    assertEquals(Outcome.TURN_PASSED,
+            play(g, RED, 3, red));
+
+    assertInCastle(green);
+    assertEquals(GREEN, g.getActivePlayer());
+}
+
+
+@Test
+void aSixThatCapturesStillGivesItsNormalBonusRoll() {
+
+    GameState g = game(RED, GREEN);
+    EasyBoard board = new EasyBoard();
+
+    // Choose an unprotected square for capture.
+    int target = java.util.stream.IntStream
+            .rangeClosed(6, 11)
+            .filter(i -> !g.isProtectedSquare(
+                    board.getSharedTrackCell(i)))
+            .findFirst()
+            .orElseThrow();
+
+    Piece red = piece(g, RED, 0);
+    Piece green = piece(g, GREEN, 0);
+
+    // Red lands on Green after rolling 6.
+    place(red, target - 6);
+    place(green, 39 + target);
+
+    Outcome outcome = play(g, RED, 6, red);
+
+    assertEquals(Outcome.BONUS_ROLL, outcome);
+    assertInCastle(green);
+    assertEquals(RED, g.getActivePlayer());
+}
+
+
+
+@Test
+void captureWorksAcrossTheWrapAroundOfTheSharedTrack() {
+
+    GameState g = game(GREEN, RED);
+    EasyBoard board = new EasyBoard();
+
+    // Choose an unprotected square after track wrap-around.
+    int target = java.util.stream.IntStream
+            .rangeClosed(1, 5)
+            .filter(i -> !g.isProtectedSquare(
+                    board.getSharedTrackCell(i)))
+            .findFirst()
+            .orElseThrow();
+
+    Piece green = piece(g, GREEN, 0);
+    Piece red = piece(g, RED, 0);
+
+    place(green, 38); // Shared-track index 51
+    place(red, target);
+
+    play(g, GREEN, target + 1, green);
+
+    assertEquals(39 + target, green.getProgress());
+    assertInCastle(red);
+}
+
 
     @Test
     void anotherColorsArrowSquareIsARegularSquare() {
@@ -157,24 +237,39 @@ public class CaptureAndProtectionTest {
         assertInCastle(red);
     }
 
-    @Test
-    void onlyThePieceOnTheLandingSquareIsCaptured() {
-        GameState g = game(RED, GREEN, BLUE);
-        Piece red = piece(g, RED, 0);
-        Piece green = piece(g, GREEN, 0);
-        Piece blue = piece(g, BLUE, 0);
-        place(red, 5);
-        place(green, 47);           // index 8
-        place(blue, 22);            // (39 + 22) % 52 = 9
 
-        play(g, RED, 3, red);
+@Test
+void onlyThePieceOnTheLandingSquareIsCaptured() {
 
-        assertInCastle(green);
-        assertEquals(22, blue.getProgress());
-        assertEquals(State.TRACK, blue.getState());
-        assertEquals(Optional.of(green),
-                g.getLastMoveResult().orElseThrow().captured());
-    }
+    GameState g = game(RED, GREEN, BLUE);
+    EasyBoard board = new EasyBoard();
+
+    int target = java.util.stream.IntStream
+            .rangeClosed(3, 10)
+            .filter(i -> !g.isProtectedSquare(
+                    board.getSharedTrackCell(i)))
+            .findFirst()
+            .orElseThrow();
+
+    Piece red = piece(g, RED, 0);
+    Piece green = piece(g, GREEN, 0);
+    Piece blue = piece(g, BLUE, 0);
+
+    place(red, target - 3);
+    place(green, 39 + target);
+    place(blue, target + 14);
+
+    play(g, RED, 3, red);
+
+    assertEquals(target, red.getProgress());
+    assertInCastle(green);
+    assertEquals(target + 14, blue.getProgress());
+    assertEquals(State.TRACK, blue.getState());
+
+    assertEquals(Optional.of(green),
+            g.getLastMoveResult().orElseThrow().captured());
+}
+
 
     @Test
     void passingOverAnOpponentDoesNotCaptureIt() {
@@ -273,8 +368,24 @@ public class CaptureAndProtectionTest {
         GameState g = game(RED, GREEN);
         EasyBoard board = new EasyBoard();
 
-        assertFalse(g.isProtectedSquare(board.getSharedTrackCell(5)));
-        assertFalse(g.isProtectedSquare(board.getSharedTrackCell(8)));
+
+for (int i = 0; i < EasyBoard.TRACK_SIZE; i++) {
+
+    BoardCell cell = board.getSharedTrackCell(i);
+
+    boolean isStart = board.isProtectedStartSquare(i);
+    boolean isArrow = board.isArrowSquare(
+            cell.row(), cell.col());
+    boolean isSafe = g.getBoardTopology()
+            .getSafeSquares().contains(cell);
+
+    // Ordinary squares must not be protected.
+    if (!isStart && !isArrow && !isSafe) {
+        assertFalse(g.isProtectedSquare(cell),
+                "Ordinary square " + i);
+    }
+}
+
 
         for (PlayerColor color : PlayerColor.values()) {
             BoardCell arrow = board.getArrowSquare(color);
@@ -413,4 +524,56 @@ public class CaptureAndProtectionTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new MoveResult(piece(g, RED, 0), 0, 1, null));
     }
+
+@Test
+void randomEasySafeSquarePreventsCapture() {
+
+    GameState g = game(RED, GREEN);
+
+    // Find a random Safe square reachable by both players.
+    BoardCell safe = g.getBoardTopology()
+            .getSafeSquares()
+            .stream()
+            .filter(cell ->
+                    g.getBoardTopology()
+                            .getPlayerPath(PlayerColor.RED)
+                            .indexOf(cell) > 0
+                    &&
+                    g.getBoardTopology()
+                            .getPlayerPath(PlayerColor.GREEN)
+                            .contains(cell))
+            .findFirst()
+            .orElseThrow();
+
+    int redProgress = g.getBoardTopology()
+            .getPlayerPath(PlayerColor.RED)
+            .indexOf(safe);
+
+    int greenProgress = g.getBoardTopology()
+            .getPlayerPath(PlayerColor.GREEN)
+            .indexOf(safe);
+
+    Piece red = piece(g, RED, 0);
+    Piece green = piece(g, GREEN, 0);
+
+    // Green is already on the Safe square.
+    place(green, greenProgress);
+
+    // Red is one step before the Safe square.
+    place(red, redProgress - 1);
+
+    // Red moves onto Green's square.
+    g.moveForward(red, 1);
+
+    assertTrue(g.isProtectedSquare(safe));
+    assertEquals(redProgress, red.getProgress());
+
+    // Green must not be captured.
+    assertEquals(State.TRACK, green.getState());
+    assertEquals(greenProgress, green.getProgress());
+
+    assertTrue(g.getLastMoveResult()
+            .orElseThrow().captured().isEmpty());
+}
+
 }

@@ -219,20 +219,33 @@ public class EffectForwardMoveTest {
 
     // ---------- capture and protected squares ----------
 
-    @Test
-    void landingOnASingleOpponentOnAnUnprotectedSquareCapturesIt() {
-        GameState g = game();
-        Piece red = piece(g, RED, 0);
-        Piece green = piece(g, GREEN, 0);
-        place(red, 5);
-        place(green, 47);                   // index 8
 
-        MoveResult result = g.moveForward(red, 3);
+@Test
+void landingOnASingleOpponentOnAnUnprotectedSquareCapturesIt() {
 
-        assertEquals(8, red.getProgress());
-        assertInCastle(green);
-        assertEquals(Optional.of(green), result.captured());
-    }
+    GameState g = game();
+    EasyBoard board = new EasyBoard();
+
+    int target = java.util.stream.IntStream
+            .rangeClosed(3, 11)
+            .filter(i -> !g.isProtectedSquare(
+                    board.getSharedTrackCell(i)))
+            .findFirst()
+            .orElseThrow();
+
+    Piece red = piece(g, RED, 0);
+    Piece green = piece(g, GREEN, 0);
+
+    place(red, target - 3);
+    place(green, 39 + target);
+
+    MoveResult result = g.moveForward(red, 3);
+
+    assertEquals(target, red.getProgress());
+    assertInCastle(green);
+    assertEquals(Optional.of(green), result.captured());
+}
+
 
     @Test
     void passingAnOpponentDoesNotCaptureIt() {

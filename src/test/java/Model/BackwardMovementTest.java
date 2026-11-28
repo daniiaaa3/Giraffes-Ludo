@@ -216,20 +216,34 @@ public class BackwardMovementTest {
 
     // ---------- FR-5.4: capture on a backward landing ----------
 
-    @Test
-    void landingBackwardOnASingleOpponentCapturesIt() {
-        GameState g = game();
-        Piece red = piece(g, RED, 0);
-        Piece green = piece(g, GREEN, 0);
-        place(red, 20);
-        place(green, 4);         // (13 + 4) % 52 = 17
 
-        MoveResult result = g.moveBackward(red, 3);   // red -> 17
+@Test
+void landingBackwardOnASingleOpponentCapturesIt() {
 
-        assertEquals(17, red.getProgress());
-        assertInCastle(green);
-        assertEquals(Optional.of(green), result.captured());
-    }
+    GameState g = game();
+    Piece red = piece(g, RED, 0);
+    Piece green = piece(g, GREEN, 0);
+    EasyBoard board = new EasyBoard();
+
+    // Find an unprotected square for backward capture.
+    int target = java.util.stream.IntStream
+            .rangeClosed(14, 40)
+            .filter(i -> !g.isProtectedSquare(
+                    board.getSharedTrackCell(i)))
+            .findFirst()
+            .orElseThrow();
+
+    // Red moves 3 steps backward onto Green.
+    place(red, target + 3);
+    place(green, target - 13);
+
+    MoveResult result = g.moveBackward(red, 3);
+
+    assertEquals(target, red.getProgress());
+    assertInCastle(green);
+    assertEquals(Optional.of(green), result.captured());
+}
+
 
     @Test
     void backwardCaptureWorksAcrossTheWrapAroundOfTheTrack() {
@@ -447,19 +461,36 @@ public class BackwardMovementTest {
         assertEquals(24, red.getProgress());
     }
 
-    @Test
-    void forwardMovementAndCaptureStillWorkAfterABackwardMove() {
-        GameState g = game();
-        Piece red = piece(g, RED, 0);
-        Piece green = piece(g, GREEN, 0);
-        place(red, 10);
-        place(green, 47);        // index 8
 
-        g.moveBackward(red, 3);              // red 10 -> 7
-        g.recordRoll(RED, 1);
-        g.movePiece(RED, red);               // red 7 -> 8, captures
+@Test
+void forwardMovementAndCaptureStillWorkAfterABackwardMove() {
 
-        assertEquals(8, red.getProgress());
-        assertInCastle(green);
-    }
+    GameState g = game();
+    EasyBoard board = new EasyBoard();
+
+    int target = java.util.stream.IntStream
+            .rangeClosed(4, 11)
+            .filter(i -> !g.isProtectedSquare(
+                    board.getSharedTrackCell(i)))
+            .findFirst()
+            .orElseThrow();
+
+    Piece red = piece(g, RED, 0);
+    Piece green = piece(g, GREEN, 0);
+
+    // Move backward, then forward onto an opponent.
+    place(red, target + 2);
+    place(green, 39 + target);
+
+    g.moveBackward(red, 3);
+
+    assertEquals(target - 1, red.getProgress());
+
+    g.recordRoll(RED, 1);
+    g.movePiece(RED, red);
+
+    assertEquals(target, red.getProgress());
+    assertInCastle(green);
+}
+
 }
