@@ -339,10 +339,12 @@ public final class AdvancedBoardView extends StackPane {
                 case HARD -> Color.web("#A23F4B");
             };
         } else if (topology.getSurpriseSquares().contains(position)) {
-            symbol = "★";
+            // A gift distinguishes Surprise from Safe, not just by color.
+            symbol = "🎁";
             textColor = Color.web("#9D498A");
         } else if (topology.getSafeSquares().contains(position)) {
-            symbol = "S";
+            // A green star identifies a protected Safe square.
+            symbol = "★";
             textColor = Color.web("#267651");
         } else if (arrowColor != null) {
             symbol = "➜";
@@ -353,7 +355,10 @@ public final class AdvancedBoardView extends StackPane {
 
         Label marker = new Label(symbol);
         marker.setMouseTransparent(true);
-        marker.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD,
+        // Prefer the system emoji font for the gift; other symbols keep the
+        // same typography as the rest of the board.
+        String fontFamily = "🎁".equals(symbol) ? "Segoe UI Emoji" : "Segoe UI";
+        marker.setFont(Font.font(fontFamily, FontWeight.EXTRA_BOLD,
                 Math.max(12, cellSize * 0.55)));
         marker.setTextFill(textColor);
         if (starts.containsKey(position)) {
