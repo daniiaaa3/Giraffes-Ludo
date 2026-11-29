@@ -1,10 +1,12 @@
 package Controller;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import Model.BoostDiceCreator;
 import Model.GameDifficulty;
 import Model.GameSetup.PlayerEntry;
 import Model.GameState;
+import Model.MoveResult;
 import Model.Piece;
 import Model.QuestionDifficulty;
 import Model.QuestionEngine;
@@ -41,6 +43,11 @@ public class GameplayController {
     // loading the question bank for Easy games and ordinary UI tests.
     private QuestionDialog questionDialog;
     private boolean questionInProgress;
+
+    // Preserve capture notifications until the piece animation and any
+    // chained question effects have finished. Normal turn feedback would
+    // otherwise overwrite the capture message immediately.
+    private final List<String> pendingCaptureMessages = new ArrayList<>();
     /** Original constructor retained for existing tests and launchers. */
     public GameplayController(GameplayView view, GameState gameState,
             StepsDice dice) {
@@ -119,7 +126,17 @@ public class GameplayController {
         // the active player before the piece animation is over.
         PlayerEntry mover = gameState.getActivePlayer();
         int fromProgress = piece.getProgress();
+        pendingCaptureMessages.clear();
         Outcome outcome = gameState.movePiece(mover, piece);
+
+        // The model has already resolved a possible capture here.
+        // Read its actual MoveResult instead of rechecking board positions.
+        gameState.getLastMoveResult()
+                .filter(result -> result.piece() == piece
+                        && result.fromProgress() == fromProgress
+                        && result.toProgress() == piece.getProgress())
+                .ifPresent(result -> rememberCapture(result, mover));
+
         view.setSelectablePieces(List.of());
         view.setRollEnabled(false);
         view.animatePieceMove(gameState, piece, fromProgress,
@@ -168,19 +185,16 @@ public class GameplayController {
                 return;
             }
             int fromProgress = piece.getProgress();
-            gameState.applyQuestionEffect(
+            MoveResult questionMove = gameState.applyQuestionEffect(
                     piece, result.get().getMovementSteps());
+            rememberCapture(questionMove, mover);
             int toProgress = piece.getProgress();
-            if (toProgress > fromProgress) {
-                // Existing piece animation supports forward movement.
+            if (toProgress != fromProgress) {
+                // Both forward rewards and backward penalties animate one
+                // square at a time. Only then inspect the new landing.
                 view.animatePieceMove(gameState, piece, fromProgress,
                         () -> checkQuestionLanding(
                                 piece, mover, originalMoveOutcome));
-            } else if (toProgress < fromProgress) {
-                // Backward movement is supported by the model, but the board
-                // does not yet provide a backward animation. Render at once.
-                view.updateBoard(gameState);
-                checkQuestionLanding(piece, mover, originalMoveOutcome);
             } else {
                 // Exact-finish rule may prevent a forward question bonus;
                 // an unchanged square is NOT a fresh landing.
@@ -197,6 +211,29 @@ public class GameplayController {
         handleOutcome(originalMoveOutcome);
         questionInProgress = false;
         refreshView();
+
+        // Show capture feedback last so it remains visible after the normal
+        // turn message and after any educational question dialogs.
+        if (!pendingCaptureMessages.isEmpty()) {
+            view.showGameMessage(String.join(" | ", pendingCaptureMessages));
+            pendingCaptureMessages.clear();
+        }
+    }
+
+    /** Records a capture that was confirmed by the Model. */
+    private void rememberCapture(MoveResult move, PlayerEntry mover) {
+        if (move == null || !move.isCapture()) {
+            return;
+        }
+        Piece victim = move.captured().orElseThrow();
+        String victimName = gameState.getPlayers().stream()
+                .filter(player -> player.color() == victim.getColor())
+                .map(PlayerEntry::name)
+                .findFirst()
+                .orElse(victim.getColor().name());
+        pendingCaptureMessages.add(
+                "Capture! " + mover.name() + " sent "
+                + victimName + "'s piece back to the castle");
     }
     /** Preserves Iteration 1 feedback and extra-roll logic. */
     private void handleRollOutcome(Outcome outcome, PlayerEntry roller,
