@@ -515,13 +515,22 @@ public final class AdvancedBoardView extends StackPane {
         if (animating) return;
 
         List<BoardCell> path = new ArrayList<>();
+        // Shared forward/backward animation path, based on model progress.
+        int toProgress = piece.getProgress();
         if (fromProgress < 0) {
             path.add(castleCell(piece));
-        }
-        for (int progress = Math.max(0, fromProgress);
-                progress <= piece.getProgress(); progress++) {
-            path.add(state.getBoardCellAt(
-                    piece.getColor(), progress).orElseThrow());
+            for (int progress = 0; progress <= toProgress; progress++) {
+                path.add(state.getBoardCellAt(
+                        piece.getColor(), progress).orElseThrow());
+            }
+        } else if (toProgress >= 0) {
+            int direction = toProgress < fromProgress ? -1 : 1;
+            for (int progress = fromProgress;
+                    direction > 0 ? progress <= toProgress : progress >= toProgress;
+                    progress += direction) {
+                path.add(state.getBoardCellAt(
+                        piece.getColor(), progress).orElseThrow());
+            }
         }
         if (path.size() < 2) {
             renderPieces(state);

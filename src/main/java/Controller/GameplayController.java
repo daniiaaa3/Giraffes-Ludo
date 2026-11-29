@@ -189,16 +189,12 @@ public class GameplayController {
                     piece, result.get().getMovementSteps());
             rememberCapture(questionMove, mover);
             int toProgress = piece.getProgress();
-            if (toProgress > fromProgress) {
-                // Existing piece animation supports forward movement.
+            if (toProgress != fromProgress) {
+                // Both forward rewards and backward penalties animate one
+                // square at a time. Only then inspect the new landing.
                 view.animatePieceMove(gameState, piece, fromProgress,
                         () -> checkQuestionLanding(
                                 piece, mover, originalMoveOutcome));
-            } else if (toProgress < fromProgress) {
-                // Backward movement is supported by the model, but the board
-                // does not yet provide a backward animation. Render at once.
-                view.updateBoard(gameState);
-                checkQuestionLanding(piece, mover, originalMoveOutcome);
             } else {
                 // Exact-finish rule may prevent a forward question bonus;
                 // an unchanged square is NOT a fresh landing.
