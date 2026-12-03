@@ -4,18 +4,25 @@ package View;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Random;
 
 import Controller.GameSetupController;
 import Controller.GameplayController;
 import Controller.MainMenuController;
+import Controller.QuestionManagementController;
+
 import Model.AdminAuthenticationService;
 import Model.GameDifficulty;
 import Model.GameSetup;
 import Model.GameSetup.PlayerEntry;
 import Model.GameState;
+import Model.QuestionBankStorage;
+import Model.QuestionManagementService;
+import Model.QuestionRepository;
 import Model.StepsDice;
+
 import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
@@ -26,7 +33,8 @@ import javafx.stage.Stage;
  * Entry point and screen navigation for Giraffes Ludo.
  *
  * Iteration 2: Supports Easy, Medium and Hard gameplay.
- * Iteration 3: Adds administrator login navigation.
+ * Iteration 3: Adds administrator login and protected
+ * Question Management navigation.
  */
 public class LudoApplication extends Application {
 
@@ -34,6 +42,7 @@ public class LudoApplication extends Application {
 
     @Override
     public void start(Stage primaryStage) {
+
         loadOptionalFonts();
 
         Scene scene = new Scene(
@@ -74,6 +83,7 @@ public class LudoApplication extends Application {
         };
 
         for (String file : files) {
+
             try (InputStream in = LudoApplication.class
                     .getResourceAsStream(
                             "/fonts/" + file + ".ttf")) {
@@ -104,8 +114,7 @@ public class LudoApplication extends Application {
     }
 
     /**
-     * Displays the administrator login within
-     * the existing application window.
+     * Displays administrator login in the same window.
      */
     private void showAdminLogin(Scene scene) {
 
@@ -122,14 +131,20 @@ public class LudoApplication extends Application {
 
             if (success) {
 
-                view.showSuccess(
-                        "Login successful! "
-                        + "Administrator access granted.");
-
                 view.clearPassword();
 
-                // The protected Question Management screen
-                // will be connected in the next step.
+                try {
+                    showQuestionManagement(
+                            scene, authentication);
+
+                } catch (RuntimeException ex) {
+
+                    authentication.logout();
+
+                    view.showError(
+                            "Unable to open Question Management: "
+                            + ex.getMessage());
+                }
 
             } else {
 
@@ -146,6 +161,47 @@ public class LudoApplication extends Application {
 
             showMainMenu(scene);
         });
+
+        scene.setRoot(view.getRoot());
+    }
+
+    /**
+     * Opens the protected Question Management screen.
+     *
+     * Uses writable storage outside the packaged JAR
+     * so administrator changes can persist.
+     */
+    private void showQuestionManagement(
+            Scene scene,
+            AdminAuthenticationService authentication) {
+
+        if (!authentication.isAuthenticated()) {
+            throw new SecurityException(
+                    "Administrator login is required.");
+        }
+
+        Path storagePath = Path.of(
+                System.getProperty("user.home"),
+                ".giraffes-ludo",
+                "questions.properties");
+
+        QuestionBankStorage storage =
+                new QuestionBankStorage(storagePath);
+
+        QuestionManagementService service =
+                new QuestionManagementService(
+                        authentication,
+                        new QuestionRepository(),
+                        storage);
+
+        QuestionManagementView view =
+                new QuestionManagementView();
+
+        new QuestionManagementController(
+                view,
+                service,
+                authentication,
+                () -> showMainMenu(scene));
 
         scene.setRoot(view.getRoot());
     }
@@ -205,8 +261,8 @@ public class LudoApplication extends Application {
     }
 
     /**
-     * Confirms whether a player wants to leave
-     * the current game.
+     * Confirms whether the player wants to leave
+     * an active game.
      */
     private void confirmReturnToMenu(
             Scene scene,
@@ -221,6 +277,7 @@ public class LudoApplication extends Application {
         boolean leaveGame;
 
         try {
+
             leaveGame = GameDialog.confirmLeaveGame(
                     scene.getWindow());
 

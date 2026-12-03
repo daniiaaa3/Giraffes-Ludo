@@ -1036,4 +1036,22 @@
 .admin-feedback-success {
     -fx-text-fill: #327B55;
 }
+/* ==========================================
+   QUESTION EDITOR SECTION CARDS
+   ========================================== */
 
+.admin-section-card {
+    -fx-background-color: rgba(255, 255, 255, 0.92);
+    -fx-background-radius: 22;
+    -fx-border-color: #F0D5E0;
+    -fx-border-radius: 22;
+    -fx-border-width: 1;
+    -fx-padding: 22;
+    -fx-effect: dropshadow(gaussian, rgba(103, 45, 76, 0.08), 16, 0.12, 0, 4);
+}
+
+.admin-section-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #5A2E45;
+}
