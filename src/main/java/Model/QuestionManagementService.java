@@ -1,14 +1,16 @@
 
 package Model;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * Manages educational questions for authenticated administrators.
- *
- * Persistence will be added in the next development stage.
+ * Supports optional persistent storage while enforcing question bank rules.
  */
 public final class QuestionManagementService {
 
@@ -16,20 +18,59 @@ public final class QuestionManagementService {
 
     private final AdminAuthenticationService authentication;
     private final List<Question> questions;
+    private final QuestionBankStorage storage;
 
+    /**
+     * Creates an in-memory question management service.
+     * Preserves compatibility with existing tests.
+     */
     public QuestionManagementService(
             AdminAuthenticationService authentication,
             QuestionRepository repository) {
 
-        this.authentication = Objects.requireNonNull(authentication);
+        this(authentication, repository, null);
+    }
+
+    /**
+     * Creates a question management service with optional persistence.
+     * Loads saved questions if a storage file already exists.
+     */
+    public QuestionManagementService(
+            AdminAuthenticationService authentication,
+            QuestionRepository repository,
+            QuestionBankStorage storage) {
+
+        this.authentication =
+                Objects.requireNonNull(authentication);
         Objects.requireNonNull(repository);
 
-        this.questions = new ArrayList<>(
-                repository.getAllQuestions());
+        this.storage = storage;
+
+        if (storage != null && storage.exists()) {
+            try {
+                this.questions =
+                        new ArrayList<>(storage.load());
+            } catch (IOException e) {
+                throw new UncheckedIOException(
+                        "Failed to load saved questions.", e);
+            }
+        } else {
+            this.questions = new ArrayList<>(
+                    repository.getAllQuestions());
+        }
+
+        validateQuestionBank();
+    }
+
+    /**
+     * Ensures the bank contains at least 30 questions,
+     * has questions at every difficulty, and has unique IDs.
+     */
+    private void validateQuestionBank() {
 
         if (questions.size() < MIN_QUESTIONS) {
             throw new IllegalStateException(
-                    "The question bank must contain at least 30 questions.");
+                    "At least 30 questions are required.");
         }
 
         for (QuestionDifficulty difficulty
@@ -40,8 +81,21 @@ public final class QuestionManagementService {
                         "Missing questions for " + difficulty);
             }
         }
+
+        long distinctIds = questions.stream()
+                .map(Question::getId)
+                .distinct()
+                .count();
+
+        if (distinctIds != questions.size()) {
+            throw new IllegalStateException(
+                    "Duplicate question IDs are not allowed.");
+        }
     }
 
+    /**
+     * Requires administrator authentication.
+     */
     private void requireAdmin() {
         if (!authentication.isAuthenticated()) {
             throw new SecurityException(
@@ -58,7 +112,7 @@ public final class QuestionManagementService {
     }
 
     /**
-     * Adds a new question with a unique ID.
+     * Adds a question with a unique ID.
      */
     public void addQuestion(Question question) {
         requireAdmin();
@@ -69,7 +123,7 @@ public final class QuestionManagementService {
                     "Question ID already exists.");
         }
 
-        questions.add(question);
+        applyAndSave(updated -> updated.add(question));
     }
 
     /**
@@ -95,7 +149,11 @@ public final class QuestionManagementService {
                             + "of a difficulty level.");
                 }
 
-                questions.set(i, updatedQuestion);
+                final int index = i;
+
+                applyAndSave(updated ->
+                        updated.set(index, updatedQuestion));
+
                 return;
             }
         }
@@ -105,7 +163,8 @@ public final class QuestionManagementService {
     }
 
     /**
-     * Deletes a question while preserving the minimum bank size.
+     * Deletes a question while preserving at least 30 questions
+     * and one question at each difficulty.
      */
     public void deleteQuestion(String id) {
         requireAdmin();
@@ -129,9 +188,75 @@ public final class QuestionManagementService {
                     + "of a difficulty level.");
         }
 
-        questions.remove(existing);
+        applyAndSave(updated -> updated.remove(existing));
     }
 
+    /**
+     * Applies changes to a copy of the question list.
+     * Saves them before updating the in-memory state.
+     *
+     * If saving fails, the original list remains unchanged.
+     */
+    private void applyAndSave(
+            Consumer<List<Question>> change) {
+
+        List<Question> updated =
+                new ArrayList<>(questions);
+
+        change.accept(updated);
+
+        validateUpdatedBank(updated);
+
+        if (storage != null) {
+            try {
+                storage.save(updated);
+            } catch (IOException e) {
+                throw new UncheckedIOException(
+                        "Failed to save question changes.", e);
+            }
+        }
+
+        questions.clear();
+        questions.addAll(updated);
+    }
+
+    /**
+     * Validates the updated question list before saving.
+     */
+    private void validateUpdatedBank(List<Question> updated) {
+
+        if (updated.size() < MIN_QUESTIONS) {
+            throw new IllegalStateException(
+                    "At least 30 questions are required.");
+        }
+
+        for (QuestionDifficulty difficulty
+                : QuestionDifficulty.values()) {
+
+            boolean exists = updated.stream()
+                    .anyMatch(q ->
+                            q.getDifficulty() == difficulty);
+
+            if (!exists) {
+                throw new IllegalStateException(
+                        "Missing questions for " + difficulty);
+            }
+        }
+
+        long distinctIds = updated.stream()
+                .map(Question::getId)
+                .distinct()
+                .count();
+
+        if (distinctIds != updated.size()) {
+            throw new IllegalStateException(
+                    "Duplicate question IDs are not allowed.");
+        }
+    }
+
+    /**
+     * Finds a question by ID.
+     */
     private Question findQuestion(String id) {
         if (id == null) {
             return null;
@@ -146,16 +271,20 @@ public final class QuestionManagementService {
         return null;
     }
 
+    /**
+     * Counts questions belonging to a difficulty level.
+     */
     private long countByDifficulty(
             QuestionDifficulty difficulty) {
 
         return questions.stream()
-                .filter(q -> q.getDifficulty() == difficulty)
+                .filter(q ->
+                        q.getDifficulty() == difficulty)
                 .count();
     }
 
     /**
-     * Returns the number of questions in the bank.
+     * Returns the number of questions.
      */
     public int size() {
         requireAdmin();
