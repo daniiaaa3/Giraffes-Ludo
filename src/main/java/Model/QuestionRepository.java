@@ -5,6 +5,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -14,15 +15,52 @@ import java.util.Set;
 
 /**
  * Loads and manages the educational question bank.
+ *
+ * Supports the original packaged CSV and the
+ * administrator-managed persistent question bank.
  */
 public final class QuestionRepository {
 
     private final List<Question> questions;
 
+    /**
+     * Loads the original questions.csv.
+     *
+     * This constructor is preserved for compatibility
+     * with existing gameplay and tests.
+     */
     public QuestionRepository() {
         this.questions = loadQuestions();
     }
 
+    /**
+     * Loads administrator-managed questions if a saved
+     * question bank exists.
+     *
+     * Otherwise, loads the original packaged questions.
+     *
+     * Invalid saved data is not silently discarded.
+     */
+    public QuestionRepository(QuestionBankStorage storage) {
+
+        Objects.requireNonNull(storage, "Storage cannot be null.");
+
+        if (storage.exists()) {
+            try {
+                this.questions = storage.load();
+
+            } catch (IOException e) {
+                throw new UncheckedIOException(
+                        "Failed to load administrator questions.", e);
+            }
+        } else {
+            this.questions = loadQuestions();
+        }
+    }
+
+    /**
+     * Loads the original educational questions from CSV.
+     */
     private List<Question> loadQuestions() {
 
         List<Question> loadedQuestions = new ArrayList<>();
@@ -98,10 +136,16 @@ public final class QuestionRepository {
         return List.copyOf(loadedQuestions);
     }
 
+    /**
+     * Returns all loaded questions.
+     */
     public List<Question> getAllQuestions() {
         return questions;
     }
 
+    /**
+     * Returns questions matching the requested difficulty.
+     */
     public List<Question> getQuestionsByDifficulty(
             QuestionDifficulty difficulty) {
 
@@ -113,6 +157,9 @@ public final class QuestionRepository {
                 .toList();
     }
 
+    /**
+     * Returns the number of loaded questions.
+     */
     public int size() {
         return questions.size();
     }

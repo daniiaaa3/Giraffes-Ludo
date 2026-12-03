@@ -905,3 +905,153 @@
 .color-choice {
     -fx-padding: 5 10 5 10;
 }
+
+/* ==========================================
+   ITERATION 3 - ADMINISTRATOR LOGIN
+   ========================================== */
+
+/* White centered login card */
+.admin-login-card {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 24;
+    -fx-border-color: #F3D5E2;
+    -fx-border-radius: 24;
+    -fx-border-width: 1;
+
+    -fx-effect: dropshadow(
+        gaussian,
+        rgba(103, 45, 76, 0.10),
+        24, 0.15, 0, 8
+    );
+}
+
+/* Main heading */
+.admin-title {
+    -fx-font-family: "Nunito", "Segoe UI", sans-serif;
+    -fx-font-size: 30px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #592A42;
+}
+
+/* Supporting description */
+.admin-subtitle {
+    -fx-font-size: 14px;
+    -fx-text-fill: #97788A;
+    -fx-padding: 0 0 12 0;
+}
+
+/* Field labels */
+.admin-field-label {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #79556A;
+}
+
+/* Text and password fields */
+.admin-input {
+    -fx-background-color: #FFFDFE;
+    -fx-background-radius: 12;
+    -fx-border-color: #E9C8D7;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+
+    -fx-padding: 12 14;
+    -fx-font-size: 14px;
+    -fx-text-fill: #592A42;
+    -fx-prompt-text-fill: #AA91A0;
+}
+
+.admin-input:focused {
+    -fx-border-color: #B77997;
+    -fx-border-width: 1.5;
+    -fx-background-color: #FFFFFF;
+}
+
+/* Soft pink primary login button */
+.admin-login-button {
+    -fx-background-color: #E5A0BE;
+    -fx-background-radius: 14;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+
+    -fx-text-fill: #54283E;
+    -fx-font-family: "Nunito", "Segoe UI", sans-serif;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+
+    -fx-padding: 12 20;
+    -fx-effect: none;
+    -fx-cursor: hand;
+}
+
+.admin-login-button:hover {
+    -fx-background-color: #D98CAC;
+}
+
+.admin-login-button:pressed {
+    -fx-background-color: #CE7FA2;
+}
+
+.admin-login-button:focused {
+    -fx-border-color: #9A4C70;
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+}
+
+/* Clean secondary navigation button */
+.admin-back-button {
+    -fx-background-color: #FFF8FB;
+    -fx-background-radius: 14;
+    -fx-border-color: #E9C8D7;
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+
+    -fx-text-fill: #68354D;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+
+    -fx-padding: 12 20;
+    -fx-effect: none;
+    -fx-cursor: hand;
+}
+
+.admin-back-button:hover {
+    -fx-background-color: #FBE7F0;
+}
+
+.admin-back-button:focused {
+    -fx-border-color: #9A4C70;
+}
+
+/* Validation messages */
+.admin-feedback {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.admin-feedback-error {
+    -fx-text-fill: #B63D52;
+}
+
+.admin-feedback-success {
+    -fx-text-fill: #327B55;
+}
+/* ==========================================
+   QUESTION EDITOR SECTION CARDS
+   ========================================== */
+
+.admin-section-card {
+    -fx-background-color: rgba(255, 255, 255, 0.92);
+    -fx-background-radius: 22;
+    -fx-border-color: #F0D5E0;
+    -fx-border-radius: 22;
+    -fx-border-width: 1;
+    -fx-padding: 22;
+    -fx-effect: dropshadow(gaussian, rgba(103, 45, 76, 0.08), 16, 0.12, 0, 4);
+}
+
+.admin-section-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #5A2E45;
+}
