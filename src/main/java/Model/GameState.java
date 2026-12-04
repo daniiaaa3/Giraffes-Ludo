@@ -1,13 +1,18 @@
 package Model;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import Model.EasyBoard.BoardCell;
 import Model.GameSetup.PlayerColor;
@@ -20,6 +25,9 @@ import Model.TurnRollRules.Outcome;
  * The existing turn, movement, capture and backward-movement logic is retained.
  */
 public class GameState {
+
+    private static final System.Logger LOG =
+            System.getLogger(GameState.class.getName());
 
     private final EasyBoard board;
     private final GameBoardTopology topology;
@@ -39,6 +47,16 @@ public class GameState {
     private int pendingRoll = 0;
     private int pendingSpecialDie = 0; // 0 means legacy / Easy roll
     private MoveResult lastMove;
+
+    // Completion and rankings (FR-8.1 - FR-8.4, FR-6.7).
+    private final RankingTracker ranking;
+    private final List<Consumer<GameResult>> gameOverListeners =
+            new ArrayList<>();
+    private final List<RuntimeException> gameOverListenerErrors =
+            new ArrayList<>();
+    private InstantSource timeSource = InstantSource.system();
+    private GameClock clock;
+    private GameResult result;
 
     /** Existing Iteration 1 constructor: an ordinary Easy match. */
     public GameState(List<PlayerEntry> players, Random random) {
@@ -103,6 +121,8 @@ public class GameState {
         this.turnManager = turnManager;
         this.rules = new TurnRollRules(turnManager);
         this.additionalProtection = additionalProtection;
+        this.ranking = new RankingTracker(turnManager.getPlayers());
+        this.clock = new GameClock(timeSource);
 
         for (PlayerEntry player : turnManager.getPlayers()) {
             PlayerColor color = player.color();
@@ -150,11 +170,11 @@ public class GameState {
     }
 
     public boolean isAwaitingRoll() {
-        return rules.isAwaitingRoll();
+        return !isGameOver() && rules.isAwaitingRoll();
     }
 
     public boolean isAwaitingMove() {
-        return rules.isAwaitingMove();
+        return !isGameOver() && rules.isAwaitingMove();
     }
 
     public int getConsecutiveSixes() {
@@ -221,6 +241,120 @@ public class GameState {
         requireOwnedPiece(piece);
         return piece.getState() == Piece.State.TRACK
                 || piece.getState() == Piece.State.HOME_PATH;
+    }
+
+    // ------------------------------------------------------
+    // FR-8.1 - FR-8.4: completion, rankings and results
+    // ------------------------------------------------------
+
+    /**
+     * @return true if a piece can be sent straight to the finish: the
+     *         game is running and the piece is on the board
+     * @throws IllegalArgumentException if the piece is null or foreign
+     */
+    public boolean canSendToFinish(Piece piece) {
+        return canMoveBackward(piece) && !isGameOver();
+    }
+
+    /**
+     * Entry point for the direct-to-finish surprise (FR-8.1): moves a
+     * piece that is on the board to its final home square. No exact
+     * number is needed and Double Blocks do not stop it. It is not a
+     * dice move; completion, rankings and turn skipping follow exactly
+     * as for a normal finish.
+     *
+     * Call it between rolls, normally after the regular move has been
+     * completed and before the next roll, so that no roll is left waiting
+     * for a piece that this call takes off the board.
+     *
+     * @param piece a piece of this game that is on the board
+     * @return what the move did
+     * @throws IllegalArgumentException if the piece is null, foreign, in
+     *         the castle or already finished, or the game is over
+     */
+    public MoveResult sendToFinish(Piece piece) {
+        return new DirectFinishMove(this).execute(piece);
+    }
+
+    /** @return true once all four pieces of the player are finished */
+    public boolean hasFinished(PlayerEntry player) {
+        return getPieces(player).stream().allMatch(Piece::isFinished);
+    }
+
+    /**
+     * @return the player's 1-based finishing position, or empty while
+     *         it is not decided
+     */
+    public OptionalInt getFinishingPosition(PlayerEntry player) {
+        return ranking.positionOf(requireKnown(player));
+    }
+
+    /** @return the players ranked so far, first place first */
+    public List<PlayerEntry> getRanking() {
+        return ranking.getRanking();
+    }
+
+    /** @return true once all players but one have finished (FR-8.3) */
+    public boolean isGameOver() {
+        return ranking.isGameOver();
+    }
+
+    /** @return the final results, or empty while the game is running */
+    public Optional<GameResult> getResult() {
+        return Optional.ofNullable(result);
+    }
+
+    /**
+     * Registers code to run exactly once, when the game ends. Register
+     * before the game is over, for example to show the results or to
+     * save the match.
+     *
+     * A listener that throws does not interrupt the final move and does
+     * not stop the other listeners. The failure is logged and kept in
+     * {@link #getGameOverListenerErrors}; it is not rethrown. The game
+     * cannot tell whether a listener did its work, so code that saves the
+     * match must report its own success and must not assume it from the
+     * game having ended.
+     *
+     * @throws IllegalArgumentException if the listener is null
+     */
+    public void addGameOverListener(Consumer<GameResult> listener) {
+        if (listener == null) {
+            throw new IllegalArgumentException("Listener cannot be null.");
+        }
+        gameOverListeners.add(listener);
+    }
+
+    /**
+     * Failures thrown by game-over listeners, in the order they ran, for
+     * example a history file that could not be written. Check this after
+     * the game ends before telling the user that anything was saved.
+     *
+     * @return the failures; empty if no listener threw
+     */
+    public List<RuntimeException> getGameOverListenerErrors() {
+        return List.copyOf(gameOverListenerErrors);
+    }
+
+    /** @return playing time so far; fixed once the game is over */
+    public Duration getElapsedTime() {
+        return clock.elapsed();
+    }
+
+    /** Stops counting time, for example while a dialog pauses play. */
+    public void pauseClock() {
+        clock.pause();
+    }
+
+    /** Continues counting time after {@link #pauseClock}. */
+    public void resumeClock() {
+        clock.resume();
+    }
+
+    /** Replaces the time source and restarts the clock (for tests). */
+    void useTimeSource(InstantSource source) {
+        this.timeSource = source;
+        this.clock = new GameClock(source);
     }
 
     public MoveResult moveBackward(Piece piece, int steps) {
@@ -382,6 +516,7 @@ public List<Piece> getLegalPieces(
 
     /** Legacy Easy / one-die API retained for Iteration 1 and old tests. */
     public Outcome recordRoll(PlayerEntry player, int value) {
+        requireGameInProgress();
         turnManager.requireActivePlayer(player);
         requireDieValue(value);
 
@@ -401,6 +536,7 @@ public List<Piece> getLegalPieces(
      */
     public Outcome recordAdvancedRoll(
             PlayerEntry player, int steps, int specialDieValue) {
+        requireGameInProgress();
         turnManager.requireActivePlayer(player);
         requireDieValue(steps);
         requireAdvancedDice(specialDieValue);
@@ -424,6 +560,7 @@ public List<Piece> getLegalPieces(
     }
 
     public Outcome movePiece(PlayerEntry player, Piece piece) {
+        requireGameInProgress();
         turnManager.requireActivePlayer(player);
         if (pendingRoll == 0) {
             throw new IllegalStateException("There is no roll to move with.");
@@ -436,6 +573,13 @@ public List<Piece> getLegalPieces(
         ForwardMove move = new ForwardMove(
                 this, player, pendingRoll, pendingSpecialDie);
         move.execute(piece);
+
+        // FR-6.7: a six that completes the player's last piece does not
+        // earn another roll.
+        if (move.outcome() == Outcome.BONUS_ROLL
+                && (isGameOver() || hasFinished(player))) {
+            return Outcome.TURN_PASSED;
+        }
         return move.outcome();
     }
 
@@ -585,7 +729,63 @@ boolean canCompleteFullMove(
 
     MoveResult record(MoveResult result) {
         lastMove = result;
+        updateCompletion(result.piece());
         return result;
+    }
+
+    /**
+     * FR-8.1 - FR-8.3 and FR-6.7: every kind of move ends here, so a
+     * piece that reaches the finish is noticed however it got there.
+     */
+    private void updateCompletion(Piece moved) {
+        if (isGameOver() || !moved.isFinished()) {
+            return;
+        }
+
+        PlayerEntry owner = turnManager.getPlayers().stream()
+                .filter(p -> p.color() == moved.getColor())
+                .findFirst()
+                .orElseThrow();
+
+        if (!hasFinished(owner) || !ranking.complete(owner)) {
+            return;
+        }
+
+        turnManager.markFinished(owner);
+
+        if (isGameOver()) {
+            pendingRoll = 0;
+            pendingSpecialDie = 0;
+            Instant completedAt = clock.stop();
+            this.result = new GameResult(ranking.getRanking(),
+                    getDifficulty(), clock.elapsed(), completedAt);
+            notifyGameOver();
+        } else if (turnManager.isActivePlayer(owner)) {
+            rules.endFinishedPlayersTurn();
+            pendingRoll = 0;
+            pendingSpecialDie = 0;
+        }
+    }
+
+    // The game is already complete here, so one failing listener must
+    // neither break the move nor hide the result from the others.
+    private void notifyGameOver() {
+        for (Consumer<GameResult> listener
+                : List.copyOf(gameOverListeners)) {
+            try {
+                listener.accept(result);
+            } catch (RuntimeException error) {
+                gameOverListenerErrors.add(error);
+                LOG.log(System.Logger.Level.ERROR,
+                        "A game-over listener failed", error);
+            }
+        }
+    }
+
+    private void requireGameInProgress() {
+        if (isGameOver()) {
+            throw new IllegalStateException("The game is over.");
+        }
     }
 
     /** Retained capture rule, using coordinates of the selected board. */

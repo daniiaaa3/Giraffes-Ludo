@@ -1,7 +1,9 @@
 
 package Model;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Random;
 
 import Model.GameSetup.PlayerEntry;
@@ -30,6 +32,9 @@ public class TurnManager {
 
     private final List<PlayerEntry> players;
     private int activeIndex;
+
+    /** Players who get no further regular turns (FR-6.7). */
+    private final Set<PlayerEntry> finishedPlayers = new HashSet<>();
 
     /**
      * Creates a turn manager and randomly selects the
@@ -152,8 +157,20 @@ public class TurnManager {
         // Validate first so a rejected call changes nothing.
         requireActivePlayer(player);
 
-        activeIndex = (activeIndex + 1) % players.size();
+        // FR-6.7: players who completed their pieces are skipped.
+        do {
+            activeIndex = (activeIndex + 1) % players.size();
+        } while (finishedPlayers.contains(getActivePlayer())
+                && finishedPlayers.size() < players.size());
 
         return getActivePlayer();
+    }
+
+    /**
+     * Removes a player from the turn rotation once all of their pieces
+     * are finished (FR-6.7).
+     */
+    void markFinished(PlayerEntry player) {
+        finishedPlayers.add(player);
     }
 }
