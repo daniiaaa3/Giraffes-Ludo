@@ -169,6 +169,14 @@ public class TurnRollRules {
         return phase == Phase.AWAITING_ROLL;
     }
 
+    /**
+     * Ends the turn of the active player because that player has just
+     * completed all pieces, even if a bonus roll was waiting (FR-6.7).
+     */
+    void endFinishedPlayersTurn() {
+        passTurn(turnManager.getActivePlayer());
+    }
+
     // Bonus roll for the same player, or hand over the turn.
     private Outcome finishRoll(PlayerEntry player, boolean bonus) {
 
