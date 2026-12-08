@@ -239,8 +239,9 @@ public class GameState {
 
     public boolean canMoveBackward(Piece piece) {
         requireOwnedPiece(piece);
-        return piece.getState() == Piece.State.TRACK
-                || piece.getState() == Piece.State.HOME_PATH;
+        return !isGameOver()
+                && (piece.getState() == Piece.State.TRACK
+                    || piece.getState() == Piece.State.HOME_PATH);
     }
 
     // ------------------------------------------------------
@@ -253,7 +254,7 @@ public class GameState {
      * @throws IllegalArgumentException if the piece is null or foreign
      */
     public boolean canSendToFinish(Piece piece) {
-        return canMoveBackward(piece) && !isGameOver();
+        return canMoveBackward(piece);
     }
 
     /**
@@ -358,6 +359,7 @@ public class GameState {
     }
 
     public MoveResult moveBackward(Piece piece, int steps) {
+        requireGameInProgress();   // FR-8.3: nothing moves after the end
         return new BackwardMove(this, steps).execute(piece);
     }
 
@@ -367,6 +369,7 @@ public class GameState {
      * This action does not change the active player or pending dice.
      */
     public MoveResult applyQuestionEffect(Piece piece, int movementSteps) {
+        requireGameInProgress();
         if (movementSteps == 0 || movementSteps < -3 || movementSteps > 3) {
             throw new IllegalArgumentException(
                     "Question movement must be between -3 and 3, excluding 0.");
@@ -386,7 +389,8 @@ public class GameState {
     public boolean canMoveForward(Piece piece, int steps) {
         requireOwnedPiece(piece);
 
-        return steps >= 0
+        return !isGameOver()
+                && steps >= 0
                 && (piece.getState() == Piece.State.TRACK
                     || piece.getState() == Piece.State.HOME_PATH)
                 && steps <= getFinishSteps(piece.getColor())
@@ -397,6 +401,7 @@ public class GameState {
      * Moves a piece forward due to an effect without consuming a roll.
      */
     public MoveResult moveForward(Piece piece, int steps) {
+        requireGameInProgress();
         return new EffectForwardMove(this, steps).execute(piece);
     }
 

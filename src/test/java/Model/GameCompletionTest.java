@@ -183,6 +183,70 @@ public class GameCompletionTest {
         assertEquals(0, g.getPendingRoll());
     }
 
+    @Test
+    void noEffectMovementChangesTheBoardAfterTheGameEnds() {
+        GameState g = game(2);
+        Piece blue = piece(g, B, 0);
+        place(g, blue, 10);
+        Piece last = almostFinished(g, A, 4);
+        play(g, A, 4, last);
+        MoveResult finalMove = g.getLastMoveResult().orElseThrow();
+        GameResult result = g.getResult().orElseThrow();
+
+        assertThrows(IllegalStateException.class,
+                () -> g.moveBackward(blue, 3));
+        assertThrows(IllegalStateException.class,
+                () -> g.moveForward(blue, 3));
+        assertThrows(IllegalStateException.class,
+                () -> g.moveByEffect(blue, 2));
+        assertThrows(IllegalStateException.class,
+                () -> g.moveByEffect(blue, -2));
+        assertThrows(IllegalStateException.class,
+                () -> g.moveByEffect(blue, 0));
+        assertThrows(IllegalStateException.class,
+                () -> g.applyQuestionEffect(blue, 2));
+        assertThrows(IllegalStateException.class,
+                () -> g.applyQuestionEffect(blue, -2));
+
+        assertEquals(10, blue.getProgress());
+        assertEquals(State.TRACK, blue.getState());
+        assertSame(finalMove, g.getLastMoveResult().orElseThrow());
+        assertSame(result, g.getResult().orElseThrow());
+        assertEquals(List.of(A, B), g.getRanking());
+    }
+
+    @Test
+    void noPieceIsReportedAsMovableAfterTheGameEnds() {
+        GameState g = game(2);
+        Piece blue = piece(g, B, 0);
+        place(g, blue, 10);
+        assertTrue(g.canMoveBackward(blue));
+        assertTrue(g.canMoveForward(blue, 3));
+        assertTrue(g.canSendToFinish(blue));
+
+        g.sendToFinish(almostFinished(g, A, 3));
+
+        assertFalse(g.canMoveBackward(blue));
+        assertFalse(g.canMoveForward(blue, 3));
+        assertFalse(g.canSendToFinish(blue));
+    }
+
+    @Test
+    void effectMovementStillWorksWhileTheGameContinues() {
+        GameState g = game(3);
+        g.sendToFinish(almostFinished(g, A, 3));    // one finisher of three
+        Piece blue = piece(g, B, 0);
+        place(g, blue, 10);
+
+        g.moveForward(blue, 3);
+        g.moveBackward(blue, 2);
+        g.applyQuestionEffect(blue, 1);
+        g.applyQuestionEffect(blue, -1);
+
+        assertFalse(g.isGameOver());
+        assertEquals(11, blue.getProgress());
+    }
+
     // ---------- three and four players ----------
 
     @Test
@@ -438,7 +502,8 @@ public class GameCompletionTest {
 
         Piece c = piece(g, C, 0);
         place(g, c, 20);
-        g.moveBackward(c, 3);
+        assertThrows(IllegalStateException.class,
+                () -> g.moveBackward(c, 3));
         assertEquals(1, received.size());
         assertThrows(IllegalArgumentException.class,
                 () -> g.addGameOverListener(null));
