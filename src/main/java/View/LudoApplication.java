@@ -1,4 +1,3 @@
-
 package View;
 
 import java.io.IOException;
@@ -12,12 +11,14 @@ import Controller.GameSetupController;
 import Controller.GameplayController;
 import Controller.MainMenuController;
 import Controller.QuestionManagementController;
+import Controller.GameHistoryController;
 
 import Model.AdminAuthenticationService;
 import Model.GameDifficulty;
 import Model.GameSetup;
 import Model.GameSetup.PlayerEntry;
 import Model.GameState;
+import Model.GameHistoryRepository;
 import Model.QuestionBankStorage;
 import Model.QuestionManagementService;
 import Model.QuestionRepository;
@@ -33,12 +34,20 @@ import javafx.stage.Stage;
  * Entry point and screen navigation for Giraffes Ludo.
  *
  * Iteration 2: Supports Easy, Medium and Hard gameplay.
- * Iteration 3: Adds administrator login and protected
- * Question Management navigation.
+ * Iteration 3: Adds administrator login, protected
+ * Question Management and Game History navigation.
  */
 public class LudoApplication extends Application {
 
     private GameplayView activeGameplayView;
+
+    // Persistent game history storage.
+    private final GameHistoryRepository historyRepository =
+            new GameHistoryRepository(
+                    Path.of(
+                            System.getProperty("user.home"),
+                            ".giraffes-ludo",
+                            "game-history.csv"));
 
     @Override
     public void start(Stage primaryStage) {
@@ -108,7 +117,28 @@ public class LudoApplication extends Application {
         new MainMenuController(
                 view,
                 () -> showGameSetup(scene),
-                () -> showAdminLogin(scene));
+                () -> showAdminLogin(scene),
+                () -> showGameHistory(scene));
+
+        scene.setRoot(view.getRoot());
+    }
+
+    /**
+     * Displays completed game history in the same window.
+     *
+     * SRS Requirements: FR-9.4, FR-9.5
+     * User Story: US-10
+     * Iteration: 3
+     * Developer: Yara Jaber
+     */
+    private void showGameHistory(Scene scene) {
+
+        GameHistoryView view = new GameHistoryView();
+
+        new GameHistoryController(
+                view,
+                historyRepository,
+                () -> showMainMenu(scene));
 
         scene.setRoot(view.getRoot());
     }

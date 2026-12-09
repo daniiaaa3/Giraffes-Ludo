@@ -1,0 +1,44 @@
+/* Giraffes Ludo — Iteration 3 / Game History. All rules are scoped. */
+.history-root .history-card {
+    -fx-background-color: white;
+    -fx-background-radius: 28;
+    -fx-border-radius: 28;
+    -fx-border-color: #F3D9E6;
+    -fx-padding: 24;
+    -fx-effect: dropshadow(gaussian, rgba(122,54,85,0.13), 28, 0.12, 0, 10);
+}
+.history-root .history-title { -fx-font-size: 32px; -fx-font-weight: bold; -fx-text-fill: #4F2440; }
+.history-root .history-muted { -fx-font-size: 13px; -fx-text-fill: #876779; }
+.history-root .history-stat { -fx-background-radius: 18; -fx-border-radius: 18; -fx-padding: 12 15; }
+.history-root .history-stat-pink { -fx-background-color: #FFF0F6; -fx-border-color: #F0CADC; }
+.history-root .history-stat-gold { -fx-background-color: #FFF7E4; -fx-border-color: #F0D99D; }
+.history-root .history-stat-purple { -fx-background-color: #F5EFFB; -fx-border-color: #DFD1EF; }
+.history-root .history-stat-label { -fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #79556A; }
+.history-root .history-stat-value { -fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #592A42; }
+.history-root .history-stat-caption { -fx-font-size: 11px; -fx-text-fill: #79556A; }
+.history-root .history-input { -fx-background-color: #FFFDFE; -fx-background-radius: 12; -fx-border-radius: 12; -fx-border-color: #E9C8D7; -fx-padding: 8 10; -fx-font-size: 13px; -fx-text-fill: #592A42; }
+.history-root .history-input:focused { -fx-border-color: #B77997; }
+.history-root .history-button { -fx-font-size: 13px; -fx-padding: 9 14; }
+.history-root .history-section-title { -fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #592A42; }
+.history-root .history-count { -fx-background-color: #F9E6EF; -fx-background-radius: 12; -fx-padding: 5 10; -fx-text-fill: #79506A; -fx-font-weight: bold; -fx-font-size: 11px; }
+.history-root .history-table { -fx-background-color: white; -fx-background-radius: 14; -fx-border-color: #EFD5E0; -fx-border-radius: 14; -fx-padding: 1; -fx-table-cell-border-color: transparent; }
+.history-root .history-table .column-header-background { -fx-background-color: #F9E6EF; -fx-background-radius: 12 12 0 0; }
+.history-root .history-table .column-header, .history-root .history-table .filler { -fx-background-color: transparent; -fx-size: 38; }
+.history-root .history-table .column-header .label { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #68354D; }
+.history-root .history-table .table-row-cell { -fx-background-color: #FFFFFF; -fx-border-color: transparent transparent #F4E5EC transparent; }
+.history-root .history-table .table-row-cell:odd { -fx-background-color: #FFF9FC; }
+.history-root .history-table .table-row-cell:filled:hover { -fx-background-color: #FCECF3; }
+.history-root .history-table .table-row-cell:filled:selected { -fx-background-color: #F7DFEA; }
+.history-root .history-table .table-row-cell:empty { -fx-background-color: white; -fx-border-color: transparent; }
+.history-root .history-table .table-cell { -fx-alignment: CENTER; -fx-text-fill: #592A42; -fx-font-size: 12px; -fx-padding: 5 6; }
+.history-root .history-pill { -fx-alignment: CENTER; -fx-background-radius: 10; -fx-padding: 5 6; -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #592A42; }
+.history-root .history-easy { -fx-background-color: #E7F6EC; -fx-text-fill: #327B55; }
+.history-root .history-medium { -fx-background-color: #FFF0D2; -fx-text-fill: #81591C; }
+.history-root .history-hard { -fx-background-color: #F4DDE9; -fx-text-fill: #93476E; }
+.history-root .history-rank-1 { -fx-background-color: #FFE8AA; -fx-text-fill: #79500A; }
+.history-root .history-rank-2 { -fx-background-color: #E9EAF3; -fx-text-fill: #545D75; }
+.history-root .history-rank-3 { -fx-background-color: #F8E2D3; -fx-text-fill: #8B5639; }
+.history-root .history-rank-4 { -fx-background-color: #F9EDF3; }
+.history-root .history-empty-icon { -fx-font-size: 38px; -fx-text-fill: #D899B5; }
+.history-root .history-empty-title { -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #592A42; }
+.history-root .history-error { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #B63D52; }
