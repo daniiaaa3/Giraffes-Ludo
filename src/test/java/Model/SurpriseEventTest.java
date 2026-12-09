@@ -200,4 +200,124 @@ public class SurpriseEventTest {
         assertThrows(IllegalArgumentException.class,
                 () -> handler.applyReturnToCastle(piece));
     }
+    @Test
+    void backwardSurpriseMovesExactlyThreeSteps() {
+
+        GameState game = new GameState(
+                List.of(
+                    new PlayerEntry("Red", PlayerColor.RED),
+                    new PlayerEntry("Green", PlayerColor.GREEN)
+                ),
+                new Random(42));
+
+        Piece piece = game.getPieces(PlayerColor.RED).get(0);
+        piece.moveTo(20, Piece.State.TRACK);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        MoveResult result = handler.applyBackwardThree(piece);
+
+        assertEquals(17, piece.getProgress());
+        assertEquals(20, result.fromProgress());
+        assertEquals(17, result.toProgress());
+        assertFalse(result.isCapture());
+    }
+
+    @Test
+    void backwardSurpriseStopsAtStartSquare() {
+
+        GameState game = new GameState(
+                List.of(
+                    new PlayerEntry("Red", PlayerColor.RED),
+                    new PlayerEntry("Green", PlayerColor.GREEN)
+                ),
+                new Random(42));
+
+        Piece piece = game.getPieces(PlayerColor.RED).get(0);
+        piece.moveTo(2, Piece.State.TRACK);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        handler.applyBackwardThree(piece);
+
+        assertEquals(0, piece.getProgress());
+        assertFalse(piece.isInCastle());
+    }
+
+    @Test
+    void backwardSurpriseStopsBeforeDoubleBlock() {
+
+        GameState game = new GameState(
+                List.of(
+                    new PlayerEntry("Red", PlayerColor.RED),
+                    new PlayerEntry("Blue", PlayerColor.BLUE)
+                ),
+                new Random(42));
+
+        Piece red = game.getPieces(PlayerColor.RED).get(0);
+        Piece blue1 = game.getPieces(PlayerColor.BLUE).get(0);
+        Piece blue2 = game.getPieces(PlayerColor.BLUE).get(1);
+
+        red.moveTo(6, Piece.State.TRACK);
+
+        var blockCell = game.getBoardCellAt(
+                PlayerColor.RED, 3).orElseThrow();
+
+        int blueProgress = game.getBoardTopology()
+                .getPlayerPath(PlayerColor.BLUE)
+                .indexOf(blockCell);
+
+        assertTrue(blueProgress >= 0);
+
+        blue1.moveTo(blueProgress, Piece.State.TRACK);
+        blue2.moveTo(blueProgress, Piece.State.TRACK);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        MoveResult result = handler.applyBackwardThree(red);
+
+        assertEquals(4, red.getProgress());
+        assertFalse(result.isCapture());
+        assertFalse(blue1.isInCastle());
+        assertFalse(blue2.isInCastle());
+    }
+
+    @Test
+    void backwardSurpriseCapturesSingleOpponent() {
+
+        GameState game = new GameState(
+                List.of(
+                    new PlayerEntry("Red", PlayerColor.RED),
+                    new PlayerEntry("Green", PlayerColor.GREEN)
+                ),
+                new Random(42));
+
+        Piece red = game.getPieces(PlayerColor.RED).get(0);
+        Piece green = game.getPieces(PlayerColor.GREEN).get(0);
+
+        EasyBoard board = new EasyBoard();
+
+        int target = java.util.stream.IntStream
+                .rangeClosed(14, 40)
+                .filter(i -> !game.isProtectedSquare(
+                        board.getSharedTrackCell(i)))
+                .findFirst()
+                .orElseThrow();
+
+        red.moveTo(target + 3, Piece.State.TRACK);
+        green.moveTo(target - 13, Piece.State.TRACK);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        MoveResult result = handler.applyBackwardThree(red);
+
+        assertEquals(target, red.getProgress());
+        assertTrue(green.isInCastle());
+        assertTrue(result.isCapture());
+        assertEquals(green, result.captured().orElseThrow());
+    }
 }

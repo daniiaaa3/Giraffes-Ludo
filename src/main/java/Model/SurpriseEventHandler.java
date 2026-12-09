@@ -30,4 +30,13 @@ public class SurpriseEventHandler {
     public MoveResult applyReturnToCastle(Piece piece) {
         return game.returnToCastle(piece);
     }
+    /**
+     * Moves the piece three steps backward,
+     * respecting Double Blocks and capture rules.
+     *
+     * SRS Requirements: FR-3.6, FR-5.9
+     */
+    public MoveResult applyBackwardThree(Piece piece) {
+        return game.moveBackward(piece, 3);
+    }
 }
