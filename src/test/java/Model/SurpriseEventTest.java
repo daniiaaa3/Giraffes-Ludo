@@ -780,4 +780,116 @@ public class SurpriseEventTest {
                 () -> handler.applyUltraBoostBonusTurn(
                         game.getActivePlayer(), 2, 6));
     }
+    @Test
+    void detectsSurpriseSquaresInMediumAndHard() {
+
+        for (GameDifficulty difficulty : List.of(
+                GameDifficulty.MEDIUM,
+                GameDifficulty.HARD)) {
+
+            GameBoardTopology topology =
+                    new GameBoardTopology(difficulty);
+
+            assertFalse(topology.getSurpriseSquares().isEmpty());
+
+            for (var cell : topology.getSurpriseSquares()) {
+
+                assertTrue(
+                        SurpriseSquareResolver.atCell(
+                                topology, cell));
+
+                assertTrue(topology.isProtectedSquare(cell));
+            }
+        }
+    }
+
+    @Test
+    void easyBoardHasNoSurpriseSquares() {
+
+        GameBoardTopology topology =
+                new GameBoardTopology(GameDifficulty.EASY);
+
+        for (var cell : topology.getPlayerPath(PlayerColor.RED)) {
+
+            assertFalse(
+                    SurpriseSquareResolver.atCell(
+                            topology, cell));
+        }
+    }
+
+    @Test
+    void actualLandingTriggersSurpriseDetection() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        GameState game = GameState.forDifficulty(
+                List.of(red, blue),
+                new Random(42),
+                GameDifficulty.MEDIUM);
+
+        Piece piece = game.getPieces(red).get(0);
+
+        var path = game.getBoardTopology()
+                .getPlayerPath(PlayerColor.RED);
+
+        int target = java.util.stream.IntStream
+                .rangeClosed(1, game.getEntrySteps(PlayerColor.RED))
+                .filter(i -> SurpriseSquareResolver.atCell(
+                        game.getBoardTopology(), path.get(i)))
+                .findFirst()
+                .orElseThrow();
+
+        piece.moveTo(target - 1, Piece.State.TRACK);
+
+        MoveResult move = game.moveForward(piece, 1);
+
+        assertEquals(target, piece.getProgress());
+
+        assertTrue(
+                SurpriseSquareResolver.isSurpriseLanding(
+                        game, move));
+    }
+
+    @Test
+    void zeroMovementDoesNotRetriggerSurprise() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        GameState game = GameState.forDifficulty(
+                List.of(red, blue),
+                new Random(42),
+                GameDifficulty.HARD);
+
+        Piece piece = game.getPieces(red).get(0);
+
+        var path = game.getBoardTopology()
+                .getPlayerPath(PlayerColor.RED);
+
+        int target = java.util.stream.IntStream
+                .rangeClosed(1, game.getEntrySteps(PlayerColor.RED))
+                .filter(i -> SurpriseSquareResolver.atCell(
+                        game.getBoardTopology(), path.get(i)))
+                .findFirst()
+                .orElseThrow();
+
+        piece.moveTo(target, Piece.State.TRACK);
+
+        assertTrue(
+                SurpriseSquareResolver.forPiece(game, piece));
+
+        MoveResult move = game.moveBackward(piece, 0);
+
+        assertFalse(
+                SurpriseSquareResolver.isSurpriseLanding(
+                        game, move));
+    } 
+    
 }
