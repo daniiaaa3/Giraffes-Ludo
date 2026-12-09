@@ -86,4 +86,15 @@ public class SurpriseEventHandler {
     public void applySkipNextTurn(PlayerEntry player) {
         game.skipNextTurn(player);
     }
+    /**
+     * Applies the special UltraBoost bonus roll.
+     *
+     * SRS Requirements: FR-6.9, FR-6.10
+     */
+    public TurnRollRules.Outcome applyUltraBoostBonusTurn(
+            PlayerEntry player, int steps, int ultraBoost) {
+
+        return game.recordUltraBoostSurpriseRoll(
+                player, steps, ultraBoost);
+    }
 }

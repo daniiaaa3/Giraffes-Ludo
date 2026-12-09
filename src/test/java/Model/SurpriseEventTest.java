@@ -697,4 +697,87 @@ public class SurpriseEventTest {
                 TurnRollRules.Outcome.THIRD_SIX_FORFEIT,
                 rules.recordRoll(red, 6, false));
     }
+    @Test
+    void ultraBoostSurpriseWorksInMediumAndHard() {
+
+        for (GameDifficulty difficulty : List.of(
+                GameDifficulty.MEDIUM,
+                GameDifficulty.HARD)) {
+
+            PlayerEntry red =
+                    new PlayerEntry("Red", PlayerColor.RED);
+
+            PlayerEntry blue =
+                    new PlayerEntry("Blue", PlayerColor.BLUE);
+
+            Random firstPlayer = new Random() {
+                @Override
+                public int nextInt(int bound) {
+                    return 0;
+                }
+            };
+
+            GameState game = GameState.forDifficulty(
+                    List.of(red, blue),
+                    firstPlayer, difficulty);
+
+            Piece piece = game.getPieces(red).get(0);
+            piece.moveTo(5, Piece.State.TRACK);
+
+            SurpriseEventHandler handler =
+                    new SurpriseEventHandler(game);
+
+            assertEquals(
+                    TurnRollRules.Outcome.MOVE_REQUIRED,
+                    handler.applyUltraBoostBonusTurn(red, 2, 6));
+
+            assertTrue(
+                    game.getSelectablePieces().contains(piece));
+
+            game.movePiece(red, piece);
+
+            assertEquals(15, piece.getProgress());
+            assertEquals(difficulty, game.getDifficulty());
+            assertEquals(0, game.getPendingRoll());
+        }
+    }
+
+    @Test
+    void regularMediumRollStillRejectsUltraBoostValue() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        GameState game = GameState.forDifficulty(
+                List.of(red, blue),
+                new Random(42),
+                GameDifficulty.MEDIUM);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> game.recordAdvancedRoll(
+                        game.getActivePlayer(), 2, 6));
+    }
+
+    @Test
+    void easyDifficultyRejectsUltraBoostSurprise() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        GameState game = new GameState(
+                List.of(red, blue), new Random(42));
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        assertThrows(IllegalStateException.class,
+                () -> handler.applyUltraBoostBonusTurn(
+                        game.getActivePlayer(), 2, 6));
+    }
 }

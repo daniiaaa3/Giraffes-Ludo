@@ -46,6 +46,7 @@ public class GameState {
     // TurnRollRules must only ever see the ordinary 1..6 value.
     private int pendingRoll = 0;
     private int pendingSpecialDie = 0; // 0 means legacy / Easy roll
+    private boolean pendingUltraBoostSurprise = false;
     private MoveResult lastMove;
 
     // Completion and rankings (FR-8.1 - FR-8.4, FR-6.7).
@@ -429,59 +430,63 @@ public class GameState {
  *
  * Supports normal and advanced dice.
  */
-private List<Piece> getLegalPiecesWithBlocks(
-        PlayerEntry player,
-        int steps,
-        int specialDieValue) {
+     private List<Piece> getLegalPiecesWithBlocks(
+    	        PlayerEntry player, int steps, int specialDieValue) {
 
-    PlayerColor color = requireKnown(player).color();
-    requireDieValue(steps);
+    	    return getLegalPiecesWithBlocks(
+    	            player, steps, specialDieValue, false);
+    	}
 
-    List<Piece> fullMoves = new ArrayList<>();
-    List<Piece> partialMoves = new ArrayList<>();
+    	List<Piece> getLegalPiecesWithBlocks(
+    	        PlayerEntry player, int steps,
+    	        int specialDieValue, boolean ultraBoostSurprise) {
 
-    for (Piece piece : pieces.get(color)) {
+    	    PlayerColor color = requireKnown(player).color();
+    	    requireDieValue(steps);
 
-        // Preserve existing movement validation.
-        if (!isLegalWithDice(piece, steps, specialDieValue)) {
-            continue;
-        }
+    	    List<Piece> fullMoves = new ArrayList<>();
+    	    List<Piece> partialMoves = new ArrayList<>();
 
-        // Full movement has priority.
-        if (canCompleteFullMove(
-                piece, steps, specialDieValue)) {
+    	    for (Piece piece : pieces.get(color)) {
 
-            fullMoves.add(piece);
-            continue;
-        }
+    	        if (!isLegalWithDice(piece, steps,
+    	                specialDieValue, ultraBoostSurprise)) {
+    	            continue;
+    	        }
 
-        // Castle pieces cannot move partially.
-        if (piece.isInCastle()) {
-            continue;
-        }
+    	        if (canCompleteFullMove(piece, steps,
+    	                specialDieValue, ultraBoostSurprise)) {
 
-        int target = piece.getProgress()
-                + movementDistance(
-                        piece, steps, specialDieValue);
+    	            fullMoves.add(piece);
+    	            continue;
+    	        }
 
-        DoubleBlockRules.MoveDecision decision =
-                DoubleBlockGameAdapter.evaluateMovement(
-                        this, piece, target, false);
+    	        if (piece.isInCastle()) {
+    	            continue;
+    	        }
 
-        if (decision.status()
-                == DoubleBlockRules.MoveStatus.STOP_BEFORE_BLOCK) {
+    	        int target = piece.getProgress()
+    	                + movementDistance(
+    	                        piece, steps, specialDieValue,
+    	                        ultraBoostSurprise);
 
-            partialMoves.add(piece);
-        }
-    }
+    	        DoubleBlockRules.MoveDecision decision =
+    	                DoubleBlockGameAdapter.evaluateMovement(
+    	                        this, piece, target, false);
 
-    if (!fullMoves.isEmpty()) {
-        return List.copyOf(fullMoves);
-    }
+    	        if (decision.status()
+    	                == DoubleBlockRules.MoveStatus.STOP_BEFORE_BLOCK) {
 
-    return List.copyOf(partialMoves);
-}
+    	            partialMoves.add(piece);
+    	        }
+    	    }
 
+    	    if (!fullMoves.isEmpty()) {
+    	        return List.copyOf(fullMoves);
+    	    }
+
+    	    return List.copyOf(partialMoves);
+    	}
 
     public boolean hasLegalMove(PlayerEntry player, int steps) {
         return !getLegalPieces(player, steps).isEmpty();
@@ -509,27 +514,27 @@ public List<Piece> getLegalPieces(
     }
 
     public List<Piece> getSelectablePieces() {
+
         if (pendingRoll == 0) {
             return List.of();
         }
+
+        if (pendingUltraBoostSurprise) {
+            return getLegalPiecesWithBlocks(
+                    getActivePlayer(),
+                    pendingRoll,
+                    pendingSpecialDie,
+                    true);
+        }
+
         if (pendingSpecialDie != 0) {
             return getLegalPieces(
-                    getActivePlayer(), pendingRoll, pendingSpecialDie);
+                    getActivePlayer(),
+                    pendingRoll,
+                    pendingSpecialDie);
         }
+
         return getLegalPieces(getActivePlayer(), pendingRoll);
-    }
-
-    /** Legacy Easy / one-die API retained for Iteration 1 and old tests. */
-    public Outcome recordRoll(PlayerEntry player, int value) {
-        requireGameInProgress();
-        turnManager.requireActivePlayer(player);
-        requireDieValue(value);
-
-        boolean legal = hasLegalMove(player, value);
-        Outcome outcome = rules.recordRoll(player, value, legal);
-        pendingRoll = outcome == Outcome.MOVE_REQUIRED ? value : 0;
-        pendingSpecialDie = 0;
-        return outcome;
     }
 
     /**
@@ -551,9 +556,23 @@ public List<Piece> getLegalPieces(
         pendingRoll = outcome == Outcome.MOVE_REQUIRED ? steps : 0;
         pendingSpecialDie = outcome == Outcome.MOVE_REQUIRED
                 ? specialDieValue : 0;
+        pendingUltraBoostSurprise = false;
         return outcome;
     }
+    public Outcome recordRoll(PlayerEntry player, int value) {
+        requireGameInProgress();
+        turnManager.requireActivePlayer(player);
+        requireDieValue(value);
 
+        boolean legal = hasLegalMove(player, value);
+        Outcome outcome = rules.recordRoll(player, value, legal);
+
+        pendingRoll = outcome == Outcome.MOVE_REQUIRED ? value : 0;
+        pendingSpecialDie = 0;
+        pendingUltraBoostSurprise = false;
+
+        return outcome;
+    }
     /** Validate a special die before changing any turn or pending state. */
     private void requireAdvancedDice(int specialDieValue) {
         if (getDifficulty() == GameDifficulty.EASY) {
@@ -567,24 +586,30 @@ public List<Piece> getLegalPieces(
     public Outcome movePiece(PlayerEntry player, Piece piece) {
         requireGameInProgress();
         turnManager.requireActivePlayer(player);
+
         if (pendingRoll == 0) {
-            throw new IllegalStateException("There is no roll to move with.");
+            throw new IllegalStateException(
+                    "There is no roll to move with.");
         }
-        if (piece == null || !pieces.get(player.color()).contains(piece)) {
+
+        if (piece == null
+                || !pieces.get(player.color()).contains(piece)) {
             throw new IllegalArgumentException(
                     "You can only move your own pieces.");
         }
 
         ForwardMove move = new ForwardMove(
-                this, player, pendingRoll, pendingSpecialDie);
+                this, player, pendingRoll,
+                pendingSpecialDie,
+                pendingUltraBoostSurprise);
+
         move.execute(piece);
 
-        // FR-6.7: a six that completes the player's last piece does not
-        // earn another roll.
         if (move.outcome() == Outcome.BONUS_ROLL
                 && (isGameOver() || hasFinished(player))) {
             return Outcome.TURN_PASSED;
         }
+
         return move.outcome();
     }
 
@@ -614,36 +639,70 @@ private boolean canReleaseWithoutOpponentBlock(
      * Legal move after both dice have been rolled. Never treat a zero
      * track-distance roll as a move; castle release is the exception.
      */
-    boolean isLegalWithDice(Piece piece, int steps, int specialDieValue) {
-        if (specialDieValue == 0) {
-            return isLegal(piece, steps);
-        }
-        return switch (piece.getState()) {
-            case FINISHED -> false;
-            case CASTLE -> canReleaseWithoutOpponentBlock(
-                    piece.getColor(), steps);
-            case TRACK, HOME_PATH -> {
-                int distance = movementDistance(
-                        piece, steps, specialDieValue);
-                yield distance > 0 && piece.getProgress() + distance
-                        <= getFinishSteps(piece.getColor());
-            }
-        };
+boolean isLegalWithDice(
+        Piece piece, int steps, int specialDieValue) {
+
+    return isLegalWithDice(
+            piece, steps, specialDieValue, false);
+}
+
+boolean isLegalWithDice(
+        Piece piece, int steps,
+        int specialDieValue, boolean ultraBoostSurprise) {
+
+    if (specialDieValue == 0) {
+        return isLegal(piece, steps);
     }
 
+    return switch (piece.getState()) {
+        case FINISHED -> false;
+
+        case CASTLE -> canReleaseWithoutOpponentBlock(
+                piece.getColor(), steps);
+
+        case TRACK, HOME_PATH -> {
+            int distance = movementDistance(
+                    piece, steps, specialDieValue,
+                    ultraBoostSurprise);
+
+            yield distance > 0
+                    && piece.getProgress() + distance
+                    <= getFinishSteps(piece.getColor());
+        }
+    };
+}
+  
+
     /** Distance for a selected piece, based on WHERE it begins its move. */
-    int movementDistance(Piece piece, int steps, int specialDieValue) {
+    int movementDistance(
+            Piece piece, int steps, int specialDieValue) {
+
+        return movementDistance(
+                piece, steps, specialDieValue, false);
+    }
+
+    int movementDistance(
+            Piece piece, int steps,
+            int specialDieValue, boolean ultraBoostSurprise) {
+
         if (piece.isInCastle()) {
-            return 0; // Release always lands on the # start square.
+            return 0;
         }
+
         if (specialDieValue == 0) {
-            return steps; // Legacy Easy/one-die movement.
+            return steps;
         }
+
         if (piece.getState() == Piece.State.HOME_PATH) {
-            return AdvancedDiceMovementCalculator.calculateHomeSteps(steps);
+            return AdvancedDiceMovementCalculator
+                    .calculateHomeSteps(steps);
         }
+
+        GameDifficulty diceDifficulty = ultraBoostSurprise
+                ? GameDifficulty.HARD : getDifficulty();
+
         return AdvancedDiceMovementCalculator.calculateTrackSteps(
-                getDifficulty(), steps, specialDieValue);
+                diceDifficulty, steps, specialDieValue);
     }
 
 /**
@@ -653,34 +712,38 @@ private boolean canReleaseWithoutOpponentBlock(
  *
  * Supports Easy, Medium and Hard dice.
  */
-boolean canCompleteFullMove(
-        Piece piece, int steps, int specialDieValue) {
+    boolean canCompleteFullMove(
+            Piece piece, int steps, int specialDieValue) {
 
-    // First verify the ordinary movement rules.
-    if (!isLegalWithDice(piece, steps, specialDieValue)) {
-        return false;
+        return canCompleteFullMove(
+                piece, steps, specialDieValue, false);
     }
 
-    // Castle release is already checked by
-    // isLegalWithDice, including start-square blocks.
-    if (piece.isInCastle()) {
-        return true;
+    boolean canCompleteFullMove(
+            Piece piece, int steps,
+            int specialDieValue, boolean ultraBoostSurprise) {
+
+        if (!isLegalWithDice(piece, steps,
+                specialDieValue, ultraBoostSurprise)) {
+            return false;
+        }
+
+        if (piece.isInCastle()) {
+            return true;
+        }
+
+        int target = piece.getProgress()
+                + movementDistance(
+                        piece, steps, specialDieValue,
+                        ultraBoostSurprise);
+
+        DoubleBlockRules.MoveDecision decision =
+                DoubleBlockGameAdapter.evaluateMovement(
+                        this, piece, target, false);
+
+        return decision.status()
+                == DoubleBlockRules.MoveStatus.FULL_MOVE;
     }
-
-    int target = piece.getProgress()
-            + movementDistance(piece, steps, specialDieValue);
-
-    DoubleBlockRules.MoveDecision decision =
-            DoubleBlockGameAdapter.evaluateMovement(
-                    this,
-                    piece,
-                    target,
-                    false
-            );
-
-    return decision.status()
-            == DoubleBlockRules.MoveStatus.FULL_MOVE;
-}
 
 
     boolean isLegal(Piece piece, int steps) {
@@ -693,31 +756,48 @@ boolean canCompleteFullMove(
         };
     }
 
+    
     Outcome consumePendingRoll(PlayerEntry player) {
+
         Outcome outcome = rules.completeMove(player);
+
         pendingRoll = 0;
         pendingSpecialDie = 0;
+        pendingUltraBoostSurprise = false;
+
         return outcome;
     }
 
     /** Release only on a six; progress zero is the selected board's start. */
     void requireReleaseOnStartSquare(PlayerColor color, int steps) {
+
         if (!castleRules.canRelease(steps, true)) {
-            throw new IllegalStateException("Piece cannot leave the castle.");
+            throw new IllegalStateException(
+                    "Piece cannot leave the castle.");
         }
+
         if (topology.getDifficulty() == GameDifficulty.EASY) {
-            int square = castleRules.getReleaseSquare(color, steps, true);
+
+            int square = castleRules.getReleaseSquare(
+                    color, steps, true);
+
             BoardCell expectedStart = board.getSharedTrackCell(square);
-            BoardCell actualStart = topology.getCellAt(color, 0).orElseThrow();
+
+            BoardCell actualStart = topology.getCellAt(
+                    color, 0).orElseThrow();
+
             if (!expectedStart.equals(actualStart)) {
                 throw new IllegalStateException(
                         "Release square is not the start.");
             }
+
         } else {
+
             // Medium/Hard start squares are encoded in their own board paths.
             topology.getCellAt(color, 0).orElseThrow();
         }
     }
+
 
     void placeAt(Piece piece, int progress) {
         PlayerColor color = piece.getColor();
@@ -754,6 +834,7 @@ boolean canCompleteFullMove(
      * piece that reaches the finish is noticed however it got there.
      */
     private void updateCompletion(Piece moved) {
+
         if (isGameOver() || !moved.isFinished()) {
             return;
         }
@@ -770,16 +851,28 @@ boolean canCompleteFullMove(
         turnManager.markFinished(owner);
 
         if (isGameOver()) {
+
             pendingRoll = 0;
             pendingSpecialDie = 0;
+            pendingUltraBoostSurprise = false;
+
             Instant completedAt = clock.stop();
-            this.result = new GameResult(ranking.getRanking(),
-                    getDifficulty(), clock.elapsed(), completedAt);
+
+            this.result = new GameResult(
+                    ranking.getRanking(),
+                    getDifficulty(),
+                    clock.elapsed(),
+                    completedAt);
+
             notifyGameOver();
+
         } else if (turnManager.isActivePlayer(owner)) {
+
             rules.endFinishedPlayersTurn();
+
             pendingRoll = 0;
             pendingSpecialDie = 0;
+            pendingUltraBoostSurprise = false;
         }
     }
 
@@ -897,5 +990,44 @@ boolean canCompleteFullMove(
 
     public boolean mustSkipNextTurn(PlayerEntry player) {
         return turnManager.mustSkipNextTurn(player);
+    }
+    /**
+     * Records a special UltraBoost surprise roll
+     * in Medium or Hard difficulty.
+     *
+     * SRS Requirements: FR-6.9, FR-6.10
+     * Iteration: 3
+     */
+    public Outcome recordUltraBoostSurpriseRoll(
+            PlayerEntry player, int steps, int ultraBoost) {
+
+        requireGameInProgress();
+        turnManager.requireActivePlayer(player);
+        requireDieValue(steps);
+
+        if (getDifficulty() == GameDifficulty.EASY) {
+            throw new IllegalStateException(
+                    "Easy difficulty has no surprise squares.");
+        }
+
+        AdvancedDiceMovementCalculator.calculateTrackSteps(
+                GameDifficulty.HARD, steps, ultraBoost);
+
+        boolean legal = !getLegalPiecesWithBlocks(
+                player, steps, ultraBoost, true).isEmpty();
+
+        Outcome outcome = rules.recordUltraBoostSurpriseRoll(
+                player, steps, legal);
+
+        pendingRoll = outcome == Outcome.MOVE_REQUIRED
+                ? steps : 0;
+
+        pendingSpecialDie = outcome == Outcome.MOVE_REQUIRED
+                ? ultraBoost : 0;
+
+        pendingUltraBoostSurprise =
+                outcome == Outcome.MOVE_REQUIRED;
+
+        return outcome;
     }
 }
