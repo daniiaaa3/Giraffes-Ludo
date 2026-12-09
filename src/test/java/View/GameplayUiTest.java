@@ -14,6 +14,8 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import Model.DoubleBlockGameAdapter;
+import Model.DoubleBlockRules;
 import Model.EasyBoard.BoardCell;
 import Model.GameSetup.PlayerEntry;
 import Model.Piece;
@@ -211,6 +213,9 @@ public class GameplayUiTest {
                         assertEquals(selectable.size(),
                                 FxSupport.fx(() -> f.highlightedCircles().size()),
                                 "highlighted pieces == legal pieces");
+                        // Capture the board state before the move (FR-5.7).
+                        var positionsBeforeMove = FxSupport.fx(
+                                () -> DoubleBlockGameAdapter.getBoardPositions(f.state));
                         f.clickHighlighted(choice.nextInt(selectable.size()));
                         f.waitIdle();
                         Map<Piece, Integer> after = FxSupport.fx(f::progressSnapshot);
@@ -238,8 +243,17 @@ public class GameplayUiTest {
                             assertEquals(6, roll);
                             assertEquals(0, moved.getProgress());
                         } else {
-                            assertEquals(roll, moved.getProgress() - was,
-                                    "progress changes by exactly the die value");
+                            // FR-5.7: a piece may stop just before an opponent's Double Block.
+                            var path = f.state.getBoardTopology()
+                                    .getPlayerPath(moved.getColor());
+                            var block = DoubleBlockRules.findFirstOpponentBlock(
+                                    path, was, was + roll, moved.getColor(),
+                                    positionsBeforeMove);
+                            int expectedProgress = block.isPresent()
+                                    ? block.getAsInt() - 1
+                                    : was + roll;
+                            assertEquals(expectedProgress, moved.getProgress(),
+                                    "Movement must respect dice value and Double Block rules");
                         }
                     } else {
                         assertEquals(before, FxSupport.fx(f::progressSnapshot),
