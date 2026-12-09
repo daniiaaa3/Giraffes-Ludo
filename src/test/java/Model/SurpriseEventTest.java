@@ -6,6 +6,9 @@ import java.util.Arrays;
 import java.util.Random;
 
 import org.junit.jupiter.api.Test;
+import java.util.List;
+import Model.GameSetup.PlayerColor;
+import Model.GameSetup.PlayerEntry;
 
 /**
  * Tests surprise event probabilities and selection.
@@ -111,5 +114,37 @@ public class SurpriseEventTest {
         assertArrayEquals(
                 new int[]{10, 10, 10, 30, 30, 10},
                 counts);
+    }
+    @Test
+    void directToFinishMovesPieceToFinalSquare() {
+
+        PlayerEntry red =
+                new PlayerEntry("Player 1", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Player 2", PlayerColor.BLUE);
+
+        GameState game = GameState.forDifficulty(
+                List.of(red, blue),
+                new Random(42),
+                GameDifficulty.MEDIUM);
+
+        Piece piece = game.getPieces(red).get(0);
+
+        piece.moveTo(5, Piece.State.TRACK);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        MoveResult result =
+                handler.applyDirectToFinish(piece);
+
+        assertTrue(piece.isFinished());
+
+        assertEquals(
+                game.getFinishSteps(PlayerColor.RED),
+                result.toProgress());
+
+        assertFalse(result.isCapture());
     }
 }
