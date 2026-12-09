@@ -222,10 +222,9 @@ public class TurnRollRules {
             passTurn(player);
         }
     }
-   
     /**
-     * Records an immediate UltraBoost surprise roll
-     * without changing the consecutive-six counter.
+     * Executes an immediate UltraBoost surprise roll
+     * while preserving the consecutive-six counter.
      *
      * SRS Requirements: FR-6.9, FR-6.10
      * Iteration: 3
@@ -242,25 +241,37 @@ public class TurnRollRules {
                     "Die value must be between 1 and 6.");
         }
 
-        if (phase != Phase.AWAITING_ROLL) {
+        if (phase != Phase.AWAITING_ROLL
+                && phase != Phase.RESOLVING_LANDING) {
+
             throw new IllegalStateException(
                     "Resolve the current move before rolling.");
         }
 
-        boolean bonus = bonusRollPending
+        boolean earnedBonus = bonusRollPending
+                || (phase == Phase.RESOLVING_LANDING
+                        && bonusAfterMove);
+
+        boolean bonus = earnedBonus
                 || (value == BONUS_VALUE
-                && consecutiveSixes < MAX_CONSECUTIVE_SIXES - 1);
+                        && consecutiveSixes
+                        < MAX_CONSECUTIVE_SIXES - 1);
 
         bonusRollPending = false;
+        bonusAfterMove = false;
 
         if (hasLegalMove) {
+
             phase = Phase.AWAITING_MOVE;
             bonusAfterMove = bonus;
+
             return Outcome.MOVE_REQUIRED;
         }
 
         return finishRoll(player, bonus);
     }
+   
+ 
     /**
      * Keeps the current player active while landing
      * effects are being resolved.

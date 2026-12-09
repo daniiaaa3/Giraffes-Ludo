@@ -1005,5 +1005,161 @@ public class SurpriseEventTest {
         assertTrue(game.mustSkipNextTurn(red));
         assertEquals(0, game.getConsecutiveSixes());
     }
+    @Test
+    void ultraBoostSurpriseStartsDuringLanding() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        GameState game = GameState.forDifficulty(
+                List.of(red, blue),
+                new Random(42),
+                GameDifficulty.MEDIUM);
+
+        PlayerEntry player = game.getActivePlayer();
+
+        Piece piece = game.getPieces(player).get(0);
+        piece.moveTo(5, Piece.State.TRACK);
+
+        game.recordAdvancedRoll(player, 2, 2);
+        game.movePieceForLanding(player, piece);
+
+        assertEquals(7, piece.getProgress());
+        assertTrue(game.isResolvingLanding());
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        assertEquals(
+                TurnRollRules.Outcome.MOVE_REQUIRED,
+                handler.applyUltraBoostBonusTurn(
+                        player, 2, 6));
+
+        assertEquals(player, game.getActivePlayer());
+        assertTrue(game.isAwaitingMove());
+        assertFalse(game.isResolvingLanding());
+
+        game.movePieceForLanding(player, piece);
+
+        assertEquals(17, piece.getProgress());
+
+        assertEquals(
+                TurnRollRules.Outcome.TURN_PASSED,
+                game.finishLanding(player));
+    }
+
+    @Test
+    void ultraBoostWithoutLegalMoveFinishesTurn() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        GameState game = GameState.forDifficulty(
+                List.of(red, blue),
+                new Random(42),
+                GameDifficulty.MEDIUM);
+
+        PlayerEntry player = game.getActivePlayer();
+
+        Piece piece = game.getPieces(player).get(0);
+        piece.moveTo(5, Piece.State.TRACK);
+
+        game.recordAdvancedRoll(player, 2, 2);
+        game.movePieceForLanding(player, piece);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        assertEquals(
+                TurnRollRules.Outcome.TURN_PASSED,
+                handler.applyUltraBoostBonusTurn(
+                        player, 2, 1));
+
+        assertNotEquals(player, game.getActivePlayer());
+        assertTrue(game.isAwaitingRoll());
+        assertEquals(7, piece.getProgress());
+        assertEquals(0, game.getPendingRoll());
+    }
+
+    @Test
+    void immediateUltraBoostPreservesEarnedBonusAndSixCounter() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        TurnManager manager = new TurnManager(
+                List.of(red, blue), new Random(42));
+
+        PlayerEntry player = manager.getActivePlayer();
+
+        TurnRollRules rules = new TurnRollRules(manager);
+
+        rules.recordRoll(player, 6, false);
+        rules.recordRoll(player, 6, true);
+
+        rules.beginLandingResolution(player);
+
+        assertEquals(2, rules.getConsecutiveSixes());
+
+        assertEquals(
+                TurnRollRules.Outcome.MOVE_REQUIRED,
+                rules.recordUltraBoostSurpriseRoll(
+                        player, 3, true));
+
+        assertEquals(2, rules.getConsecutiveSixes());
+
+        rules.beginLandingResolution(player);
+
+        assertEquals(
+                TurnRollRules.Outcome.BONUS_ROLL,
+                rules.completeLandingResolution(player));
+
+        assertEquals(
+                TurnRollRules.Outcome.THIRD_SIX_FORFEIT,
+                rules.recordRoll(player, 6, false));
+    }
+
+    @Test
+    void invalidUltraBoostRollPreservesLandingState() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        GameState game = GameState.forDifficulty(
+                List.of(red, blue),
+                new Random(42),
+                GameDifficulty.HARD);
+
+        PlayerEntry player = game.getActivePlayer();
+
+        Piece piece = game.getPieces(player).get(0);
+        piece.moveTo(5, Piece.State.TRACK);
+
+        game.recordAdvancedRoll(player, 2, 2);
+        game.movePieceForLanding(player, piece);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> handler.applyUltraBoostBonusTurn(
+                        player, 2, 7));
+
+        assertTrue(game.isResolvingLanding());
+        assertEquals(player, game.getActivePlayer());
+        assertEquals(7, piece.getProgress());
+    }
     
 }
