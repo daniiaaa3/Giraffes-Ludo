@@ -180,13 +180,14 @@ public class TurnRollRules {
     // Bonus roll for the same player, or hand over the turn.
     private Outcome finishRoll(PlayerEntry player, boolean bonus) {
 
-        if (bonus) {
+        if (bonus && !turnManager.mustSkipNextTurn(player)) {
             return Outcome.BONUS_ROLL;
         }
 
         passTurn(player);
         return Outcome.TURN_PASSED;
     }
+ 
 
     // A new regular turn starts with a fresh streak.
     private void passTurn(PlayerEntry player) {
@@ -194,5 +195,22 @@ public class TurnRollRules {
         consecutiveSixes = 0;
         bonusAfterMove = false;
         phase = Phase.AWAITING_ROLL;
+    }
+    /**
+     * Schedules a skipped turn and cancels an earned
+     * bonus roll when applicable.
+     *
+     * SRS Requirements: FR-3.6
+     */
+    void skipNextTurn(PlayerEntry player) {
+
+        turnManager.skipNextTurn(player);
+
+        if (turnManager.isActivePlayer(player)
+                && phase == Phase.AWAITING_ROLL
+                && consecutiveSixes > 0) {
+
+            passTurn(player);
+        }
     }
 }

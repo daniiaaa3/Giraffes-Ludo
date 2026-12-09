@@ -892,7 +892,7 @@ boolean canCompleteFullMove(
     }
     public void skipNextTurn(PlayerEntry player) {
         requireGameInProgress();
-        turnManager.skipNextTurn(player);
+        rules.skipNextTurn(player);
     }
 
     public boolean mustSkipNextTurn(PlayerEntry player) {

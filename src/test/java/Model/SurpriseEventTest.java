@@ -515,5 +515,90 @@ public class SurpriseEventTest {
 
         assertEquals(red, game.getActivePlayer());
         assertFalse(game.mustSkipNextTurn(red));
-    } 
+    }
+    @Test
+    void skipSurpriseCancelsEarnedBonusRoll() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        Random firstPlayer = new Random() {
+            @Override
+            public int nextInt(int bound) {
+                return 0;
+            }
+        };
+
+        GameState game = new GameState(
+                List.of(red, blue), firstPlayer);
+
+        Piece piece = game.getPieces(red).get(0);
+
+        game.recordRoll(red, 6);
+
+        assertEquals(
+                TurnRollRules.Outcome.BONUS_ROLL,
+                game.movePiece(red, piece));
+
+        assertEquals(red, game.getActivePlayer());
+        assertEquals(1, game.getConsecutiveSixes());
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        handler.applySkipNextTurn(red);
+
+        assertEquals(blue, game.getActivePlayer());
+        assertEquals(0, game.getConsecutiveSixes());
+        assertTrue(game.mustSkipNextTurn(red));
+        assertTrue(game.isAwaitingRoll());
+
+        game.recordRoll(blue, 2);
+
+        assertEquals(blue, game.getActivePlayer());
+        assertFalse(game.mustSkipNextTurn(red));
+    }
+
+    @Test
+    void skipSurpriseCancelsPendingBonusAfterMovement() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        Random firstPlayer = new Random() {
+            @Override
+            public int nextInt(int bound) {
+                return 0;
+            }
+        };
+
+        GameState game = new GameState(
+                List.of(red, blue), firstPlayer);
+
+        Piece piece = game.getPieces(red).get(0);
+
+        game.recordRoll(red, 6);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        handler.applySkipNextTurn(red);
+
+        assertTrue(game.isAwaitingMove());
+
+        assertEquals(
+                TurnRollRules.Outcome.TURN_PASSED,
+                game.movePiece(red, piece));
+
+        assertEquals(blue, game.getActivePlayer());
+        assertEquals(0, game.getConsecutiveSixes());
+        assertTrue(game.mustSkipNextTurn(red));
+        assertFalse(piece.isInCastle());
+    }
 }
