@@ -440,4 +440,80 @@ public class SurpriseEventTest {
 
         assertEquals(20, opponent.getProgress());
     }
+    @Test
+    void skipSurpriseSkipsNextTurnOnlyOnce() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        Random firstPlayer = new Random() {
+            @Override
+            public int nextInt(int bound) {
+                return 0;
+            }
+        };
+
+        GameState game = new GameState(
+                List.of(red, blue), firstPlayer);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        handler.applySkipNextTurn(red);
+
+        assertTrue(game.mustSkipNextTurn(red));
+
+        game.recordRoll(red, 2);
+        assertEquals(blue, game.getActivePlayer());
+
+        game.recordRoll(blue, 2);
+
+        // Red loses the next turn.
+        assertEquals(blue, game.getActivePlayer());
+        assertFalse(game.mustSkipNextTurn(red));
+
+        game.recordRoll(blue, 2);
+
+        // Red can play again.
+        assertEquals(red, game.getActivePlayer());
+    }
+
+    @Test
+    void skipSurpriseDoesNotAccumulate() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        Random firstPlayer = new Random() {
+            @Override
+            public int nextInt(int bound) {
+                return 0;
+            }
+        };
+
+        GameState game = new GameState(
+                List.of(red, blue), firstPlayer);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        handler.applySkipNextTurn(red);
+        handler.applySkipNextTurn(red);
+
+        game.recordRoll(red, 2);
+        game.recordRoll(blue, 2);
+
+        assertEquals(blue, game.getActivePlayer());
+
+        game.recordRoll(blue, 2);
+
+        assertEquals(red, game.getActivePlayer());
+        assertFalse(game.mustSkipNextTurn(red));
+    } 
 }

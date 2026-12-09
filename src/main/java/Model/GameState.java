@@ -890,4 +890,12 @@ boolean canCompleteFullMove(
                     "Die value must be between 1 and 6.");
         }
     }
+    public void skipNextTurn(PlayerEntry player) {
+        requireGameInProgress();
+        turnManager.skipNextTurn(player);
+    }
+
+    public boolean mustSkipNextTurn(PlayerEntry player) {
+        return turnManager.mustSkipNextTurn(player);
+    }
 }

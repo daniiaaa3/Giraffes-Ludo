@@ -80,4 +80,10 @@ public class SurpriseEventHandler {
 
         return game.moveBackward(opponentPiece, steps);
     }
+    /**
+     * Applies the non-cumulative skipped-turn penalty.
+     */
+    public void applySkipNextTurn(PlayerEntry player) {
+        game.skipNextTurn(player);
+    }
 }
