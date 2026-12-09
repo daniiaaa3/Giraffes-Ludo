@@ -320,4 +320,124 @@ public class SurpriseEventTest {
         assertTrue(result.isCapture());
         assertEquals(green, result.captured().orElseThrow());
     }
+    @Test
+    void opponentBackwardRoundsDiceResultUp() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        GameState game = new GameState(
+                List.of(red, blue), new Random(42));
+
+        Piece opponent = game.getPieces(blue).get(0);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        int[] expected = {1, 1, 2, 2, 3, 3};
+
+        for (int dice = 1; dice <= 6; dice++) {
+
+            opponent.moveTo(20, Piece.State.TRACK);
+
+            handler.applyOpponentBackward(
+                    red, opponent, dice);
+
+            assertEquals(
+                    20 - expected[dice - 1],
+                    opponent.getProgress());
+        }
+    }
+
+    @Test
+    void noMovableOpponentsCancelsSurprise() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        GameState game = new GameState(
+                List.of(red, blue), new Random(42));
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        assertTrue(
+                handler.getMovableOpponentPieces(red).isEmpty());
+    }
+
+    @Test
+    void onlyEligibleOpponentPiecesCanBeSelected() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        GameState game = new GameState(
+                List.of(red, blue), new Random(42));
+
+        Piece own = game.getPieces(red).get(0);
+        Piece opponent = game.getPieces(blue).get(0);
+        Piece finished = game.getPieces(blue).get(1);
+        Piece atStart = game.getPieces(blue).get(2);
+
+        own.moveTo(10, Piece.State.TRACK);
+        opponent.moveTo(20, Piece.State.TRACK);
+
+        finished.moveTo(
+                game.getFinishSteps(PlayerColor.BLUE),
+                Piece.State.FINISHED);
+
+        atStart.moveTo(0, Piece.State.TRACK);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        assertEquals(
+                List.of(opponent),
+                handler.getMovableOpponentPieces(red));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> handler.applyOpponentBackward(red, own, 3));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> handler.applyOpponentBackward(
+                        red, finished, 3));
+    }
+
+    @Test
+    void opponentBackwardRejectsInvalidDiceValues() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        GameState game = new GameState(
+                List.of(red, blue), new Random(42));
+
+        Piece opponent = game.getPieces(blue).get(0);
+        opponent.moveTo(20, Piece.State.TRACK);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> handler.applyOpponentBackward(
+                        red, opponent, 0));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> handler.applyOpponentBackward(
+                        red, opponent, 7));
+
+        assertEquals(20, opponent.getProgress());
+    }
 }
