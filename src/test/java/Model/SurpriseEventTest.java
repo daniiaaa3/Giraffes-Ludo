@@ -1161,5 +1161,36 @@ public class SurpriseEventTest {
         assertEquals(player, game.getActivePlayer());
         assertEquals(7, piece.getProgress());
     }
+    @Test
+    void ultraBoostWithoutMovePreservesAvailableBonus() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        TurnManager manager = new TurnManager(
+                List.of(red, blue), new Random(42));
+
+        PlayerEntry player = manager.getActivePlayer();
+
+        TurnRollRules rules = new TurnRollRules(manager);
+
+        rules.recordRoll(player, 6, true);
+
+        rules.beginLandingResolution(player);
+
+        assertEquals(
+                TurnRollRules.Outcome.BONUS_ROLL,
+                rules.recordUltraBoostSurpriseRoll(
+                        player, 2, false));
+
+        assertTrue(rules.isAwaitingRoll());
+        assertFalse(rules.isResolvingLanding());
+
+        assertEquals(player, rules.getActivePlayer());
+        assertEquals(1, rules.getConsecutiveSixes());
+    }
     
 }

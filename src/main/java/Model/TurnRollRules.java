@@ -187,11 +187,15 @@ public class TurnRollRules {
     private Outcome finishRoll(PlayerEntry player, boolean bonus) {
 
         if (bonus && !turnManager.mustSkipNextTurn(player)) {
+
+            phase = Phase.AWAITING_ROLL;
             bonusRollPending = true;
+
             return Outcome.BONUS_ROLL;
         }
 
         passTurn(player);
+
         return Outcome.TURN_PASSED;
     }
  
