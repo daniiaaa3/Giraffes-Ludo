@@ -601,4 +601,100 @@ public class SurpriseEventTest {
         assertTrue(game.mustSkipNextTurn(red));
         assertFalse(piece.isInCastle());
     }
+    @Test
+    void ultraBoostSurpriseSixDoesNotIncreaseCounter() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        TurnManager manager = new TurnManager(
+                List.of(red, blue), new Random() {
+                    @Override
+                    public int nextInt(int bound) {
+                        return 0;
+                    }
+                });
+
+        TurnRollRules rules = new TurnRollRules(manager);
+
+        assertEquals(
+                TurnRollRules.Outcome.BONUS_ROLL,
+                rules.recordUltraBoostSurpriseRoll(
+                        red, 6, false));
+
+        assertEquals(0, rules.getConsecutiveSixes());
+        assertEquals(red, rules.getActivePlayer());
+    }
+
+    @Test
+    void ultraBoostSurpriseDoesNotResetCounter() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        TurnManager manager = new TurnManager(
+                List.of(red, blue), new Random() {
+                    @Override
+                    public int nextInt(int bound) {
+                        return 0;
+                    }
+                });
+
+        TurnRollRules rules = new TurnRollRules(manager);
+
+        rules.recordRoll(red, 6, false);
+
+        assertEquals(1, rules.getConsecutiveSixes());
+
+        assertEquals(
+                TurnRollRules.Outcome.MOVE_REQUIRED,
+                rules.recordUltraBoostSurpriseRoll(
+                        red, 3, true));
+
+        assertEquals(1, rules.getConsecutiveSixes());
+    }
+
+    @Test
+    void ultraBoostSurpriseIsAllowedAfterTwoSixes() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        TurnManager manager = new TurnManager(
+                List.of(red, blue), new Random() {
+                    @Override
+                    public int nextInt(int bound) {
+                        return 0;
+                    }
+                });
+
+        TurnRollRules rules = new TurnRollRules(manager);
+
+        rules.recordRoll(red, 6, false);
+        rules.recordRoll(red, 6, false);
+
+        assertEquals(2, rules.getConsecutiveSixes());
+
+        assertEquals(
+                TurnRollRules.Outcome.MOVE_REQUIRED,
+                rules.recordUltraBoostSurpriseRoll(
+                        red, 6, true));
+
+        assertEquals(2, rules.getConsecutiveSixes());
+
+        rules.completeMove(red);
+
+        assertEquals(
+                TurnRollRules.Outcome.THIRD_SIX_FORFEIT,
+                rules.recordRoll(red, 6, false));
+    }
 }

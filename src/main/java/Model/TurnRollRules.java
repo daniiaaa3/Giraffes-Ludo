@@ -58,6 +58,7 @@ public class TurnRollRules {
     private Phase phase = Phase.AWAITING_ROLL;
     private int consecutiveSixes = 0;
     private boolean bonusAfterMove = false;
+    private boolean bonusRollPending = false;
 
     /**
      * @param turnManager turn order and active-player source
@@ -103,6 +104,7 @@ public class TurnRollRules {
         }
 
         boolean six = value == BONUS_VALUE;
+        bonusRollPending = false;
 
         // FR-6.4: cancel the third consecutive six.
         if (six && consecutiveSixes + 1 >= MAX_CONSECUTIVE_SIXES) {
@@ -181,6 +183,7 @@ public class TurnRollRules {
     private Outcome finishRoll(PlayerEntry player, boolean bonus) {
 
         if (bonus && !turnManager.mustSkipNextTurn(player)) {
+            bonusRollPending = true;
             return Outcome.BONUS_ROLL;
         }
 
@@ -194,8 +197,10 @@ public class TurnRollRules {
         turnManager.endTurn(player);
         consecutiveSixes = 0;
         bonusAfterMove = false;
+        bonusRollPending = false;
         phase = Phase.AWAITING_ROLL;
     }
+  
     /**
      * Schedules a skipped turn and cancels an earned
      * bonus roll when applicable.
@@ -208,9 +213,48 @@ public class TurnRollRules {
 
         if (turnManager.isActivePlayer(player)
                 && phase == Phase.AWAITING_ROLL
-                && consecutiveSixes > 0) {
+                && bonusRollPending) {
 
             passTurn(player);
         }
+    }
+   
+    /**
+     * Records an immediate UltraBoost surprise roll
+     * without changing the consecutive-six counter.
+     *
+     * SRS Requirements: FR-6.9, FR-6.10
+     * Iteration: 3
+     */
+    public Outcome recordUltraBoostSurpriseRoll(
+            PlayerEntry player,
+            int value,
+            boolean hasLegalMove) {
+
+        turnManager.requireActivePlayer(player);
+
+        if (value < 1 || value > BONUS_VALUE) {
+            throw new IllegalArgumentException(
+                    "Die value must be between 1 and 6.");
+        }
+
+        if (phase != Phase.AWAITING_ROLL) {
+            throw new IllegalStateException(
+                    "Resolve the current move before rolling.");
+        }
+
+        boolean bonus = bonusRollPending
+                || (value == BONUS_VALUE
+                && consecutiveSixes < MAX_CONSECUTIVE_SIXES - 1);
+
+        bonusRollPending = false;
+
+        if (hasLegalMove) {
+            phase = Phase.AWAITING_MOVE;
+            bonusAfterMove = bonus;
+            return Outcome.MOVE_REQUIRED;
+        }
+
+        return finishRoll(player, bonus);
     }
 }
