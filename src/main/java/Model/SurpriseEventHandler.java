@@ -24,4 +24,10 @@ public class SurpriseEventHandler {
     public MoveResult applyDirectToFinish(Piece piece) {
         return game.sendToFinish(piece);
     }
+    /**
+     * Returns the selected piece to its castle.
+     */
+    public MoveResult applyReturnToCastle(Piece piece) {
+        return game.returnToCastle(piece);
+    }
 }

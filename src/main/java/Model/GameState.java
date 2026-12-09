@@ -722,20 +722,31 @@ boolean canCompleteFullMove(
     void placeAt(Piece piece, int progress) {
         PlayerColor color = piece.getColor();
         Piece.State state;
-        if (progress >= getFinishSteps(color)) {
+
+        if (progress == Piece.CASTLE_PROGRESS) {
+            state = Piece.State.CASTLE;
+        } else if (progress >= getFinishSteps(color)) {
             state = Piece.State.FINISHED;
         } else if (progress > entrySteps.get(color)) {
             state = Piece.State.HOME_PATH;
         } else {
             state = Piece.State.TRACK;
         }
+
         piece.moveTo(progress, state);
     }
-
     MoveResult record(MoveResult result) {
         lastMove = result;
         updateCompletion(result.piece());
         return result;
+    }
+    /**
+     * Returns a piece to its castle as a surprise effect.
+     *
+     * SRS Requirements: FR-3.6
+     */
+    public MoveResult returnToCastle(Piece piece) {
+        return new ReturnToCastleMove(this).execute(piece);
     }
 
     /**

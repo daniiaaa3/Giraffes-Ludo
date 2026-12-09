@@ -147,4 +147,57 @@ public class SurpriseEventTest {
 
         assertFalse(result.isCapture());
     }
+    @Test
+    void returnToCastleResetsPiecePosition() {
+
+        PlayerEntry red =
+                new PlayerEntry("Player 1", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Player 2", PlayerColor.BLUE);
+
+        GameState game = GameState.forDifficulty(
+                List.of(red, blue),
+                new Random(42),
+                GameDifficulty.MEDIUM);
+
+        Piece piece = game.getPieces(red).get(0);
+        piece.moveTo(12, Piece.State.TRACK);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        MoveResult result =
+                handler.applyReturnToCastle(piece);
+
+        assertTrue(piece.isInCastle());
+        assertEquals(Piece.State.CASTLE, piece.getState());
+        assertEquals(-1, piece.getProgress());
+        assertEquals(12, result.fromProgress());
+        assertEquals(-1, result.toProgress());
+        assertFalse(result.isCapture());
+    }
+
+    @Test
+    void cannotReturnPieceAlreadyInCastle() {
+
+        PlayerEntry red =
+                new PlayerEntry("Player 1", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Player 2", PlayerColor.BLUE);
+
+        GameState game = GameState.forDifficulty(
+                List.of(red, blue),
+                new Random(42),
+                GameDifficulty.MEDIUM);
+
+        Piece piece = game.getPieces(red).get(0);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> handler.applyReturnToCastle(piece));
+    }
 }
