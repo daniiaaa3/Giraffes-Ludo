@@ -12,6 +12,7 @@ import Controller.GameplayController;
 import Controller.MainMenuController;
 import Controller.QuestionManagementController;
 import Controller.GameHistoryController;
+import Controller.GameHistorySaveController;
 
 import Model.AdminAuthenticationService;
 import Model.GameDifficulty;
@@ -25,6 +26,7 @@ import Model.QuestionRepository;
 import Model.StepsDice;
 
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
 import javafx.scene.text.Font;
@@ -35,7 +37,8 @@ import javafx.stage.Stage;
  *
  * Iteration 2: Supports Easy, Medium and Hard gameplay.
  * Iteration 3: Adds administrator login, protected
- * Question Management and Game History navigation.
+ * Question Management, Game History navigation
+ * and automatic history saving.
  */
 public class LudoApplication extends Application {
 
@@ -258,6 +261,13 @@ public class LudoApplication extends Application {
 
     /**
      * Starts gameplay at the selected difficulty.
+     *
+     * Registers automatic history saving for completed games.
+     * Unfinished games are not saved.
+     *
+     * SRS Requirements: FR-9.1, FR-9.7
+     * User Story: US-10
+     * Iteration: 3
      */
     private void showGameplay(
             Scene scene,
@@ -273,6 +283,18 @@ public class LudoApplication extends Application {
                         players,
                         new Random(),
                         difficulty);
+
+        // Automatically save officially completed games.
+        // FR-9.1, FR-9.7 | US-10
+        GameHistorySaveController.register(
+                state,
+                historyRepository,
+                failure -> Platform.runLater(() ->
+                        GameDialog.showError(
+                                scene.getWindow(),
+                                "History Save Failed",
+                                "The game was completed, but its "
+                                + "results could not be saved.")));
 
         // The View and Controller share the same GameState.
         GameplayView view = new GameplayView(state);
