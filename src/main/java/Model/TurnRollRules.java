@@ -51,7 +51,11 @@ public class TurnRollRules {
         THIRD_SIX_FORFEIT
     }
 
-    private enum Phase { AWAITING_ROLL, AWAITING_MOVE }
+    private enum Phase {
+        AWAITING_ROLL,
+        AWAITING_MOVE,
+        RESOLVING_LANDING
+    }
 
     private final TurnManager turnManager;
 
@@ -254,6 +258,45 @@ public class TurnRollRules {
             bonusAfterMove = bonus;
             return Outcome.MOVE_REQUIRED;
         }
+
+        return finishRoll(player, bonus);
+    }
+    /**
+     * Keeps the current player active while landing
+     * effects are being resolved.
+     */
+    void beginLandingResolution(PlayerEntry player) {
+
+        turnManager.requireActivePlayer(player);
+
+        if (phase != Phase.AWAITING_MOVE) {
+            throw new IllegalStateException(
+                    "There is no move to resolve.");
+        }
+
+        phase = Phase.RESOLVING_LANDING;
+    }
+
+    public boolean isResolvingLanding() {
+        return phase == Phase.RESOLVING_LANDING;
+    }
+
+    /**
+     * Completes the turn after all landing effects.
+     */
+    Outcome completeLandingResolution(PlayerEntry player) {
+
+        turnManager.requireActivePlayer(player);
+
+        if (phase != Phase.RESOLVING_LANDING) {
+            throw new IllegalStateException(
+                    "There is no landing to resolve.");
+        }
+
+        boolean bonus = bonusAfterMove;
+
+        phase = Phase.AWAITING_ROLL;
+        bonusAfterMove = false;
 
         return finishRoll(player, bonus);
     }

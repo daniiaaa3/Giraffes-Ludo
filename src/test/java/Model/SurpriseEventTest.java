@@ -891,5 +891,119 @@ public class SurpriseEventTest {
                 SurpriseSquareResolver.isSurpriseLanding(
                         game, move));
     } 
+    @Test
+    void landingResolutionKeepsOriginalPlayerActive() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        GameState game = new GameState(
+                List.of(red, blue), new Random() {
+                    @Override
+                    public int nextInt(int bound) {
+                        return 0;
+                    }
+                });
+
+        Piece piece = game.getPieces(red).get(0);
+        piece.moveTo(5, Piece.State.TRACK);
+
+        game.recordRoll(red, 2);
+
+        MoveResult move = game.movePieceForLanding(red, piece);
+
+        assertEquals(7, move.toProgress());
+        assertEquals(red, game.getActivePlayer());
+        assertTrue(game.isResolvingLanding());
+        assertFalse(game.isAwaitingRoll());
+        assertFalse(game.isAwaitingMove());
+        assertEquals(0, game.getPendingRoll());
+
+        assertThrows(IllegalStateException.class,
+                () -> game.recordRoll(red, 2));
+
+        assertEquals(
+                TurnRollRules.Outcome.TURN_PASSED,
+                game.finishLanding(red));
+
+        assertEquals(blue, game.getActivePlayer());
+        assertFalse(game.isResolvingLanding());
+    }
+
+    @Test
+    void landingResolutionPreservesEarnedBonusRoll() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        GameState game = new GameState(
+                List.of(red, blue), new Random() {
+                    @Override
+                    public int nextInt(int bound) {
+                        return 0;
+                    }
+                });
+
+        Piece piece = game.getPieces(red).get(0);
+
+        game.recordRoll(red, 6);
+        game.movePieceForLanding(red, piece);
+
+        assertTrue(game.isResolvingLanding());
+        assertEquals(1, game.getConsecutiveSixes());
+
+        assertEquals(
+                TurnRollRules.Outcome.BONUS_ROLL,
+                game.finishLanding(red));
+
+        assertEquals(red, game.getActivePlayer());
+        assertTrue(game.isAwaitingRoll());
+        assertEquals(1, game.getConsecutiveSixes());
+    }
+
+    @Test
+    void skipDuringLandingCancelsBonusBeforeTurnEnds() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        GameState game = new GameState(
+                List.of(red, blue), new Random() {
+                    @Override
+                    public int nextInt(int bound) {
+                        return 0;
+                    }
+                });
+
+        Piece piece = game.getPieces(red).get(0);
+
+        game.recordRoll(red, 6);
+        game.movePieceForLanding(red, piece);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        handler.applySkipNextTurn(red);
+
+        assertEquals(red, game.getActivePlayer());
+        assertTrue(game.isResolvingLanding());
+
+        assertEquals(
+                TurnRollRules.Outcome.TURN_PASSED,
+                game.finishLanding(red));
+
+        assertEquals(blue, game.getActivePlayer());
+        assertTrue(game.mustSkipNextTurn(red));
+        assertEquals(0, game.getConsecutiveSixes());
+    }
     
 }

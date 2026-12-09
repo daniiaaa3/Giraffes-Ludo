@@ -1030,4 +1030,63 @@ boolean isLegalWithDice(
 
         return outcome;
     }
+    /**
+     * Moves a piece while keeping the current turn open
+     * for special-square effects.
+     *
+     * SRS Requirements: FR-3.7, FR-6.9
+     */
+    public MoveResult movePieceForLanding(
+            PlayerEntry player, Piece piece) {
+
+        requireGameInProgress();
+        turnManager.requireActivePlayer(player);
+
+        if (pendingRoll == 0) {
+            throw new IllegalStateException(
+                    "There is no roll to move with.");
+        }
+
+        if (piece == null
+                || !getPieces(player).contains(piece)) {
+
+            throw new IllegalArgumentException(
+                    "You can only move your own pieces.");
+        }
+
+        ForwardMove move = new ForwardMove(
+                this, player, pendingRoll,
+                pendingSpecialDie,
+                pendingUltraBoostSurprise,
+                true);
+
+        return move.execute(piece);
+    }
+
+    void consumePendingRollForLanding(PlayerEntry player) {
+
+        rules.beginLandingResolution(player);
+
+        pendingRoll = 0;
+        pendingSpecialDie = 0;
+        pendingUltraBoostSurprise = false;
+    }
+
+    public boolean isResolvingLanding() {
+        return !isGameOver() && rules.isResolvingLanding();
+    }
+
+    /**
+     * Finishes the current turn after landing effects.
+     */
+    public Outcome finishLanding(PlayerEntry player) {
+
+        requireKnown(player);
+
+        if (isGameOver() || hasFinished(player)) {
+            return Outcome.TURN_PASSED;
+        }
+
+        return rules.completeLandingResolution(player);
+    }
 }

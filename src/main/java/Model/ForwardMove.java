@@ -19,6 +19,7 @@ final class ForwardMove extends PieceMove {
     private final int steps;
     private final int specialDieValue;
     private final boolean ultraBoostSurprise;
+    private final boolean deferTurnCompletion;
 
     private Outcome outcome;
 
@@ -36,12 +37,22 @@ final class ForwardMove extends PieceMove {
             int steps, int specialDieValue,
             boolean ultraBoostSurprise) {
 
+        this(game, player, steps, specialDieValue,
+                ultraBoostSurprise, false);
+    }
+
+    ForwardMove(GameState game, PlayerEntry player,
+            int steps, int specialDieValue,
+            boolean ultraBoostSurprise,
+            boolean deferTurnCompletion) {
+
         super(game);
 
         this.player = player;
         this.steps = steps;
         this.specialDieValue = specialDieValue;
         this.ultraBoostSurprise = ultraBoostSurprise;
+        this.deferTurnCompletion = deferTurnCompletion;
     }
 
     @Override
@@ -82,13 +93,17 @@ final class ForwardMove extends PieceMove {
 
     @Override
     void afterValidation() {
-        outcome = game.consumePendingRoll(player);
+
+        if (deferTurnCompletion) {
+            game.consumePendingRollForLanding(player);
+        } else {
+            outcome = game.consumePendingRoll(player);
+        }
     }
 
     @Override
     int destination(Piece piece) {
 
-        // Preserve the existing castle release behavior.
         if (piece.isInCastle()) {
 
             game.requireReleaseOnStartSquare(
@@ -97,13 +112,11 @@ final class ForwardMove extends PieceMove {
             return 0;
         }
 
-        // Calculate movement using the appropriate dice.
         int target = piece.getProgress()
                 + game.movementDistance(
                         piece, steps, specialDieValue,
                         ultraBoostSurprise);
 
-        // Respect opponent Double Blocks.
         DoubleBlockRules.MoveDecision decision =
                 DoubleBlockGameAdapter.evaluateMovement(
                         game, piece, target, false);
