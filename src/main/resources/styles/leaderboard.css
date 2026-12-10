@@ -1,0 +1,79 @@
+/* Giraffes Ludo - Leaderboard */
+/* Developer: Yara Jaber */
+
+.leaderboard-root .leaderboard-avatar {
+    -fx-min-width: 48px;
+    -fx-min-height: 48px;
+    -fx-pref-width: 48px;
+    -fx-pref-height: 48px;
+    -fx-background-radius: 50;
+    -fx-alignment: center;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+
+.leaderboard-root .leaderboard-name {
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #592A42;
+}
+
+.leaderboard-root .leaderboard-pedestal {
+    -fx-background-radius: 16 16 5 5;
+    -fx-border-radius: 16 16 5 5;
+    -fx-border-color: rgba(120, 80, 100, 0.12);
+    -fx-effect: dropshadow(
+        gaussian, rgba(122,54,85,0.12), 12, 0.1, 0, 4
+    );
+}
+
+.leaderboard-root .leaderboard-rank {
+    -fx-font-size: 28px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #684459;
+}
+
+.leaderboard-root .podium-gold {
+    -fx-background-color:
+        linear-gradient(to bottom, #FFF4CC, #F7D778);
+    -fx-text-fill: #92691D;
+}
+
+.leaderboard-root .podium-silver {
+    -fx-background-color:
+        linear-gradient(to bottom, #F4F5FA, #DADDE9);
+    -fx-text-fill: #646C85;
+}
+
+.leaderboard-root .podium-bronze {
+    -fx-background-color:
+        linear-gradient(to bottom, #FFF0E5, #E9C1A5);
+    -fx-text-fill: #996242;
+}
+
+.leaderboard-root .leaderboard-progress {
+    -fx-pref-height: 9px;
+    -fx-max-height: 9px;
+}
+
+.leaderboard-root .leaderboard-progress .track {
+    -fx-background-color: #F3E7EE;
+    -fx-background-radius: 10;
+    -fx-background-insets: 0;
+}
+
+.leaderboard-root .leaderboard-progress .bar {
+    -fx-background-color:
+        linear-gradient(to right, #DFA7C2, #B76992);
+    -fx-background-radius: 10;
+    -fx-background-insets: 0;
+    -fx-padding: 4px;
+}
+
+.leaderboard-root .table-row-cell:filled:hover {
+    -fx-background-color: #FCE8F1;
+}
+
+.leaderboard-root .history-table .table-cell {
+    -fx-border-color: transparent;
+}
