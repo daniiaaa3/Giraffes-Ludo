@@ -1,22 +1,26 @@
+
 package View;
 
+import java.util.List;
+
+import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import javafx.stage.Modality;
+import javafx.stage.StageStyle;
 import javafx.stage.Window;
-import java.util.List;
-import javafx.event.ActionEvent;
-import javafx.scene.control.ComboBox;
 
 /**
- * Displays surprise event notifications.
+ * Game-themed surprise event and selection dialogs.
  *
  * MVC Component: View
  * SRS Requirements: FR-3.6
@@ -24,74 +28,43 @@ import javafx.scene.control.ComboBox;
  */
 public final class SurpriseDialog {
 
-    private static final String INK = "#55354B";
-    private static final String MUTED = "#8D7385";
-    private static final String PINK = "#B3558E";
-    private static final String BORDER = "#EBD8E3";
-    private static final String PANEL = "#FFFAFD";
+    private static final String INK = "#592A42";
+    private static final String MUTED = "#906B7D";
+    private static final String PINK = "#B47794";
+    private static final String BORDER = "#F3D5E2";
 
     private SurpriseDialog() {
     }
 
+    /**
+     * Displays a surprise event notification.
+     */
     public static void show(String message, Window owner) {
 
         Dialog<ButtonType> dialog = new Dialog<>();
 
-        dialog.setTitle("Giraffes Ludo - Surprise");
-        dialog.initModality(Modality.APPLICATION_MODAL);
-
-        if (owner != null) {
-            dialog.initOwner(owner);
-        }
+        configureDialog(dialog, owner);
 
         DialogPane pane = dialog.getDialogPane();
 
-        pane.setPrefWidth(440);
+        Label eyebrow = createEyebrow(
+                "GIRAFFES LUDO | SPECIAL EVENT");
 
-        pane.setStyle(
-                "-fx-background-color: " + PANEL + ";"
-                + "-fx-border-color: " + BORDER + ";"
-                + "-fx-border-width: 1.3;"
-                + "-fx-padding: 18;");
+        Label symbol = createSymbol();
 
-        Label eyebrow =
-                new Label("✦ SPECIAL SQUARE EVENT");
+        Label title = createHeading("Surprise!");
 
-        eyebrow.setStyle(
-                "-fx-font-size: 11px;"
-                + "-fx-font-weight: bold;"
-                + "-fx-text-fill: " + PINK + ";");
-
-        Label symbol = new Label("🎁");
-
-        symbol.setStyle(
-                "-fx-font-size: 38px;"
-                + "-fx-background-color: #F3DFED;"
-                + "-fx-background-radius: 50;"
-                + "-fx-padding: 14;");
-
-        Label title = new Label("Surprise!");
-
-        title.setStyle(
-                "-fx-font-size: 28px;"
-                + "-fx-font-weight: bold;"
-                + "-fx-text-fill: " + INK + ";");
-
-        Label subtitle =
-                new Label("You've landed on a surprise square");
-
-        subtitle.setStyle(
-                "-fx-font-size: 13px;"
-                + "-fx-text-fill: " + MUTED + ";");
+        Label subtitle = createSubtitle(
+                "Special square event");
 
         Label eventMessage = new Label(message);
 
         eventMessage.setWrapText(true);
-        eventMessage.setAlignment(Pos.CENTER);
         eventMessage.setMaxWidth(370);
+        eventMessage.setAlignment(Pos.CENTER);
 
         eventMessage.setStyle(
-                "-fx-font-size: 16px;"
+                "-fx-font-size: 15px;"
                 + "-fx-font-weight: bold;"
                 + "-fx-text-alignment: center;"
                 + "-fx-text-fill: " + INK + ";");
@@ -100,29 +73,24 @@ public final class SurpriseDialog {
 
         messageCard.setAlignment(Pos.CENTER);
         messageCard.setPadding(new Insets(20));
+        messageCard.setMaxWidth(Double.MAX_VALUE);
 
         messageCard.setStyle(
-                "-fx-background-color: #F8EDF4;"
-                + "-fx-background-radius: 14;");
-
-        Label footer = new Label("GIRAFFES LUDO");
-
-        footer.setStyle(
-                "-fx-font-size: 10px;"
-                + "-fx-font-weight: bold;"
-                + "-fx-text-fill: " + MUTED + ";");
+                "-fx-background-color: #FFF3F8;"
+                + "-fx-background-radius: 16;"
+                + "-fx-border-color: " + BORDER + ";"
+                + "-fx-border-radius: 16;");
 
         VBox content = new VBox(
-                12,
+                14,
                 eyebrow,
                 symbol,
                 title,
                 subtitle,
-                messageCard,
-                footer);
+                messageCard);
 
         content.setAlignment(Pos.CENTER);
-        content.setPadding(new Insets(16));
+        content.setPadding(new Insets(18, 12, 18, 12));
 
         pane.setContent(content);
 
@@ -135,22 +103,13 @@ public final class SurpriseDialog {
         Button continueButton =
                 (Button) pane.lookupButton(continueType);
 
-        continueButton.setMinSize(140, 42);
-
-        continueButton.setStyle(
-                "-fx-background-color: " + PINK + ";"
-                + "-fx-background-radius: 12;"
-                + "-fx-text-fill: white;"
-                + "-fx-font-size: 14px;"
-                + "-fx-font-weight: bold;"
-                + "-fx-cursor: hand;");
+        configureButton(continueButton);
 
         dialog.showAndWait();
     }
+
     /**
-     * Displays a mandatory selection for a surprise event.
-     *
-     * SRS Requirements: FR-3.6
+     * Displays a mandatory opponent or piece selection.
      */
     public static String choose(
             String title,
@@ -158,74 +117,45 @@ public final class SurpriseDialog {
             Window owner) {
 
         if (options == null || options.isEmpty()) {
+
             throw new IllegalArgumentException(
                     "At least one option is required.");
         }
 
         Dialog<String> dialog = new Dialog<>();
 
-        dialog.setTitle("Giraffes Ludo - Surprise");
-        dialog.initModality(Modality.APPLICATION_MODAL);
-
-        if (owner != null) {
-            dialog.initOwner(owner);
-        }
+        configureDialog(dialog, owner);
 
         DialogPane pane = dialog.getDialogPane();
 
-        pane.setPrefWidth(440);
+        Label eyebrow = createEyebrow(
+                "GIRAFFES LUDO | SPECIAL EVENT");
 
-        pane.setStyle(
-                "-fx-background-color: " + PANEL + ";"
-                + "-fx-border-color: " + BORDER + ";"
-                + "-fx-padding: 18;");
+        Label symbol = createSymbol();
 
-        Label eyebrow =
-                new Label("✦ SURPRISE EVENT");
+        Label heading = createHeading(title);
 
-        eyebrow.setStyle(
-                "-fx-font-size: 11px;"
-                + "-fx-font-weight: bold;"
-                + "-fx-text-fill: " + PINK + ";");
-
-        Label symbol = new Label("🎁");
-
-        symbol.setStyle(
-                "-fx-font-size: 38px;"
-                + "-fx-background-color: #F3DFED;"
-                + "-fx-background-radius: 50;"
-                + "-fx-padding: 14;");
-
-        Label heading = new Label(title);
-
-        heading.setStyle(
-                "-fx-font-size: 26px;"
-                + "-fx-font-weight: bold;"
-                + "-fx-text-fill: " + INK + ";");
-
-        Label subtitle =
-                new Label("Select an available option");
-
-        subtitle.setStyle(
-                "-fx-font-size: 13px;"
-                + "-fx-text-fill: " + MUTED + ";");
+        Label subtitle = createSubtitle(
+                "Select an available option");
 
         ComboBox<String> choice = new ComboBox<>();
 
         choice.getItems().addAll(options);
         choice.setPromptText("Choose an option");
+
         choice.setMaxWidth(Double.MAX_VALUE);
         choice.setMinHeight(46);
 
+        choice.getStyleClass().add("setup-count");
+
         choice.setStyle(
-                "-fx-background-color: white;"
-                + "-fx-border-color: " + BORDER + ";"
-                + "-fx-background-radius: 12;"
-                + "-fx-border-radius: 12;"
-                + "-fx-font-size: 14px;");
+                "-fx-font-size: 15px;"
+                + "-fx-accent: #F3B4CF;"
+                + "-fx-focus-color: #B76B91;"
+                + "-fx-faint-focus-color: transparent;");
 
         VBox content = new VBox(
-                16,
+                14,
                 eyebrow,
                 symbol,
                 heading,
@@ -233,7 +163,7 @@ public final class SurpriseDialog {
                 choice);
 
         content.setAlignment(Pos.CENTER);
-        content.setPadding(new Insets(20));
+        content.setPadding(new Insets(18, 12, 18, 12));
 
         pane.setContent(content);
 
@@ -246,16 +176,9 @@ public final class SurpriseDialog {
         Button continueButton =
                 (Button) pane.lookupButton(continueType);
 
-        continueButton.setMinSize(140, 42);
+        configureButton(continueButton);
 
-        continueButton.setStyle(
-                "-fx-background-color: " + PINK + ";"
-                + "-fx-background-radius: 12;"
-                + "-fx-text-fill: white;"
-                + "-fx-font-size: 14px;"
-                + "-fx-font-weight: bold;"
-                + "-fx-cursor: hand;");
-
+        // Preserve mandatory selection behavior.
         continueButton.disableProperty().bind(
                 choice.valueProperty().isNull());
 
@@ -280,5 +203,133 @@ public final class SurpriseDialog {
         return dialog.showAndWait().orElseThrow(
                 () -> new IllegalStateException(
                         "A valid selection is required."));
+    }
+
+    /**
+     * Shared visual configuration for all surprise dialogs.
+     */
+    private static void configureDialog(
+            Dialog<?> dialog,
+            Window owner) {
+
+        dialog.setTitle("Giraffes Ludo - Surprise");
+
+        dialog.initStyle(StageStyle.TRANSPARENT);
+
+        dialog.initModality(Modality.APPLICATION_MODAL);
+
+        dialog.setResizable(false);
+
+        if (owner != null) {
+            dialog.initOwner(owner);
+        }
+
+        DialogPane pane = dialog.getDialogPane();
+
+        pane.setPrefWidth(460);
+        pane.setMinWidth(460);
+
+        pane.getStylesheets().add(
+                SurpriseDialog.class
+                        .getResource("/styles/game.css")
+                        .toExternalForm());
+
+        pane.setStyle(
+                "-fx-background-color: #FFFFFF;"
+                + "-fx-background-radius: 24;"
+                + "-fx-border-color: " + BORDER + ";"
+                + "-fx-border-radius: 24;"
+                + "-fx-border-width: 1.3;"
+                + "-fx-padding: 22;"
+                + "-fx-font-family: 'Nunito';");
+
+        dialog.setOnShowing(event -> {
+
+            if (pane.getScene() != null) {
+
+                pane.getScene().setFill(
+                        Color.TRANSPARENT);
+            }
+        });
+
+        dialog.setOnShown(event -> {
+
+            if (owner != null
+                    && pane.getScene() != null) {
+
+                Window popup =
+                        pane.getScene().getWindow();
+
+                popup.setX(
+                        owner.getX()
+                        + (owner.getWidth()
+                        - popup.getWidth()) / 2);
+
+                popup.setY(
+                        owner.getY()
+                        + (owner.getHeight()
+                        - popup.getHeight()) / 2);
+            }
+        });
+    }
+
+    private static Label createEyebrow(String text) {
+
+        Label label = new Label(text);
+
+        label.setStyle(
+                "-fx-font-size: 11px;"
+                + "-fx-font-weight: bold;"
+                + "-fx-text-fill: " + PINK + ";");
+
+        return label;
+    }
+
+    private static Label createSymbol() {
+
+        Label symbol = new Label("🎁");
+
+        symbol.setMinSize(72, 72);
+        symbol.setMaxSize(72, 72);
+        symbol.setAlignment(Pos.CENTER);
+
+        symbol.setStyle(
+                "-fx-font-size: 36px;"
+                + "-fx-background-color: #FCE7F0;"
+                + "-fx-background-radius: 50;");
+
+        return symbol;
+    }
+
+    private static Label createHeading(String text) {
+
+        Label label = new Label(text);
+
+        label.setStyle(
+                "-fx-font-size: 28px;"
+                + "-fx-font-weight: bold;"
+                + "-fx-text-fill: " + INK + ";");
+
+        return label;
+    }
+
+    private static Label createSubtitle(String text) {
+
+        Label label = new Label(text);
+
+        label.setStyle(
+                "-fx-font-size: 13px;"
+                + "-fx-text-fill: " + MUTED + ";");
+
+        return label;
+    }
+
+    private static void configureButton(Button button) {
+
+        button.setMinSize(150, 44);
+
+        button.getStyleClass().addAll(
+                "menu-button",
+                "primary-button");
     }
 }
