@@ -1,3 +1,4 @@
+
 package Controller;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -25,6 +26,7 @@ import Model.GameState;
 import Model.Piece;
 import Model.StepsDice;
 import Model.SurpriseEventSelector;
+import Model.UltraBoostDiceCreator;
 import Model.TurnRollRules.Outcome;
 
 import View.GameplayView;
@@ -38,9 +40,10 @@ import javafx.stage.Stage;
 import javafx.stage.Window;
 
 /**
- * Integration tests for surprise events.
+ * Integration tests for surprise events and chained
+ * question-surprise effects.
  *
- * SRS: FR-3.6
+ * SRS: FR-3.6, FR-3.7, FR-6.9, FR-6.10
  * Iteration: 3
  */
 class SurpriseGameplayIntegrationTest {
@@ -76,6 +79,10 @@ class SurpriseGameplayIntegrationTest {
         });
     }
 
+    // ------------------------------------------------
+    // Test 1: Direct to finish
+    // ------------------------------------------------
+
     @Test
     void directFinishEventCompletesPiece() throws Exception {
 
@@ -99,6 +106,10 @@ class SurpriseGameplayIntegrationTest {
             closeFixture(f);
         }
     }
+
+    // ------------------------------------------------
+    // Test 2: Return to castle
+    // ------------------------------------------------
 
     @Test
     void returnToCastleEventResetsPiece() throws Exception {
@@ -124,6 +135,10 @@ class SurpriseGameplayIntegrationTest {
         }
     }
 
+    // ------------------------------------------------
+    // Test 3: Move three steps backward
+    // ------------------------------------------------
+
     @Test
     void backwardThreeEventMovesPiece() throws Exception {
 
@@ -145,6 +160,10 @@ class SurpriseGameplayIntegrationTest {
             closeFixture(f);
         }
     }
+
+    // ------------------------------------------------
+    // Test 4: Skip next turn
+    // ------------------------------------------------
 
     @Test
     void skipEventSchedulesNextTurnPenalty() throws Exception {
@@ -170,6 +189,10 @@ class SurpriseGameplayIntegrationTest {
             closeFixture(f);
         }
     }
+
+    // ------------------------------------------------
+    // Test 5: Move opponent backward
+    // ------------------------------------------------
 
     @Test
     void opponentSelectionAndDiceAnimationMoveTarget()
@@ -204,6 +227,219 @@ class SurpriseGameplayIntegrationTest {
         }
     }
 
+    // ------------------------------------------------
+    // Test 6: Immediate UltraBoost surprise roll
+    // ------------------------------------------------
+
+    @Test
+    void ultraBoostSurpriseAllowsImmediateExtraMovement()
+            throws Exception {
+
+        Fixture f = onFx(() -> createFixture(90));
+
+        try {
+
+            onFx(() -> {
+
+                placePiece(
+                        f.game(),
+                        f.target(),
+                        Piece.CASTLE_PROGRESS);
+
+                return null;
+            });
+
+            startLanding(f);
+
+            confirmDialog(
+                    f, "immediate Steps + UltraBoost");
+
+            long deadline = System.nanoTime()
+                    + TimeUnit.SECONDS.toNanos(15);
+
+            while (System.nanoTime() < deadline
+                    && !onFx(() ->
+                            f.game().isAwaitingMove())) {
+
+                Thread.sleep(60);
+            }
+
+            assertTrue(onFx(() ->
+                    f.game().isAwaitingMove()));
+
+            assertEquals(
+                    f.active(),
+                    onFx(() -> f.game().getActivePlayer()));
+
+            assertEquals(
+                    5,
+                    onFx(() -> f.game().getPendingRoll()));
+
+            assertEquals(
+                    4,
+                    onFx(() ->
+                            f.game().getPendingSpecialDie()));
+
+            assertEquals(
+                    0,
+                    onFx(() ->
+                            f.game().getConsecutiveSixes()));
+
+            startLanding(f);
+
+            awaitTurnCompletion(f);
+
+            // 12 + 5 * (4 - 1) = 27
+
+            assertEquals(
+                    27,
+                    onFx(() -> f.piece().getProgress()));
+
+        } finally {
+            closeFixture(f);
+        }
+    }
+
+    // ------------------------------------------------
+    // Test 7: Surprise -> Question
+    // ------------------------------------------------
+
+    @Test
+    void surpriseMovementTriggersQuestion()
+            throws Exception {
+
+        Fixture f = onFx(() -> createFixture(30));
+
+        try {
+
+            onFx(() -> {
+
+                placePiece(
+                        f.game(),
+                        f.target(),
+                        Piece.CASTLE_PROGRESS);
+
+                var topology =
+                        f.game().getBoardTopology();
+
+                var path = topology.getPlayerPath(
+                        f.active().color());
+
+                setField(
+                        topology,
+                        "questionSquares",
+                        Map.of(
+                                path.get(9),
+                                GameDifficulty.EASY));
+
+                return null;
+            });
+
+            startLanding(f);
+
+            confirmDialog(f, "three steps backward");
+
+            Window question =
+                    awaitDialog(f, "Question time!");
+
+            assertEquals(
+                    9,
+                    onFx(() -> f.piece().getProgress()));
+
+            assertEquals(
+                    f.active(),
+                    onFx(() -> f.game().getActivePlayer()));
+
+            answerFirstQuestion(f, question);
+
+            awaitTurnCompletion(f);
+
+            assertEquals(
+                    1,
+                    Math.abs(onFx(() ->
+                            f.piece().getProgress()) - 9));
+
+        } finally {
+            closeFixture(f);
+        }
+    }
+
+    // ------------------------------------------------
+    // Test 8: Question -> Surprise
+    // ------------------------------------------------
+
+    @Test
+    void questionMovementTriggersSurprise()
+            throws Exception {
+
+        Fixture f = onFx(() -> createFixture(20));
+
+        try {
+
+            onFx(() -> {
+
+                placePiece(
+                        f.game(),
+                        f.target(),
+                        Piece.CASTLE_PROGRESS);
+
+                var topology =
+                        f.game().getBoardTopology();
+
+                var path = topology.getPlayerPath(
+                        f.active().color());
+
+                setField(
+                        topology,
+                        "questionSquares",
+                        Map.of(
+                                path.get(12),
+                                GameDifficulty.MEDIUM));
+
+                setField(
+                        topology,
+                        "surpriseSquares",
+                        Set.of(
+                                path.get(10),
+                                path.get(14)));
+
+                return null;
+            });
+
+            startLanding(f);
+
+            Window question =
+                    awaitDialog(f, "Question time!");
+
+            answerFirstQuestion(f, question);
+
+            awaitDialog(f, "returns to its castle");
+
+            assertEquals(
+                    2,
+                    Math.abs(onFx(() ->
+                            f.piece().getProgress()) - 12));
+
+            assertEquals(
+                    f.active(),
+                    onFx(() -> f.game().getActivePlayer()));
+
+            confirmDialog(f, "returns to its castle");
+
+            awaitTurnCompletion(f);
+
+            assertTrue(onFx(() ->
+                    f.piece().isInCastle()));
+
+        } finally {
+            closeFixture(f);
+        }
+    }
+
+    // ------------------------------------------------
+    // Test fixture
+    // ------------------------------------------------
+
     private static Fixture createFixture(int randomValue)
             throws Exception {
 
@@ -225,10 +461,14 @@ class SurpriseGameplayIntegrationTest {
                 .findFirst()
                 .orElseThrow();
 
-        Piece piece = game.getPieces(active).get(0);
-        Piece target = game.getPieces(opponent).get(0);
+        Piece piece =
+                game.getPieces(active).get(0);
 
-        GameBoardTopology topology = game.getBoardTopology();
+        Piece target =
+                game.getPieces(opponent).get(0);
+
+        GameBoardTopology topology =
+                game.getBoardTopology();
 
         var activePath = topology.getPlayerPath(
                 active.color());
@@ -236,22 +476,32 @@ class SurpriseGameplayIntegrationTest {
         var opponentPath = topology.getPlayerPath(
                 opponent.color());
 
-        // Controlled special squares for this test only.
-        setField(topology, "surpriseSquares",
+        // Controlled special squares for testing only.
+
+        setField(
+                topology,
+                "surpriseSquares",
                 Set.of(activePath.get(12)));
 
-        setField(topology, "questionSquares", Map.of());
+        setField(
+                topology,
+                "questionSquares",
+                Map.of());
 
         placePiece(game, piece, 10);
 
         int targetPosition = java.util.stream.IntStream
                 .rangeClosed(10, 20)
+
                 .filter(i -> !opponentPath.get(i)
                         .equals(activePath.get(12)))
+
                 .filter(i -> !opponentPath.get(i)
                         .equals(activePath.get(9)))
+
                 .filter(i -> !opponentPath.get(i - 3)
                         .equals(activePath.get(12)))
+
                 .findFirst()
                 .orElseThrow();
 
@@ -263,15 +513,24 @@ class SurpriseGameplayIntegrationTest {
 
         GameplayView view = new GameplayView(game);
 
-        StepsDice dice = new StepsDice(fixedRandom(4));
+        // Steps die always returns 5.
+        StepsDice dice =
+                new StepsDice(fixedRandom(4));
 
         SurpriseEventSelector selector =
                 new SurpriseEventSelector(
                         fixedRandom(randomValue));
 
+        // UltraBoost die always returns 4.
         GameplayController controller =
                 new GameplayController(
-                        view, game, dice, null, selector);
+                        view,
+                        game,
+                        dice,
+                        null,
+                        selector,
+                        new UltraBoostDiceCreator(
+                                fixedRandom(3)));
 
         Stage stage = new Stage();
 
@@ -281,10 +540,20 @@ class SurpriseGameplayIntegrationTest {
         stage.show();
 
         return new Fixture(
-                game, view, controller,
-                active, opponent,
-                piece, target, stage, targetPosition);
+                game,
+                view,
+                controller,
+                active,
+                opponent,
+                piece,
+                target,
+                stage,
+                targetPosition);
     }
+
+    // ------------------------------------------------
+    // Helper methods
+    // ------------------------------------------------
 
     private static Random fixedRandom(int value) {
 
@@ -314,10 +583,14 @@ class SurpriseGameplayIntegrationTest {
             Piece piece,
             int progress) throws Exception {
 
-        Method method = GameState.class.getDeclaredMethod(
-                "placeAt", Piece.class, int.class);
+        Method method = GameState.class
+                .getDeclaredMethod(
+                        "placeAt",
+                        Piece.class,
+                        int.class);
 
         method.setAccessible(true);
+
         method.invoke(game, piece, progress);
     }
 
@@ -327,19 +600,24 @@ class SurpriseGameplayIntegrationTest {
         onFx(() -> {
 
             Method method =
-                    GameplayController.class.getDeclaredMethod(
-                            "handlePieceSelection", Piece.class);
+                    GameplayController.class
+                            .getDeclaredMethod(
+                                    "handlePieceSelection",
+                                    Piece.class);
 
             method.setAccessible(true);
 
-            method.invoke(f.controller(), f.piece());
+            method.invoke(
+                    f.controller(),
+                    f.piece());
 
             return null;
         });
     }
 
     private static Window findDialog(
-            Fixture f, String expectedText) {
+            Fixture f,
+            String expectedText) {
 
         for (Window window :
                 new ArrayList<>(Window.getWindows())) {
@@ -348,6 +626,7 @@ class SurpriseGameplayIntegrationTest {
                     || dialogStage.getOwner() != f.stage()
                     || !window.isShowing()
                     || window.getScene() == null) {
+
                 continue;
             }
 
@@ -371,7 +650,8 @@ class SurpriseGameplayIntegrationTest {
     }
 
     private static Window awaitDialog(
-            Fixture f, String text) throws Exception {
+            Fixture f,
+            String text) throws Exception {
 
         long deadline = System.nanoTime()
                 + TimeUnit.SECONDS.toNanos(15);
@@ -394,7 +674,8 @@ class SurpriseGameplayIntegrationTest {
 
     private static Button continueButton(Window window) {
 
-        return window.getScene().getRoot()
+        return window.getScene()
+                .getRoot()
                 .lookupAll(".button")
                 .stream()
                 .filter(node -> node instanceof Button)
@@ -406,7 +687,8 @@ class SurpriseGameplayIntegrationTest {
     }
 
     private static void confirmDialog(
-            Fixture f, String text) throws Exception {
+            Fixture f,
+            String text) throws Exception {
 
         Window window = awaitDialog(f, text);
 
@@ -416,7 +698,8 @@ class SurpriseGameplayIntegrationTest {
                     f.view().getRollButton().isDisabled());
 
             assertEquals(
-                    f.active(), f.game().getActivePlayer());
+                    f.active(),
+                    f.game().getActivePlayer());
 
             continueButton(window).fire();
 
@@ -425,14 +708,16 @@ class SurpriseGameplayIntegrationTest {
     }
 
     private static void selectOption(
-            Fixture f, String text) throws Exception {
+            Fixture f,
+            String text) throws Exception {
 
         Window window = awaitDialog(f, text);
 
         onFx(() -> {
 
             ComboBox<?> combo = (ComboBox<?>) window
-                    .getScene().getRoot()
+                    .getScene()
+                    .getRoot()
                     .lookup(".combo-box");
 
             assertNotNull(combo);
@@ -453,6 +738,40 @@ class SurpriseGameplayIntegrationTest {
         });
     }
 
+    private static void answerFirstQuestion(
+            Fixture f,
+            Window window) throws Exception {
+
+        onFx(() -> {
+
+            assertTrue(
+                    f.view().getRollButton().isDisabled());
+
+            Button answer = window.getScene()
+                    .getRoot()
+                    .lookupAll(".button")
+                    .stream()
+                    .filter(node -> node instanceof Button)
+                    .map(node -> (Button) node)
+                    .filter(button ->
+                            button.getText() != null
+                            && button.getText()
+                                    .startsWith("A."))
+                    .findFirst()
+                    .orElseThrow();
+
+            answer.fire();
+
+            Button next = continueButton(window);
+
+            assertFalse(next.isDisabled());
+
+            next.fire();
+
+            return null;
+        });
+    }
+
     private static void awaitTurnCompletion(Fixture f)
             throws Exception {
 
@@ -463,13 +782,15 @@ class SurpriseGameplayIntegrationTest {
 
             boolean finished = onFx(() ->
                     f.game().isAwaitingRoll()
-                    && !f.view().getRollButton().isDisabled());
+                    && !f.view().getRollButton()
+                            .isDisabled());
 
             if (finished) {
 
                 assertEquals(
                         f.opponent(),
-                        onFx(() -> f.game().getActivePlayer()));
+                        onFx(() ->
+                                f.game().getActivePlayer()));
 
                 return;
             }
@@ -485,11 +806,15 @@ class SurpriseGameplayIntegrationTest {
 
         onFx(() -> {
 
-            setField(f.game().getBoardTopology(),
-                    "surpriseSquares", Set.of());
+            setField(
+                    f.game().getBoardTopology(),
+                    "surpriseSquares",
+                    Set.of());
 
-            setField(f.game().getBoardTopology(),
-                    "questionSquares", Map.of());
+            setField(
+                    f.game().getBoardTopology(),
+                    "questionSquares",
+                    Map.of());
 
             for (Window window :
                     new ArrayList<>(Window.getWindows())) {
@@ -520,8 +845,11 @@ class SurpriseGameplayIntegrationTest {
         Platform.runLater(() -> {
 
             try {
+
                 result.complete(work.call());
+
             } catch (Throwable error) {
+
                 result.completeExceptionally(error);
             }
         });

@@ -44,7 +44,7 @@ public class GameplayController {
     private final GameState gameState;
     private final StepsDice dice;
     private final SpecialDiceCreator specialDiceCreator;
-    private final SpecialDiceCreator surpriseDiceCreator = new UltraBoostDiceCreator();
+    private final SpecialDiceCreator surpriseDiceCreator;
     private final SurpriseEventSelector surpriseSelector;
    
     private final SurpriseEventHandler surpriseHandler;
@@ -79,6 +79,18 @@ public class GameplayController {
             Runnable onReturnToMenu,
             SurpriseEventSelector surpriseSelector) {
 
+        this(view, gameState, dice, onReturnToMenu,
+                surpriseSelector, new UltraBoostDiceCreator());
+    }
+
+    GameplayController(
+            GameplayView view,
+            GameState gameState,
+            StepsDice dice,
+            Runnable onReturnToMenu,
+            SurpriseEventSelector surpriseSelector,
+            SpecialDiceCreator surpriseDiceCreator) {
+
         if (view == null || gameState == null
                 || dice == null || surpriseSelector == null) {
 
@@ -90,6 +102,8 @@ public class GameplayController {
         this.gameState = gameState;
         this.dice = dice;
         this.surpriseSelector = surpriseSelector;
+        this.surpriseDiceCreator =
+                java.util.Objects.requireNonNull(surpriseDiceCreator);
 
         this.surpriseHandler =
                 new SurpriseEventHandler(gameState);
