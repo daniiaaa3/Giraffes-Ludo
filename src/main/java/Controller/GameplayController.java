@@ -31,8 +31,6 @@ import View.QuestionDialog;
 import View.SurpriseDialog;
 
 import javafx.application.Platform;
-import javafx.scene.control.ButtonType;
-import javafx.scene.control.ChoiceDialog;
 import javafx.stage.Window;
 
 /**
@@ -219,51 +217,85 @@ public class GameplayController {
     }
 
     private void resolveOpponentBackward(PlayerEntry turnOwner) {
-        List<Piece> eligible = surpriseHandler.getMovableOpponentPieces(turnOwner);
+
+        List<Piece> eligible =
+                surpriseHandler.getMovableOpponentPieces(turnOwner);
+
         if (eligible.isEmpty()) {
-            showSurprise("No opponent has a movable piece. The surprise is cancelled.");
+
+            showSurprise(
+                    "No opponent has a movable piece. The surprise is cancelled.");
+
             finishLanding(turnOwner);
             return;
         }
+
         List<PlayerEntry> opponents = gameState.getPlayers().stream()
-                .filter(p -> eligible.stream().anyMatch(piece -> piece.getColor() == p.color()))
+                .filter(p -> eligible.stream()
+                        .anyMatch(piece -> piece.getColor() == p.color()))
                 .toList();
+
         List<String> names = opponents.stream()
-                .map(p -> p.name() + " (" + p.color() + ")").toList();
+                .map(p -> p.name() + " (" + p.color() + ")")
+                .toList();
+
         String selected = chooseRequired("Choose opponent", names);
+
         PlayerEntry opponent = opponents.get(names.indexOf(selected));
+
         List<Piece> choices = eligible.stream()
-                .filter(piece -> piece.getColor() == opponent.color()).toList();
+                .filter(piece -> piece.getColor() == opponent.color())
+                .toList();
+
         List<String> labels = choices.stream()
-                .map(piece -> "Piece " + (piece.getId() + 1) + " — position " + piece.getProgress()).toList();
-        Piece target = choices.get(labels.indexOf(chooseRequired("Choose piece", labels)));
+                .map(piece -> "Piece " + (piece.getId() + 1)
+                        + " — position " + piece.getProgress())
+                .toList();
+
+        Piece target = choices.get(
+                labels.indexOf(chooseRequired("Choose piece", labels)));
+
         int steps = dice.roll();
+
         view.animateDiceRoll(steps, () -> {
-            try {
-                view.setDiceResult(steps);
-                showSurprise("Steps: " + steps + ". Move the selected piece backward " + ((steps + 1) / 2) + " step(s), subject to blocks.");
-                MoveResult move = surpriseHandler.applyOpponentBackward(turnOwner, target, steps);
-                animateLanding(move, turnOwner, false);
-            } catch (RuntimeException error) {
-                recoverLanding(turnOwner, "Could not move the opponent: " + error.getMessage());
-            }
+
+            Platform.runLater(() -> {
+
+                try {
+
+                    view.setDiceResult(steps);
+
+                    showSurprise(
+                            "Steps: " + steps
+                            + ". Move the selected piece backward "
+                            + ((steps + 1) / 2)
+                            + " step(s), subject to blocks.");
+
+                    MoveResult move =
+                            surpriseHandler.applyOpponentBackward(
+                                    turnOwner, target, steps);
+
+                    animateLanding(move, turnOwner, false);
+
+                } catch (RuntimeException error) {
+
+                    recoverLanding(
+                            turnOwner,
+                            "Could not move the opponent: "
+                            + error.getMessage());
+                }
+            });
         });
     }
+        
+    private String chooseRequired(
+            String title,
+            List<String> options) {
 
-    /** A valid target is mandatory when at least one exists. */
-    private String chooseRequired(String title, List<String> options) {
-        ChoiceDialog<String> dialog = new ChoiceDialog<>(options.get(0), options);
-        dialog.setTitle("Surprise Event");
-        dialog.setHeaderText(title);
-        dialog.setContentText("Choose an option:");
-        dialog.getDialogPane().getButtonTypes().remove(ButtonType.CANCEL);
-        dialog.setOnCloseRequest(event -> {
-            if (dialog.getResult() == null) event.consume();
-        });
-        Window owner = ownerWindow();
-        if (owner != null) dialog.initOwner(owner);
-        return dialog.showAndWait().orElseThrow(
-                () -> new IllegalStateException("A valid selection is required."));
+        return SurpriseDialog.choose(
+                title,
+                options,
+                ownerWindow());
     }
 
     private void rollSurpriseUltraBoost(PlayerEntry turnOwner) {
