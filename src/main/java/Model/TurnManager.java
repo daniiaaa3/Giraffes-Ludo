@@ -35,6 +35,8 @@ public class TurnManager {
 
     /** Players who get no further regular turns (FR-6.7). */
     private final Set<PlayerEntry> finishedPlayers = new HashSet<>();
+    /** Players who must skip their next turn (FR-3.6). */
+    private final Set<PlayerEntry> skippedPlayers = new HashSet<>();
 
     /**
      * Creates a turn manager and randomly selects the
@@ -154,16 +156,26 @@ public class TurnManager {
      */
     PlayerEntry endTurn(PlayerEntry player) {
 
-        // Validate first so a rejected call changes nothing.
         requireActivePlayer(player);
 
-        // FR-6.7: players who completed their pieces are skipped.
         do {
             activeIndex = (activeIndex + 1) % players.size();
-        } while (finishedPlayers.contains(getActivePlayer())
-                && finishedPlayers.size() < players.size());
 
-        return getActivePlayer();
+            if (finishedPlayers.size() == players.size()) {
+                return getActivePlayer();
+            }
+
+            if (finishedPlayers.contains(getActivePlayer())) {
+                continue;
+            }
+
+            if (skippedPlayers.remove(getActivePlayer())) {
+                continue;
+            }
+
+            return getActivePlayer();
+
+        } while (true);
     }
 
     /**
@@ -172,5 +184,24 @@ public class TurnManager {
      */
     void markFinished(PlayerEntry player) {
         finishedPlayers.add(player);
+        skippedPlayers.remove(player);
+    }
+    /**
+     * Schedules a player to miss the next regular turn.
+     * Multiple penalties do not accumulate.
+     */
+    void skipNextTurn(PlayerEntry player) {
+
+        if (player == null || !players.contains(player)) {
+            throw new IllegalArgumentException("Unknown player.");
+        }
+
+        if (!finishedPlayers.contains(player)) {
+            skippedPlayers.add(player);
+        }
+    }
+
+    public boolean mustSkipNextTurn(PlayerEntry player) {
+        return skippedPlayers.contains(player);
     }
 }

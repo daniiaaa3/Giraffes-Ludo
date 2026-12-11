@@ -1,4 +1,3 @@
-
 package Controller;
 
 import java.nio.file.Path;
@@ -20,55 +19,41 @@ import Model.QuestionResultEvent;
 import Model.QuestionSquareResolver;
 import Model.StepsDice;
 import Model.SpecialDiceCreator;
+import Model.SurpriseEvent;
+import Model.SurpriseEventHandler;
+import Model.SurpriseEventSelector;
+import Model.SurpriseSquareResolver;
 import Model.TurnRollRules.Outcome;
 import Model.UltraBoostDiceCreator;
 
 import View.GameplayView;
 import View.QuestionDialog;
+import View.SurpriseDialog;
 
 import javafx.application.Platform;
 import javafx.stage.Window;
 
 /**
  * Connects the gameplay UI to the game model.
- *
- * Iteration 2: Steps + Boost/UltraBoost dice, plus educational
- * question dialogs for landing on a question square.
- *
- * Iteration 3: Loads administrator-managed questions from
- * persistent storage when available.
- *
- * Questions are shown only after an ordinary piece move
- * finishes animating.
- *
- * A question's extra movement is not a new dice move and does
- * not consume a roll or switch turns. Reaching another question
- * square triggers another question (SRS FR-3.7).
- *
- * MVC: Controller
+ * Preserves the question bank and dice factories from Iteration 2/3.
+ * Resolves chained special-square effects before ending the turn.
+ * MVC: Controller. SRS: FR-3.6, FR-3.7, FR-6.9, FR-6.10.
  */
 public class GameplayController {
-
     private final GameplayView view;
     private final GameState gameState;
     private final StepsDice dice;
     private final SpecialDiceCreator specialDiceCreator;
+    private final SpecialDiceCreator surpriseDiceCreator;
+    private final SurpriseEventSelector surpriseSelector;
+   
+    private final SurpriseEventHandler surpriseHandler;
 
-    // Created only when the first question square is reached.
-    // This avoids loading the question bank for Easy games
-    // and ordinary UI tests.
     private QuestionDialog questionDialog;
+    // Locks input during all special-square effects, including questions.
     private boolean questionInProgress;
+    private final List<String> pendingCaptureMessages = new ArrayList<>();
 
-    // Preserve capture notifications until piece animation
-    // and any chained question effects have finished.
-    private final List<String> pendingCaptureMessages =
-            new ArrayList<>();
-
-    /**
-     * Original constructor retained for existing tests
-     * and launchers.
-     */
     public GameplayController(
             GameplayView view,
             GameState gameState,
@@ -77,17 +62,38 @@ public class GameplayController {
         this(view, gameState, dice, null);
     }
 
-    /**
-     * Original constructor retained with optional
-     * return-to-menu support.
-     */
     public GameplayController(
             GameplayView view,
             GameState gameState,
             StepsDice dice,
             Runnable onReturnToMenu) {
 
-        if (view == null || gameState == null || dice == null) {
+        this(view, gameState, dice, onReturnToMenu,
+                new SurpriseEventSelector());
+    }
+
+    GameplayController(
+            GameplayView view,
+            GameState gameState,
+            StepsDice dice,
+            Runnable onReturnToMenu,
+            SurpriseEventSelector surpriseSelector) {
+
+        this(view, gameState, dice, onReturnToMenu,
+                surpriseSelector, new UltraBoostDiceCreator());
+    }
+
+    GameplayController(
+            GameplayView view,
+            GameState gameState,
+            StepsDice dice,
+            Runnable onReturnToMenu,
+            SurpriseEventSelector surpriseSelector,
+            SpecialDiceCreator surpriseDiceCreator) {
+
+        if (view == null || gameState == null
+                || dice == null || surpriseSelector == null) {
+
             throw new IllegalArgumentException(
                     "Gameplay components cannot be null");
         }
@@ -95,10 +101,13 @@ public class GameplayController {
         this.view = view;
         this.gameState = gameState;
         this.dice = dice;
+        this.surpriseSelector = surpriseSelector;
+        this.surpriseDiceCreator =
+                java.util.Objects.requireNonNull(surpriseDiceCreator);
 
-        // Factory Method: create the appropriate
-        // special-die creator once.
-        // Easy difficulty uses the regular StepsDice only.
+        this.surpriseHandler =
+                new SurpriseEventHandler(gameState);
+
         this.specialDiceCreator =
                 switch (gameState.getDifficulty()) {
                     case EASY -> null;
@@ -113,7 +122,9 @@ public class GameplayController {
                 this::handlePieceSelection);
 
         if (onReturnToMenu != null) {
+
             view.getMainMenuButton().setDisable(false);
+
             view.getMainMenuButton().setOnAction(
                     event -> onReturnToMenu.run());
         }
@@ -125,456 +136,346 @@ public class GameplayController {
                 + " goes first");
     }
 
-    /**
-     * Rolls the correct dice for the difficulty,
-     * then reports the roll.
-     */
     private void handleRoll() {
-
         if (questionInProgress || view.isAnimating()) {
             return;
         }
-
         if (!gameState.isAwaitingRoll()) {
-            view.showGameMessage(
-                    "Choose a highlighted piece first");
+            view.showGameMessage("Choose a highlighted piece first");
             return;
         }
-
         PlayerEntry player = gameState.getActivePlayer();
-
         int steps = dice.roll();
-
-        GameDifficulty difficulty =
-                gameState.getDifficulty();
-
-        // Each creator delegates the roll to its
-        // concrete SpecialDice product.
-        int special = specialDiceCreator == null
-                ? 0
-                : specialDiceCreator.roll();
-
+        GameDifficulty difficulty = gameState.getDifficulty();
+        int special = specialDiceCreator == null ? 0 : specialDiceCreator.roll();
         view.showExtraRoll(false);
-
-        // The roll is committed to GameState ONLY
-        // after both animations finish.
         view.animateDiceRoll(steps, special, () -> {
-
             boolean hasLegalMove;
             Outcome outcome;
-
             if (difficulty == GameDifficulty.EASY) {
-
-                hasLegalMove =
-                        gameState.hasLegalMove(player, steps);
-
-                outcome =
-                        gameState.recordRoll(player, steps);
-
+                hasLegalMove = gameState.hasLegalMove(player, steps);
+                outcome = gameState.recordRoll(player, steps);
                 view.setDiceResult(steps);
-
             } else {
-
-                hasLegalMove = gameState.hasLegalMove(
-                        player, steps, special);
-
-                outcome = gameState.recordAdvancedRoll(
-                        player, steps, special);
-
+                hasLegalMove = gameState.hasLegalMove(player, steps, special);
+                outcome = gameState.recordAdvancedRoll(player, steps, special);
                 view.setDiceResult(steps, special);
             }
-
-            handleRollOutcome(
-                    outcome, player, hasLegalMove, steps);
-
+            handleRollOutcome(outcome, player, hasLegalMove, steps);
             refreshView();
         });
     }
 
-    /**
-     * Selects and animates one piece after the model
-     * resolves its move.
-     */
     private void handlePieceSelection(Piece piece) {
-
-        if (questionInProgress
-                || view.isAnimating()
-                || !gameState.isAwaitingMove()) {
+        if (questionInProgress || view.isAnimating() || !gameState.isAwaitingMove()
+                || !gameState.getSelectablePieces().contains(piece)) {
             return;
         }
-
-        if (!gameState.getSelectablePieces()
-                .contains(piece)) {
-            return;
-        }
-
-        // Keep the original player: completeMove()
-        // may already have advanced the active player.
-        PlayerEntry mover =
-                gameState.getActivePlayer();
-
-        int fromProgress = piece.getProgress();
-
+        PlayerEntry mover = gameState.getActivePlayer();
         pendingCaptureMessages.clear();
-
-        Outcome outcome =
-                gameState.movePiece(mover, piece);
-
-        // Read the actual MoveResult rather than
-        // rechecking board positions.
-        gameState.getLastMoveResult()
-                .filter(result ->
-                        result.piece() == piece
-                        && result.fromProgress() == fromProgress
-                        && result.toProgress()
-                                == piece.getProgress())
-                .ifPresent(result ->
-                        rememberCapture(result, mover));
-
-        view.setSelectablePieces(List.of());
-        view.setRollEnabled(false);
-
-        view.animatePieceMove(
-                gameState,
-                piece,
-                fromProgress,
-                () -> checkQuestionLanding(
-                        piece, mover, outcome));
+        MoveResult move = gameState.movePieceForLanding(mover, piece);
+        lockLandingInput();
+        animateLanding(move, mover, false);
     }
 
-    /**
-     * Checks the precise square drawn on the board.
-     *
-     * Runs after ordinary moves and question-induced
-     * movement (FR-3.7).
-     */
-    private void checkQuestionLanding(
-            Piece piece,
-            PlayerEntry mover,
-            Outcome originalMoveOutcome) {
+    private void lockLandingInput() {
+        questionInProgress = true;
+        view.setSelectablePieces(List.of());
+        view.setRollEnabled(false);
+    }
 
-        Optional<QuestionDifficulty> difficulty =
-                QuestionSquareResolver.forPiece(
-                        gameState, piece);
+    /** A real movement may trigger another question or surprise (FR-3.7). */
+    private void animateLanding(MoveResult move, PlayerEntry turnOwner, boolean directJump) {
+        rememberCapture(move, ownerOf(move.piece()));
+        Runnable afterMove = () -> checkLanding(move, turnOwner);
+        if (directJump || move.fromProgress() == move.toProgress() || gameState.isGameOver()) {
+            view.updateBoard(gameState);
+            afterMove.run();
+        } else {
+            view.animatePieceMove(gameState, move.piece(), move.fromProgress(), afterMove);
+        }
+    }
 
-        if (difficulty.isEmpty()) {
-            finishQuestion(originalMoveOutcome);
+    private void checkLanding(MoveResult move, PlayerEntry turnOwner) {
+        Piece piece = move.piece();
+        if (gameState.isGameOver() || !gameState.isResolvingLanding()
+                || move.fromProgress() == move.toProgress()
+                || piece.isInCastle() || piece.isFinished()) {
+            finishLanding(turnOwner);
             return;
         }
-
-        questionInProgress = true;
-
-        view.setSelectablePieces(List.of());
-        view.setRollEnabled(false);
-
-        view.showGameMessage(
-                mover.name()
-                + " landed on a question square!");
-
-        // Defer the modal dialog to a new JavaFX pulse.
-        Platform.runLater(() -> resolveQuestion(
-                piece,
-                mover,
-                difficulty.get(),
-                originalMoveOutcome));
+        if (SurpriseSquareResolver.isSurpriseLanding(gameState, move)) {
+            Platform.runLater(() -> resolveSurprise(piece, turnOwner));
+            return;
+        }
+        Optional<QuestionDifficulty> difficulty = QuestionSquareResolver.forPiece(gameState, piece);
+        if (difficulty.isPresent()) {
+            view.showGameMessage(ownerOf(piece).name() + " landed on a question square!");
+            Platform.runLater(() -> resolveQuestion(piece, turnOwner, difficulty.get()));
+        } else {
+            finishLanding(turnOwner);
+        }
     }
 
-    /**
-     * Opens a question, applies its movement,
-     * and checks the new landing.
-     *
-     * Iteration 3:
-     * Uses administrator-managed questions when a
-     * persistent question bank exists.
-     */
-    private void resolveQuestion(
-            Piece piece,
-            PlayerEntry mover,
-            QuestionDifficulty difficulty,
-            Outcome originalMoveOutcome) {
-
+    private void resolveQuestion(Piece piece, PlayerEntry turnOwner, QuestionDifficulty difficulty) {
         try {
-
             if (questionDialog == null) {
-
-                // Same storage location used by
-                // LudoApplication's Question Management.
-                Path storagePath = Path.of(
-                        System.getProperty("user.home"),
-                        ".giraffes-ludo",
-                        "questions.properties");
-
-                QuestionBankStorage storage =
-                        new QuestionBankStorage(storagePath);
-
-                // Loads saved questions when available.
-                // Otherwise uses the packaged CSV.
-                QuestionRepository repository =
-                        new QuestionRepository(storage);
-
-                // Preserve the existing Observer
-                // and QuestionEngine implementation.
-                QuestionEngine engine =
-                        new QuestionEngine(repository);
-
-                questionDialog = new QuestionDialog(
-                        new QuestionController(engine));
+                Path storagePath = Path.of(System.getProperty("user.home"),
+                        ".giraffes-ludo", "questions.properties");
+                QuestionBankStorage storage = new QuestionBankStorage(storagePath);
+                QuestionRepository repository = new QuestionRepository(storage);
+                QuestionEngine engine = new QuestionEngine(repository);
+                questionDialog = new QuestionDialog(new QuestionController(engine));
             }
-
-            Window owner =
-                    view.getRoot().getScene() == null
-                    ? null
-                    : view.getRoot()
-                            .getScene()
-                            .getWindow();
-
-            Optional<QuestionResultEvent> result =
-                    questionDialog.showQuestion(
-                            difficulty, owner);
-
-            // Handle window teardown safely.
+            Optional<QuestionResultEvent> result = questionDialog.showQuestion(difficulty, ownerWindow());
             if (result.isEmpty()) {
-                finishQuestion(originalMoveOutcome);
+                finishLanding(turnOwner);
                 return;
             }
-
-            int fromProgress = piece.getProgress();
-
-            MoveResult questionMove =
-                    gameState.applyQuestionEffect(
-                            piece,
-                            result.get().getMovementSteps());
-
-            rememberCapture(questionMove, mover);
-
-            int toProgress = piece.getProgress();
-
-            if (toProgress != fromProgress) {
-
-                // Forward rewards and backward penalties
-                // animate one square at a time.
-                view.animatePieceMove(
-                        gameState,
-                        piece,
-                        fromProgress,
-                        () -> checkQuestionLanding(
-                                piece,
-                                mover,
-                                originalMoveOutcome));
-
-            } else {
-
-                // Exact-finish rule may prevent
-                // a forward question bonus.
-                finishQuestion(originalMoveOutcome);
-            }
-
+            MoveResult move = gameState.applyQuestionEffect(piece, result.get().getMovementSteps());
+            animateLanding(move, turnOwner, false);
         } catch (RuntimeException error) {
-
-            finishQuestion(originalMoveOutcome);
-
-            view.showGameMessage(
-                    "Could not complete the question: "
-                    + error.getMessage());
+            recoverLanding(turnOwner, "Could not complete the question: " + error.getMessage());
         }
     }
 
-    /**
-     * Unlocks gameplay after all linked question
-     * landings have finished.
-     */
-    private void finishQuestion(
-            Outcome originalMoveOutcome) {
+    private void resolveSurprise(Piece piece, PlayerEntry turnOwner) {
+        if (gameState.isGameOver() || !gameState.isResolvingLanding()) {
+            finishLanding(turnOwner);
+            return;
+        }
+        try {
+            SurpriseEvent event = surpriseSelector.selectEvent();
+            String message = switch (event) {
+                case DIRECT_TO_FINISH -> "The piece goes directly to the finish!";
+                case MOVE_OPPONENT_BACKWARD -> "Choose an opponent and a piece. Roll Steps to move it backward.";
+                case RETURN_TO_CASTLE -> "The piece returns to its castle.";
+                case MOVE_BACKWARD_THREE -> "The piece moves three steps backward.";
+                case SKIP_NEXT_TURN -> "You lose your next turn and any earned bonus roll.";
+                case ULTRABOOST_BONUS_TURN -> "You receive an immediate Steps + UltraBoost roll!";
+            };
+            showSurprise(message);
+            switch (event) {
+                case DIRECT_TO_FINISH -> animateLanding(surpriseHandler.applyDirectToFinish(piece), turnOwner, true);
+                case RETURN_TO_CASTLE -> animateLanding(surpriseHandler.applyReturnToCastle(piece), turnOwner, true);
+                case MOVE_BACKWARD_THREE -> animateLanding(surpriseHandler.applyBackwardThree(piece), turnOwner, false);
+                case SKIP_NEXT_TURN -> {
+                    surpriseHandler.applySkipNextTurn(turnOwner);
+                    finishLanding(turnOwner);
+                }
+                case MOVE_OPPONENT_BACKWARD -> resolveOpponentBackward(turnOwner);
+                case ULTRABOOST_BONUS_TURN -> rollSurpriseUltraBoost(turnOwner);
+            }
+        } catch (RuntimeException error) {
+            recoverLanding(turnOwner, "Could not complete the surprise: " + error.getMessage());
+        }
+    }
 
-        handleOutcome(originalMoveOutcome);
+    private void resolveOpponentBackward(PlayerEntry turnOwner) {
 
+        List<Piece> eligible =
+                surpriseHandler.getMovableOpponentPieces(turnOwner);
+
+        if (eligible.isEmpty()) {
+
+            showSurprise(
+                    "No opponent has a movable piece. The surprise is cancelled.");
+
+            finishLanding(turnOwner);
+            return;
+        }
+
+        List<PlayerEntry> opponents = gameState.getPlayers().stream()
+                .filter(p -> eligible.stream()
+                        .anyMatch(piece -> piece.getColor() == p.color()))
+                .toList();
+
+        List<String> names = opponents.stream()
+                .map(p -> p.name() + " (" + p.color() + ")")
+                .toList();
+
+        String selected = chooseRequired("Choose opponent", names);
+
+        PlayerEntry opponent = opponents.get(names.indexOf(selected));
+
+        List<Piece> choices = eligible.stream()
+                .filter(piece -> piece.getColor() == opponent.color())
+                .toList();
+
+        List<String> labels = choices.stream()
+                .map(piece -> "Piece " + (piece.getId() + 1)
+                        + " — position " + piece.getProgress())
+                .toList();
+
+        Piece target = choices.get(
+                labels.indexOf(chooseRequired("Choose piece", labels)));
+
+        int steps = dice.roll();
+
+        view.animateDiceRoll(steps, () -> {
+
+            Platform.runLater(() -> {
+
+                try {
+
+                    view.setDiceResult(steps);
+
+                    showSurprise(
+                            "Steps: " + steps
+                            + ". Move the selected piece backward "
+                            + ((steps + 1) / 2)
+                            + " step(s), subject to blocks.");
+
+                    MoveResult move =
+                            surpriseHandler.applyOpponentBackward(
+                                    turnOwner, target, steps);
+
+                    animateLanding(move, turnOwner, false);
+
+                } catch (RuntimeException error) {
+
+                    recoverLanding(
+                            turnOwner,
+                            "Could not move the opponent: "
+                            + error.getMessage());
+                }
+            });
+        });
+    }
+        
+    private String chooseRequired(
+            String title,
+            List<String> options) {
+
+        return SurpriseDialog.choose(
+                title,
+                options,
+                ownerWindow());
+    }
+
+    private void rollSurpriseUltraBoost(PlayerEntry turnOwner) {
+        int steps = dice.roll();
+        int ultraBoost = surpriseDiceCreator.roll();
+        view.showExtraRoll(false);
+        view.animateDiceRoll(steps, ultraBoost, () -> {
+            try {
+                Outcome outcome = surpriseHandler.applyUltraBoostBonusTurn(turnOwner, steps, ultraBoost);
+                view.setUltraBoostSurpriseDiceResult(steps, ultraBoost);
+                finishEffects(outcome);
+                if (outcome == Outcome.MOVE_REQUIRED) {
+                    view.showGameMessage("UltraBoost surprise! Choose a highlighted piece.");
+                }
+            } catch (RuntimeException error) {
+                recoverLanding(turnOwner, "Could not complete UltraBoost: " + error.getMessage());
+            }
+        });
+    }
+
+    private Window ownerWindow() {
+        return view.getRoot().getScene() == null ? null : view.getRoot().getScene().getWindow();
+    }
+
+    private void showSurprise(String message) {
+
+        view.showGameMessage(message);
+
+        SurpriseDialog.show(message, ownerWindow());
+    }
+
+    private PlayerEntry ownerOf(Piece piece) {
+        return gameState.getPlayers().stream()
+                .filter(p -> p.color() == piece.getColor()).findFirst().orElseThrow();
+    }
+
+    private void finishLanding(PlayerEntry turnOwner) {
+        Outcome outcome = gameState.isResolvingLanding()
+                ? gameState.finishLanding(turnOwner) : Outcome.TURN_PASSED;
+        finishEffects(outcome);
+    }
+
+    private void recoverLanding(PlayerEntry turnOwner, String message) {
+        if (gameState.isResolvingLanding()) {
+            finishLanding(turnOwner);
+        } else {
+            questionInProgress = false;
+            refreshView();
+        }
+        view.showGameMessage(message);
+    }
+
+    private void finishEffects(Outcome outcome) {
         questionInProgress = false;
-
+        if (!gameState.isGameOver()) handleOutcome(outcome);
         refreshView();
-
-        // Show capture feedback last so it remains
-        // visible after normal turn messages.
         if (!pendingCaptureMessages.isEmpty()) {
-
-            view.showGameMessage(
-                    String.join(
-                            " | ", pendingCaptureMessages));
-
+            view.showGameMessage(String.join(" | ", pendingCaptureMessages));
             pendingCaptureMessages.clear();
         }
     }
 
-    /**
-     * Records a capture confirmed by the Model.
-     */
-    private void rememberCapture(
-            MoveResult move,
-            PlayerEntry mover) {
-
-        if (move == null || !move.isCapture()) {
-            return;
-        }
-
-        Piece victim =
-                move.captured().orElseThrow();
-
-        String victimName =
-                gameState.getPlayers().stream()
-                        .filter(player ->
-                                player.color()
-                                == victim.getColor())
-                        .map(PlayerEntry::name)
-                        .findFirst()
-                        .orElse(
-                                victim.getColor().name());
-
-        pendingCaptureMessages.add(
-                "Capture! "
-                + mover.name()
-                + " sent "
-                + victimName
-                + "'s piece back to the castle");
+    private void rememberCapture(MoveResult move, PlayerEntry mover) {
+        if (move == null || !move.isCapture()) return;
+        Piece victim = move.captured().orElseThrow();
+        String victimName = gameState.getPlayers().stream()
+                .filter(player -> player.color() == victim.getColor())
+                .map(PlayerEntry::name).findFirst().orElse(victim.getColor().name());
+        pendingCaptureMessages.add("Capture! " + mover.name() + " sent " + victimName + "'s piece back to the castle");
     }
 
-    /**
-     * Preserves Iteration 1 feedback
-     * and extra-roll logic.
-     */
-    private void handleRollOutcome(
-            Outcome outcome,
-            PlayerEntry roller,
-            boolean hasLegalMove,
-            int rolled) {
-
+    private void handleRollOutcome(Outcome outcome, PlayerEntry roller, boolean hasLegalMove, int rolled) {
         if (outcome == Outcome.THIRD_SIX_FORFEIT) {
             handleOutcome(outcome);
             return;
         }
-
         if (!hasLegalMove) {
-
             if (outcome == Outcome.TURN_PASSED) {
-
                 view.showExtraRoll(false);
-
-                view.showGameMessage(
-                        noMoveMessage(roller, rolled));
-
+                view.showGameMessage(noMoveMessage(roller, rolled));
                 return;
             }
-
             if (outcome == Outcome.BONUS_ROLL) {
-
                 view.showExtraRoll(true);
-
-                view.showGameMessage(
-                        "No available moves for "
-                        + roller.name()
-                        + ", but a 6 earns an extra roll");
-
+                view.showGameMessage("No available moves for " + roller.name() + ", but a 6 earns an extra roll");
                 return;
             }
         }
-
-        if (outcome == Outcome.MOVE_REQUIRED
-                && rolled == 6
-                && hasPieceInCastle(roller)) {
-
-            view.showGameMessage(
-                    "You rolled a 6, so choose a piece "
-                    + "to release or move");
-
+        if (outcome == Outcome.MOVE_REQUIRED && rolled == 6 && hasPieceInCastle(roller)) {
+            view.showGameMessage("You rolled a 6, so choose a piece to release or move");
             return;
         }
-
         handleOutcome(outcome);
     }
 
-    private String noMoveMessage(
-            PlayerEntry roller,
-            int rolled) {
-
-        String next =
-                gameState.getActivePlayer().name();
-
-        if (rolled != 6
-                && !hasPieceOnBoard(roller)) {
-
-            return roller.name()
-                    + " needs a 6 to release a piece, "
-                    + "so it is "
-                    + next
-                    + "'s turn";
+    private String noMoveMessage(PlayerEntry roller, int rolled) {
+        String next = gameState.getActivePlayer().name();
+        if (rolled != 6 && !hasPieceOnBoard(roller)) {
+            return roller.name() + " needs a 6 to release a piece, so it is " + next + "'s turn";
         }
-
-        return "No available moves for "
-                + roller.name()
-                + ", so it is "
-                + next
-                + "'s turn";
+        return "No available moves for " + roller.name() + ", so it is " + next + "'s turn";
     }
 
-    private boolean hasPieceInCastle(
-            PlayerEntry player) {
-
-        return gameState.getPieces(player)
-                .stream()
-                .anyMatch(Piece::isInCastle);
+    private boolean hasPieceInCastle(PlayerEntry player) {
+        return gameState.getPieces(player).stream().anyMatch(Piece::isInCastle);
     }
 
-    private boolean hasPieceOnBoard(
-            PlayerEntry player) {
-
-        return gameState.getPieces(player)
-                .stream()
-                .anyMatch(piece ->
-                        !piece.isInCastle()
-                        && !piece.isFinished());
+    private boolean hasPieceOnBoard(PlayerEntry player) {
+        return gameState.getPieces(player).stream().anyMatch(piece -> !piece.isInCastle() && !piece.isFinished());
     }
 
     private void handleOutcome(Outcome outcome) {
-
-        view.showExtraRoll(
-                outcome == Outcome.BONUS_ROLL);
-
+        view.showExtraRoll(outcome == Outcome.BONUS_ROLL);
         switch (outcome) {
-
-            case MOVE_REQUIRED ->
-                view.showGameMessage(
-                        "Choose a highlighted piece to move");
-
-            case BONUS_ROLL ->
-                view.showGameMessage(
-                        "Extra roll! Roll the dice again");
-
-            case TURN_PASSED ->
-                view.showGameMessage(
-                        gameState.getActivePlayer().name()
-                        + "'s turn");
-
-            case THIRD_SIX_FORFEIT ->
-                view.showGameMessage(
-                        "Three sixes in a row, "
-                        + "so the turn is lost. "
-                        + gameState.getActivePlayer().name()
-                        + " plays next");
+            case MOVE_REQUIRED -> view.showGameMessage("Choose a highlighted piece to move");
+            case BONUS_ROLL -> view.showGameMessage("Extra roll! Roll the dice again");
+            case TURN_PASSED -> view.showGameMessage(gameState.getActivePlayer().name() + "'s turn");
+            case THIRD_SIX_FORFEIT -> view.showGameMessage("Three sixes in a row, so the turn is lost. " + gameState.getActivePlayer().name() + " plays next");
         }
     }
 
     private void refreshView() {
-
-        view.setCurrentPlayer(
-                gameState.getActivePlayer().name());
-
-        view.setSelectablePieces(
-                questionInProgress
-                ? List.of()
-                : gameState.getSelectablePieces());
-
-        view.setRollEnabled(
-                !questionInProgress
-                && gameState.isAwaitingRoll());
-
+        view.setCurrentPlayer(gameState.getActivePlayer().name());
+        view.setSelectablePieces(questionInProgress ? List.of() : gameState.getSelectablePieces());
+        view.setRollEnabled(!questionInProgress && gameState.isAwaitingRoll());
         view.updateBoard(gameState);
     }
 }
