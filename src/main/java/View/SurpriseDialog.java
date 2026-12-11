@@ -18,6 +18,9 @@ import javafx.scene.paint.Color;
 import javafx.stage.Modality;
 import javafx.stage.StageStyle;
 import javafx.stage.Window;
+import java.util.Optional;
+import javafx.scene.layout.Pane;
+import javafx.scene.shape.Rectangle;
 
 /**
  * Game-themed surprise event and selection dialogs.
@@ -105,7 +108,7 @@ public final class SurpriseDialog {
 
         configureButton(continueButton);
 
-        dialog.showAndWait();
+        showWithBackdrop(dialog, owner);
     }
 
     /**
@@ -199,8 +202,7 @@ public final class SurpriseDialog {
                 button == continueType
                         ? choice.getValue()
                         : null);
-
-        return dialog.showAndWait().orElseThrow(
+        return showWithBackdrop(dialog, owner).orElseThrow(
                 () -> new IllegalStateException(
                         "A valid selection is required."));
     }
@@ -331,5 +333,44 @@ public final class SurpriseDialog {
         button.getStyleClass().addAll(
                 "menu-button",
                 "primary-button");
+    }
+    private static <T> Optional<T> showWithBackdrop(
+            Dialog<T> dialog, Window owner) {
+
+        if (owner == null
+                || owner.getScene() == null
+                || !(owner.getScene().getRoot() instanceof Pane pane)) {
+
+            return dialog.showAndWait();
+        }
+
+        Rectangle shade = new Rectangle();
+
+        shade.setManaged(false);
+        shade.setMouseTransparent(true);
+
+        shade.setFill(
+                Color.rgb(51, 26, 48, 0.30));
+
+        shade.widthProperty().bind(
+                pane.widthProperty());
+
+        shade.heightProperty().bind(
+                pane.heightProperty());
+
+        pane.getChildren().add(shade);
+        shade.toFront();
+
+        try {
+
+            return dialog.showAndWait();
+
+        } finally {
+
+            pane.getChildren().remove(shade);
+
+            shade.widthProperty().unbind();
+            shade.heightProperty().unbind();
+        }
     }
 }
