@@ -28,9 +28,9 @@ import Model.UltraBoostDiceCreator;
 
 import View.GameplayView;
 import View.QuestionDialog;
+import View.SurpriseDialog;
 
 import javafx.application.Platform;
-import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ChoiceDialog;
 import javafx.stage.Window;
@@ -289,14 +289,10 @@ public class GameplayController {
     }
 
     private void showSurprise(String message) {
+
         view.showGameMessage(message);
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Surprise Event");
-        alert.setHeaderText("Surprise!");
-        alert.setContentText(message);
-        Window owner = ownerWindow();
-        if (owner != null) alert.initOwner(owner);
-        alert.showAndWait();
+
+        SurpriseDialog.show(message, ownerWindow());
     }
 
     private PlayerEntry ownerOf(Piece piece) {
