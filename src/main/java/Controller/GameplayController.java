@@ -45,7 +45,8 @@ public class GameplayController {
     private final StepsDice dice;
     private final SpecialDiceCreator specialDiceCreator;
     private final SpecialDiceCreator surpriseDiceCreator = new UltraBoostDiceCreator();
-    private final SurpriseEventSelector surpriseSelector = new SurpriseEventSelector();
+    private final SurpriseEventSelector surpriseSelector;
+   
     private final SurpriseEventHandler surpriseHandler;
 
     private QuestionDialog questionDialog;
@@ -53,32 +54,72 @@ public class GameplayController {
     private boolean questionInProgress;
     private final List<String> pendingCaptureMessages = new ArrayList<>();
 
-    public GameplayController(GameplayView view, GameState gameState, StepsDice dice) {
+    public GameplayController(
+            GameplayView view,
+            GameState gameState,
+            StepsDice dice) {
+
         this(view, gameState, dice, null);
     }
 
-    public GameplayController(GameplayView view, GameState gameState,
-            StepsDice dice, Runnable onReturnToMenu) {
-        if (view == null || gameState == null || dice == null) {
-            throw new IllegalArgumentException("Gameplay components cannot be null");
+    public GameplayController(
+            GameplayView view,
+            GameState gameState,
+            StepsDice dice,
+            Runnable onReturnToMenu) {
+
+        this(view, gameState, dice, onReturnToMenu,
+                new SurpriseEventSelector());
+    }
+
+    GameplayController(
+            GameplayView view,
+            GameState gameState,
+            StepsDice dice,
+            Runnable onReturnToMenu,
+            SurpriseEventSelector surpriseSelector) {
+
+        if (view == null || gameState == null
+                || dice == null || surpriseSelector == null) {
+
+            throw new IllegalArgumentException(
+                    "Gameplay components cannot be null");
         }
+
         this.view = view;
         this.gameState = gameState;
         this.dice = dice;
-        this.surpriseHandler = new SurpriseEventHandler(gameState);
-        this.specialDiceCreator = switch (gameState.getDifficulty()) {
-            case EASY -> null;
-            case MEDIUM -> new BoostDiceCreator();
-            case HARD -> new UltraBoostDiceCreator();
-        };
-        view.getRollButton().setOnAction(event -> handleRoll());
-        view.setOnPieceSelected(this::handlePieceSelection);
+        this.surpriseSelector = surpriseSelector;
+
+        this.surpriseHandler =
+                new SurpriseEventHandler(gameState);
+
+        this.specialDiceCreator =
+                switch (gameState.getDifficulty()) {
+                    case EASY -> null;
+                    case MEDIUM -> new BoostDiceCreator();
+                    case HARD -> new UltraBoostDiceCreator();
+                };
+
+        view.getRollButton().setOnAction(
+                event -> handleRoll());
+
+        view.setOnPieceSelected(
+                this::handlePieceSelection);
+
         if (onReturnToMenu != null) {
+
             view.getMainMenuButton().setDisable(false);
-            view.getMainMenuButton().setOnAction(event -> onReturnToMenu.run());
+
+            view.getMainMenuButton().setOnAction(
+                    event -> onReturnToMenu.run());
         }
+
         refreshView();
-        view.showGameMessage(gameState.getActivePlayer().name() + " goes first");
+
+        view.showGameMessage(
+                gameState.getActivePlayer().name()
+                + " goes first");
     }
 
     private void handleRoll() {
