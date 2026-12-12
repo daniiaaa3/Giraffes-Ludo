@@ -53,6 +53,7 @@ public class GameplayView {
     private final AdvancedBoardView advancedBoardView;
     private final DiceView graphicalDice;
     private final DiceView specialGraphicalDice;
+    private Label specialName;
     private final GameDifficulty difficulty;
     private int elapsedSeconds = 0;
     private final Timeline timer;
@@ -172,7 +173,7 @@ public class GameplayView {
 
             Label stepsName = new Label("Steps (1–6)");
             stepsName.getStyleClass().add("dice-caption");
-            Label specialName = new Label(difficulty == GameDifficulty.MEDIUM
+            specialName = new Label(difficulty == GameDifficulty.MEDIUM
                     ? "Boost (1–3)" : "UltraBoost (1–6)");
             specialName.getStyleClass().add("dice-caption");
 
@@ -303,15 +304,37 @@ public class GameplayView {
 
     /** Displays both dice and the calculated distance on a shared track. */
     public void setDiceResult(int steps, int specialValue) {
+
         if (difficulty == GameDifficulty.EASY) {
             setDiceResult(steps);
             return;
         }
+
         int trackSteps = steps * (specialValue - 1);
+
         String dieName = difficulty == GameDifficulty.MEDIUM
                 ? "Boost" : "UltraBoost";
-        diceLabel.setText("Steps " + steps + " · " + dieName + " "
-                + specialValue + "\nTrack movement: " + trackSteps);
+
+        specialName.setText(
+                difficulty == GameDifficulty.MEDIUM
+                ? "Boost (1–3)" : "UltraBoost (1–6)");
+
+        diceLabel.setText(
+                "Steps " + steps + " · " + dieName + " "
+                + specialValue
+                + "\nTrack movement: " + trackSteps);
+    }
+
+    public void setUltraBoostSurpriseDiceResult(
+            int steps, int ultraBoost) {
+
+        specialName.setText("Surprise UltraBoost (1–6)");
+
+        diceLabel.setText(
+                "Steps " + steps
+                + " · UltraBoost " + ultraBoost
+                + "\nTrack movement: "
+                + (steps * (ultraBoost - 1)));
     }
     /**
      * Shows or hides the "Extra roll" badge next to the die.

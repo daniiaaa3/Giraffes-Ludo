@@ -10,7 +10,14 @@ import java.util.function.Consumer;
 
 /**
  * Manages educational questions for authenticated administrators.
- * Supports optional persistent storage while enforcing question bank rules.
+ *
+ * Supports:
+ * - In-memory question management
+ * - Legacy properties-file persistence
+ * - SQLite database persistence
+ *
+ * All updates are validated and saved before
+ * the in-memory question list is modified.
  */
 public final class QuestionManagementService {
 
@@ -18,22 +25,24 @@ public final class QuestionManagementService {
 
     private final AdminAuthenticationService authentication;
     private final List<Question> questions;
+
     private final QuestionBankStorage storage;
+    private final QuestionDatabaseStorage database;
 
     /**
-     * Creates an in-memory question management service.
+     * Creates an in-memory management service.
      * Preserves compatibility with existing tests.
      */
     public QuestionManagementService(
             AdminAuthenticationService authentication,
             QuestionRepository repository) {
 
-        this(authentication, repository, null);
+        this(authentication, repository,
+                (QuestionBankStorage) null);
     }
 
     /**
-     * Creates a question management service with optional persistence.
-     * Loads saved questions if a storage file already exists.
+     * Legacy constructor for properties-file storage.
      */
     public QuestionManagementService(
             AdminAuthenticationService authentication,
@@ -42,29 +51,67 @@ public final class QuestionManagementService {
 
         this.authentication =
                 Objects.requireNonNull(authentication);
+
         Objects.requireNonNull(repository);
 
         this.storage = storage;
+        this.database = null;
 
         if (storage != null && storage.exists()) {
+
             try {
                 this.questions =
                         new ArrayList<>(storage.load());
+
             } catch (IOException e) {
                 throw new UncheckedIOException(
                         "Failed to load saved questions.", e);
             }
+
         } else {
-            this.questions = new ArrayList<>(
-                    repository.getAllQuestions());
+            this.questions =
+                    new ArrayList<>(
+                            repository.getAllQuestions());
         }
 
         validateQuestionBank();
     }
 
     /**
-     * Ensures the bank contains at least 30 questions,
-     * has questions at every difficulty, and has unique IDs.
+     * New constructor for SQLite persistence.
+     *
+     * The SQLite database must already be initialized.
+     * Administrator changes are saved to SQLite.
+     */
+    public QuestionManagementService(
+            AdminAuthenticationService authentication,
+            QuestionRepository repository,
+            QuestionDatabaseStorage database) {
+
+        this.authentication =
+                Objects.requireNonNull(authentication);
+
+        Objects.requireNonNull(repository);
+
+        this.storage = null;
+        this.database =
+                Objects.requireNonNull(database);
+
+        try {
+            this.questions =
+                    new ArrayList<>(database.load());
+
+        } catch (IOException e) {
+            throw new UncheckedIOException(
+                    "Failed to load SQLite questions.", e);
+        }
+
+        validateQuestionBank();
+    }
+
+    /**
+     * Checks the minimum question count,
+     * difficulty availability and unique IDs.
      */
     private void validateQuestionBank() {
 
@@ -94,9 +141,10 @@ public final class QuestionManagementService {
     }
 
     /**
-     * Requires administrator authentication.
+     * Restricts question management to administrators.
      */
     private void requireAdmin() {
+
         if (!authentication.isAuthenticated()) {
             throw new SecurityException(
                     "Administrator login is required.");
@@ -104,10 +152,12 @@ public final class QuestionManagementService {
     }
 
     /**
-     * Returns an unmodifiable snapshot of the question bank.
+     * Returns an unmodifiable question snapshot.
      */
     public List<Question> getAllQuestions() {
+
         requireAdmin();
+
         return List.copyOf(questions);
     }
 
@@ -115,6 +165,7 @@ public final class QuestionManagementService {
      * Adds a question with a unique ID.
      */
     public void addQuestion(Question question) {
+
         requireAdmin();
         Objects.requireNonNull(question);
 
@@ -123,17 +174,21 @@ public final class QuestionManagementService {
                     "Question ID already exists.");
         }
 
-        applyAndSave(updated -> updated.add(question));
+        applyAndSave(updated ->
+                updated.add(question));
     }
 
     /**
      * Updates an existing question using its ID.
      */
-    public void updateQuestion(Question updatedQuestion) {
+    public void updateQuestion(
+            Question updatedQuestion) {
+
         requireAdmin();
         Objects.requireNonNull(updatedQuestion);
 
         for (int i = 0; i < questions.size(); i++) {
+
             Question existing = questions.get(i);
 
             if (existing.getId().equals(
@@ -152,7 +207,8 @@ public final class QuestionManagementService {
                 final int index = i;
 
                 applyAndSave(updated ->
-                        updated.set(index, updatedQuestion));
+                        updated.set(
+                                index, updatedQuestion));
 
                 return;
             }
@@ -163,10 +219,11 @@ public final class QuestionManagementService {
     }
 
     /**
-     * Deletes a question while preserving at least 30 questions
-     * and one question at each difficulty.
+     * Deletes a question while preserving
+     * the minimum count and difficulty levels.
      */
     public void deleteQuestion(String id) {
+
         requireAdmin();
 
         Question existing = findQuestion(id);
@@ -178,24 +235,28 @@ public final class QuestionManagementService {
 
         if (questions.size() <= MIN_QUESTIONS) {
             throw new IllegalStateException(
-                    "Cannot delete: at least 30 questions are required.");
+                    "Cannot delete: at least 30 questions "
+                    + "are required.");
         }
 
         if (countByDifficulty(
                 existing.getDifficulty()) <= 1) {
+
             throw new IllegalStateException(
                     "Cannot delete the last question "
                     + "of a difficulty level.");
         }
 
-        applyAndSave(updated -> updated.remove(existing));
+        applyAndSave(updated ->
+                updated.remove(existing));
     }
 
     /**
-     * Applies changes to a copy of the question list.
-     * Saves them before updating the in-memory state.
+     * Applies an update to a copy of the question bank.
      *
-     * If saving fails, the original list remains unchanged.
+     * The database or legacy file is saved first.
+     * If persistence fails, the current in-memory
+     * state remains unchanged.
      */
     private void applyAndSave(
             Consumer<List<Question>> change) {
@@ -207,13 +268,18 @@ public final class QuestionManagementService {
 
         validateUpdatedBank(updated);
 
-        if (storage != null) {
-            try {
+        try {
+
+            if (database != null) {
+                database.save(updated);
+
+            } else if (storage != null) {
                 storage.save(updated);
-            } catch (IOException e) {
-                throw new UncheckedIOException(
-                        "Failed to save question changes.", e);
             }
+
+        } catch (IOException e) {
+            throw new UncheckedIOException(
+                    "Failed to save question changes.", e);
         }
 
         questions.clear();
@@ -221,9 +287,10 @@ public final class QuestionManagementService {
     }
 
     /**
-     * Validates the updated question list before saving.
+     * Validates the new bank before saving.
      */
-    private void validateUpdatedBank(List<Question> updated) {
+    private void validateUpdatedBank(
+            List<Question> updated) {
 
         if (updated.size() < MIN_QUESTIONS) {
             throw new IllegalStateException(
@@ -234,12 +301,14 @@ public final class QuestionManagementService {
                 : QuestionDifficulty.values()) {
 
             boolean exists = updated.stream()
-                    .anyMatch(q ->
-                            q.getDifficulty() == difficulty);
+                    .anyMatch(question ->
+                            question.getDifficulty()
+                                    == difficulty);
 
             if (!exists) {
                 throw new IllegalStateException(
-                        "Missing questions for " + difficulty);
+                        "Missing questions for "
+                                + difficulty);
             }
         }
 
@@ -255,14 +324,16 @@ public final class QuestionManagementService {
     }
 
     /**
-     * Finds a question by ID.
+     * Finds a question by its ID.
      */
     private Question findQuestion(String id) {
+
         if (id == null) {
             return null;
         }
 
         for (Question question : questions) {
+
             if (question.getId().equals(id)) {
                 return question;
             }
@@ -272,22 +343,26 @@ public final class QuestionManagementService {
     }
 
     /**
-     * Counts questions belonging to a difficulty level.
+     * Counts questions at the given difficulty.
      */
     private long countByDifficulty(
             QuestionDifficulty difficulty) {
 
         return questions.stream()
-                .filter(q ->
-                        q.getDifficulty() == difficulty)
+                .filter(question ->
+                        question.getDifficulty()
+                                == difficulty)
                 .count();
     }
 
     /**
-     * Returns the number of questions.
+     * Returns the number of managed questions.
+     * Requires administrator authentication.
      */
     public int size() {
+
         requireAdmin();
+
         return questions.size();
     }
 }

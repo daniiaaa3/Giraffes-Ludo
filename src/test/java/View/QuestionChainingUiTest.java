@@ -162,55 +162,74 @@ class QuestionChainingUiTest {
     }
 
     private static Fixture createFixture() throws Exception {
+
         List<PlayerEntry> players = List.of(
                 new PlayerEntry("Red", PlayerColor.RED),
                 new PlayerEntry("Blue", PlayerColor.BLUE),
                 new PlayerEntry("Green", PlayerColor.GREEN),
                 new PlayerEntry("Yellow", PlayerColor.YELLOW));
-        GameState game = GameState.forDifficulty(players,
-                new Random(42), GameDifficulty.HARD);
+
+        GameState game = GameState.forDifficulty(
+                players, new Random(42), GameDifficulty.HARD);
+
         GameBoardTopology topology = game.getBoardTopology();
-        Field squares = GameBoardTopology.class.getDeclaredField("questionSquares");
+
+        Field squares = GameBoardTopology.class
+                .getDeclaredField("questionSquares");
+
         squares.setAccessible(true);
 
-        // Pick a REAL question on a safe interior part of a player's path.
-        // Inject one extra question at both possible answer destinations.
-        for (PlayerEntry player : game.getPlayers()) {
-            List<BoardCell> path = topology.getPlayerPath(player.color());
-            int entry = game.getEntrySteps(player.color());
-            for (int p = 4; p <= entry - 4; p++) {
-                GameDifficulty level = topology.getQuestionSquares().get(path.get(p));
-                if (level == null) {
-                    continue;
-                }
-                int steps = switch (level) {
-                    case EASY -> 1;
-                    case MEDIUM -> 2;
-                    case HARD -> 3;
-                };
-                Map<BoardCell, GameDifficulty> modified =
-                        new HashMap<>(topology.getQuestionSquares());
-                modified.put(path.get(p - steps), GameDifficulty.EASY);
-                modified.put(path.get(p + steps), GameDifficulty.EASY);
-                replaceQuestionSquares(topology, squares, modified);
+        PlayerEntry player = game.getActivePlayer();
 
-                Piece piece = game.getPieces(player).get(0);
-                placePiece(game, piece, p);
+        List<BoardCell> path =
+                topology.getPlayerPath(player.color());
 
-                GameplayView view = new GameplayView(game);
-                Stage stage = new Stage();
-                stage.setScene(new Scene(view.getRoot(), 1280, 720));
-                stage.show();
-                GameplayController controller = new GameplayController(
+        int entry = game.getEntrySteps(player.color());
+
+        int p = java.util.stream.IntStream
+                .rangeClosed(10, entry - 4)
+                .filter(i -> java.util.stream.IntStream
+                        .rangeClosed(i - 3, i + 3)
+                        .noneMatch(j -> topology
+                                .getSurpriseSquares()
+                                .contains(path.get(j))))
+                .findFirst()
+                .orElseThrow();
+
+        int steps = 2;
+
+        Map<BoardCell, GameDifficulty> modified = new HashMap<>();
+
+        modified.put(path.get(p), GameDifficulty.MEDIUM);
+        modified.put(path.get(p - steps), GameDifficulty.EASY);
+        modified.put(path.get(p + steps), GameDifficulty.EASY);
+
+        replaceQuestionSquares(topology, squares, modified);
+
+        Piece piece = game.getPieces(player).get(0);
+
+        placePiece(game, piece, p - 6);
+
+        assertEquals(
+                Outcome.MOVE_REQUIRED,
+                game.recordAdvancedRoll(player, 6, 2));
+
+        GameplayView view = new GameplayView(game);
+
+        Stage stage = new Stage();
+
+        stage.setScene(new Scene(view.getRoot(), 1280, 720));
+        stage.show();
+
+        GameplayController controller =
+                new GameplayController(
                         view, game, new StepsDice());
 
-                return new Fixture(game, view, controller, piece, player,
-                        game.getActivePlayer(), stage, p, steps, squares);
-            }
-        }
-        throw new AssertionError(
-                "Could not locate an interior question square on Hard board");
+        return new Fixture(
+                game, view, controller, piece, player,
+                game.getActivePlayer(), stage, p, steps, squares);
     }
+
 
     private static void placePiece(GameState game, Piece piece, int progress)
             throws Exception {
@@ -220,16 +239,25 @@ class QuestionChainingUiTest {
         placeAt.invoke(game, piece, progress);
     }
 
-    private static void invokeLanding(Fixture fixture) throws Exception {
-        Method check = GameplayController.class.getDeclaredMethod(
-                "checkQuestionLanding", Piece.class, PlayerEntry.class,
-                Outcome.class);
-        check.setAccessible(true);
+    private static void invokeLanding(Fixture fixture)
+            throws Exception {
+
+        Method select = GameplayController.class
+                .getDeclaredMethod(
+                        "handlePieceSelection", Piece.class);
+
+        select.setAccessible(true);
+
         try {
-            check.invoke(fixture.controller(), fixture.piece(),
-                    fixture.mover(), Outcome.TURN_PASSED);
+
+            select.invoke(
+                    fixture.controller(),
+                    fixture.piece());
+
         } catch (InvocationTargetException ex) {
-            throw new AssertionError("Question landing handler failed",
+
+            throw new AssertionError(
+                    "Question landing handler failed",
                     ex.getCause());
         }
     }

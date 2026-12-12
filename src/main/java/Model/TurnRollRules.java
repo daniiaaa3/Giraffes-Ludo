@@ -51,13 +51,18 @@ public class TurnRollRules {
         THIRD_SIX_FORFEIT
     }
 
-    private enum Phase { AWAITING_ROLL, AWAITING_MOVE }
+    private enum Phase {
+        AWAITING_ROLL,
+        AWAITING_MOVE,
+        RESOLVING_LANDING
+    }
 
     private final TurnManager turnManager;
 
     private Phase phase = Phase.AWAITING_ROLL;
     private int consecutiveSixes = 0;
     private boolean bonusAfterMove = false;
+    private boolean bonusRollPending = false;
 
     /**
      * @param turnManager turn order and active-player source
@@ -103,6 +108,7 @@ public class TurnRollRules {
         }
 
         boolean six = value == BONUS_VALUE;
+        bonusRollPending = false;
 
         // FR-6.4: cancel the third consecutive six.
         if (six && consecutiveSixes + 1 >= MAX_CONSECUTIVE_SIXES) {
@@ -180,19 +186,133 @@ public class TurnRollRules {
     // Bonus roll for the same player, or hand over the turn.
     private Outcome finishRoll(PlayerEntry player, boolean bonus) {
 
-        if (bonus) {
+        if (bonus && !turnManager.mustSkipNextTurn(player)) {
+
+            phase = Phase.AWAITING_ROLL;
+            bonusRollPending = true;
+
             return Outcome.BONUS_ROLL;
         }
 
         passTurn(player);
+
         return Outcome.TURN_PASSED;
     }
+ 
 
     // A new regular turn starts with a fresh streak.
     private void passTurn(PlayerEntry player) {
         turnManager.endTurn(player);
         consecutiveSixes = 0;
         bonusAfterMove = false;
+        bonusRollPending = false;
         phase = Phase.AWAITING_ROLL;
+    }
+  
+    /**
+     * Schedules a skipped turn and cancels an earned
+     * bonus roll when applicable.
+     *
+     * SRS Requirements: FR-3.6
+     */
+    void skipNextTurn(PlayerEntry player) {
+
+        turnManager.skipNextTurn(player);
+
+        if (turnManager.isActivePlayer(player)
+                && phase == Phase.AWAITING_ROLL
+                && bonusRollPending) {
+
+            passTurn(player);
+        }
+    }
+    /**
+     * Executes an immediate UltraBoost surprise roll
+     * while preserving the consecutive-six counter.
+     *
+     * SRS Requirements: FR-6.9, FR-6.10
+     * Iteration: 3
+     */
+    public Outcome recordUltraBoostSurpriseRoll(
+            PlayerEntry player,
+            int value,
+            boolean hasLegalMove) {
+
+        turnManager.requireActivePlayer(player);
+
+        if (value < 1 || value > BONUS_VALUE) {
+            throw new IllegalArgumentException(
+                    "Die value must be between 1 and 6.");
+        }
+
+        if (phase != Phase.AWAITING_ROLL
+                && phase != Phase.RESOLVING_LANDING) {
+
+            throw new IllegalStateException(
+                    "Resolve the current move before rolling.");
+        }
+
+        boolean earnedBonus = bonusRollPending
+                || (phase == Phase.RESOLVING_LANDING
+                        && bonusAfterMove);
+
+        boolean bonus = earnedBonus
+                || (value == BONUS_VALUE
+                        && consecutiveSixes
+                        < MAX_CONSECUTIVE_SIXES - 1);
+
+        bonusRollPending = false;
+        bonusAfterMove = false;
+
+        if (hasLegalMove) {
+
+            phase = Phase.AWAITING_MOVE;
+            bonusAfterMove = bonus;
+
+            return Outcome.MOVE_REQUIRED;
+        }
+
+        return finishRoll(player, bonus);
+    }
+   
+ 
+    /**
+     * Keeps the current player active while landing
+     * effects are being resolved.
+     */
+    void beginLandingResolution(PlayerEntry player) {
+
+        turnManager.requireActivePlayer(player);
+
+        if (phase != Phase.AWAITING_MOVE) {
+            throw new IllegalStateException(
+                    "There is no move to resolve.");
+        }
+
+        phase = Phase.RESOLVING_LANDING;
+    }
+
+    public boolean isResolvingLanding() {
+        return phase == Phase.RESOLVING_LANDING;
+    }
+
+    /**
+     * Completes the turn after all landing effects.
+     */
+    Outcome completeLandingResolution(PlayerEntry player) {
+
+        turnManager.requireActivePlayer(player);
+
+        if (phase != Phase.RESOLVING_LANDING) {
+            throw new IllegalStateException(
+                    "There is no landing to resolve.");
+        }
+
+        boolean bonus = bonusAfterMove;
+
+        phase = Phase.AWAITING_ROLL;
+        bonusAfterMove = false;
+
+        return finishRoll(player, bonus);
     }
 }
