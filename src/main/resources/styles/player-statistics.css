@@ -1,0 +1,40 @@
+/* Giraffes Ludo — personal performance dashboard. Developer: Yara Jaber. */
+.ps-root .ps-shell { -fx-padding: 18 20; }
+.ps-root .ps-hero {
+    -fx-background-color: linear-gradient(to right, #66344F, #A45C86 62%, #C181A5);
+    -fx-background-radius: 18; -fx-padding: 10 16;
+}
+.ps-root .ps-avatar {
+    -fx-background-color: #FFF1F8; -fx-background-radius: 50;
+    -fx-min-width: 48; -fx-min-height: 48; -fx-pref-width: 48; -fx-pref-height: 48;
+    -fx-alignment: center; -fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #945578;
+}
+.ps-root .ps-name { -fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: white; }
+.ps-root .ps-hero-caption { -fx-font-size: 12px; -fx-text-fill: #FFF0F6; }
+.ps-root .ps-rank { -fx-background-color: #FFE9AB; -fx-background-radius: 15; -fx-padding: 9 14; -fx-font-weight: bold; -fx-text-fill: #79500A; }
+.ps-root .ps-metric { -fx-background-radius: 14; -fx-border-radius: 14; -fx-padding: 9 12; }
+.ps-root .ps-pink { -fx-background-color: #FFF0F6; -fx-border-color: #F0CADC; }
+.ps-root .ps-gold { -fx-background-color: #FFF7E4; -fx-border-color: #F0D99D; }
+.ps-root .ps-green { -fx-background-color: #E7F6EC; -fx-border-color: #C7E6D2; }
+.ps-root .ps-purple { -fx-background-color: #F5EFFB; -fx-border-color: #DFD1EF; }
+.ps-root .ps-peach { -fx-background-color: #FFF0E5; -fx-border-color: #EFCFB8; }
+.ps-root .ps-small { -fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #79556A; }
+.ps-root .ps-detail { -fx-font-size: 11px; -fx-text-fill: #79556A; }
+.ps-root .ps-metric-value { -fx-font-size: 25px; -fx-font-weight: bold; -fx-text-fill: #592A42; }
+.ps-root .ps-chart { -fx-background-color: #FFFDFE; -fx-background-radius: 16; -fx-border-color: #EEDCE8; -fx-border-radius: 16; -fx-padding: 8 14; }
+.ps-root .ps-ring-value { -fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #592A42; }
+.ps-root .ps-dot { -fx-min-width: 9; -fx-min-height: 9; -fx-pref-width: 9; -fx-pref-height: 9; -fx-background-radius: 10; }
+.ps-root .ps-dot-win { -fx-background-color: #65AD8D; }
+.ps-root .ps-dot-loss { -fx-background-color: #EEDCE8; }
+.ps-root .ps-level { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #592A42; }
+.ps-root .ps-progress { -fx-pref-height: 9; -fx-max-height: 9; }
+.ps-root .ps-progress .track { -fx-background-color: #F2EAF0; -fx-background-radius: 10; -fx-background-insets: 0; }
+.ps-root .ps-progress .bar { -fx-background-radius: 10; -fx-background-insets: 0; -fx-padding: 4; }
+.ps-root .ps-progress-easy .bar { -fx-background-color: #65AD8D; }
+.ps-root .ps-progress-medium .bar { -fx-background-color: #D9A84F; }
+.ps-root .ps-progress-hard .bar { -fx-background-color: #B56A98; }
+.ps-root .ps-scroll, .ps-root .ps-scroll > .viewport { -fx-background-color: transparent; }
+.ps-root .ps-scroll { -fx-padding: 0; -fx-border-color: transparent; }
+.ps-root .ps-empty-text { -fx-font-size: 16px; -fx-text-fill: #79556A; -fx-font-weight: bold; }
+.ps-root .ps-recent .history-table .column-header, .ps-root .ps-recent .history-table .filler { -fx-size: 31; }
+.ps-root .ps-recent .history-pill { -fx-padding: 3 6; }
