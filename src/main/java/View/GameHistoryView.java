@@ -1,3 +1,4 @@
+
 package View;
 
 import java.time.Duration;
@@ -9,7 +10,6 @@ import java.util.Objects;
 import java.util.function.Function;
 
 import Model.GameHistoryRecord;
-
 import javafx.animation.FadeTransition;
 import javafx.animation.ParallelTransition;
 import javafx.animation.TranslateTransition;
@@ -42,7 +42,7 @@ import javafx.scene.layout.VBox;
  * MVC Component: View
  * SRS: FR-9.4, FR-9.5, FR-9.6 | US-10
  * Iteration: 3
- * Enhancement: Leaderboard navigation
+ * Enhancement: Leaderboard and Player Statistics navigation
  * Developer: Yara Jaber
  */
 public final class GameHistoryView {
@@ -58,6 +58,9 @@ public final class GameHistoryView {
 
     private final Button leaderboardButton =
             button("Leaderboard", "secondary-button");
+
+    private final Button statisticsButton =
+            button("Player Statistics", "secondary-button");
 
     private final Button refreshButton =
             button("Refresh", "secondary-button");
@@ -114,10 +117,10 @@ public final class GameHistoryView {
                         .toExternalForm());
 
         root.setPadding(new Insets(24));
-
         root.setId("game-history-screen");
 
         leaderboardButton.setId("history-leaderboard");
+        statisticsButton.setId("history-player-statistics");
 
         Label eyebrow = label(
                 "GIRAFFES LUDO  /  MATCH ARCHIVE",
@@ -137,11 +140,14 @@ public final class GameHistoryView {
 
         HBox.setHgrow(headings, Priority.ALWAYS);
 
-        // Header with Leaderboard and Back navigation.
+        headings.setMinWidth(0);
+
+        // Direct access to both analytics screens.
         HBox header = new HBox(
-                16,
+                12,
                 headings,
                 leaderboardButton,
+                statisticsButton,
                 backButton);
 
         header.setAlignment(Pos.CENTER_LEFT);
@@ -165,40 +171,25 @@ public final class GameHistoryView {
                 "history-stat-purple");
 
         HBox stats = new HBox(
-                12,
-                totalCard,
-                winnerCard,
-                fastestCard);
+                12, totalCard, winnerCard, fastestCard);
 
         search.setPromptText("Search player names...");
-
         search.setId("history-search");
-
         search.getStyleClass().add("history-input");
-
         search.setMinWidth(110);
 
         HBox.setHgrow(search, Priority.ALWAYS);
 
         difficulty.getItems().addAll(
-                "All levels",
-                "Easy",
-                "Medium",
-                "Hard");
+                "All levels", "Easy", "Medium", "Hard");
 
         difficulty.setValue("All levels");
-
         difficulty.getStyleClass().add("history-input");
-
         difficulty.setId("history-difficulty");
-
         difficulty.setPrefWidth(135);
 
         HBox filters = new HBox(
-                10,
-                search,
-                difficulty,
-                refreshButton);
+                10, search, difficulty, refreshButton);
 
         filters.setAlignment(Pos.CENTER_LEFT);
 
@@ -219,15 +210,11 @@ public final class GameHistoryView {
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         HBox tableHeading = new HBox(
-                10,
-                section,
-                spacer,
-                count);
+                10, section, spacer, count);
 
         tableHeading.setAlignment(Pos.CENTER_LEFT);
 
         feedback.setWrapText(true);
-
         feedback.setVisible(false);
 
         feedback.managedProperty().bind(
@@ -246,7 +233,6 @@ public final class GameHistoryView {
 
         content.setMaxWidth(1170);
         content.setMaxHeight(660);
-
         content.setMinWidth(0);
         content.setMinHeight(0);
 
@@ -272,9 +258,6 @@ public final class GameHistoryView {
         applyFilters();
     }
 
-    /**
-     * Configures the completed games table.
-     */
     private void configureTable() {
 
         table.setId("history-table");
@@ -285,11 +268,8 @@ public final class GameHistoryView {
                 TableView.CONSTRAINED_RESIZE_POLICY);
 
         table.setFixedCellSize(46);
-
         table.setMinHeight(100);
-
         table.setPrefHeight(315);
-
         table.setEditable(false);
 
         TableColumn<GameHistoryRecord, Long> id =
@@ -385,17 +365,12 @@ public final class GameHistoryView {
                 "★", "history-empty-icon");
 
         emptyText.setWrapText(true);
-
         emptyText.setAlignment(Pos.CENTER);
 
         VBox placeholder = new VBox(
-                8,
-                symbol,
-                emptyTitle,
-                emptyText);
+                8, symbol, emptyTitle, emptyText);
 
         placeholder.setAlignment(Pos.CENTER);
-
         placeholder.setPadding(new Insets(16));
 
         table.setPlaceholder(placeholder);
@@ -412,7 +387,6 @@ public final class GameHistoryView {
                 new TableColumn<>(title);
 
         col.setMinWidth(min);
-
         col.setPrefWidth(pref);
 
         col.setCellValueFactory(
@@ -474,9 +448,7 @@ public final class GameHistoryView {
                 super.updateItem(value, empty);
 
                 setText(null);
-
                 setGraphic(null);
-
                 setTooltip(null);
 
                 if (empty
@@ -486,7 +458,6 @@ public final class GameHistoryView {
                 }
 
                 pill.setText(value);
-
                 pill.setMaxWidth(Double.MAX_VALUE);
 
                 pill.getStyleClass().setAll(
@@ -528,9 +499,7 @@ public final class GameHistoryView {
                 .orElse("—");
 
         winner.setText(latest);
-
-        winner.setTooltip(
-                new Tooltip(latest));
+        winner.setTooltip(new Tooltip(latest));
 
         fastest.setText(
                 history.stream()
@@ -542,9 +511,6 @@ public final class GameHistoryView {
         applyFilters();
     }
 
-    /**
-     * Displays a history loading error.
-     */
     public void showError(String message) {
 
         setRecords(List.of());
@@ -552,7 +518,6 @@ public final class GameHistoryView {
         loadFailed = true;
 
         feedback.setText(message);
-
         feedback.setVisible(true);
 
         total.setText("—");
@@ -560,9 +525,6 @@ public final class GameHistoryView {
         applyFilters();
     }
 
-    /**
-     * Filters completed games by player name and difficulty.
-     */
     private void applyFilters() {
 
         String query = search.getText() == null
@@ -609,9 +571,6 @@ public final class GameHistoryView {
                                 : "Try a different name or difficulty.");
     }
 
-    /**
-     * Creates a statistics card.
-     */
     private static VBox stat(
             String heading,
             Label value,
@@ -634,9 +593,7 @@ public final class GameHistoryView {
                 "history-stat", css);
 
         card.setMinWidth(0);
-
         card.setPrefWidth(250);
-
         card.setMaxWidth(Double.MAX_VALUE);
 
         HBox.setHgrow(card, Priority.ALWAYS);
@@ -669,9 +626,6 @@ public final class GameHistoryView {
         return label;
     }
 
-    /**
-     * Applies fade and slide entrance animations.
-     */
     private static void entrance(
             Node node,
             double delay,
@@ -679,7 +633,6 @@ public final class GameHistoryView {
             double distance) {
 
         node.setOpacity(0);
-
         node.setTranslateY(distance);
 
         FadeTransition fade =
@@ -734,10 +687,11 @@ public final class GameHistoryView {
         return refreshButton;
     }
 
-    /**
-     * Provides access to the Leaderboard navigation button.
-     */
     public Button getLeaderboardButton() {
         return leaderboardButton;
+    }
+
+    public Button getStatisticsButton() {
+        return statisticsButton;
     }
 }

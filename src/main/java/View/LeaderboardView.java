@@ -41,6 +41,7 @@ public final class LeaderboardView {
             int rank, PlayerStats stats) {
     }
     private final StackPane root = new StackPane();
+    private final Button statisticsButton = new Button("Player Statistics");
     private final Button backButton =
             new Button("Back to History");
     private final TableView<RankedPlayer> table =
@@ -72,6 +73,9 @@ public final class LeaderboardView {
                 "secondary-button",
                 "history-button");
         UiEffects.interactive(backButton);
+        statisticsButton.setId("leaderboard-statistics");
+        statisticsButton.getStyleClass().addAll("menu-button", "secondary-button", "history-button");
+        UiEffects.interactive(statisticsButton);
         Label eyebrow = label(
                 "GIRAFFES LUDO / HALL OF FAME",
                 "hero-eyebrow");
@@ -85,7 +89,7 @@ public final class LeaderboardView {
                 4, eyebrow, title, subtitle);
         HBox.setHgrow(heading, Priority.ALWAYS);
         HBox header = new HBox(
-                16, heading, backButton);
+                16, heading, statisticsButton, backButton);
         header.setAlignment(Pos.CENTER_LEFT);
         podium.setAlignment(Pos.BOTTOM_CENTER);
         podium.setId("leaderboard-podium");
@@ -351,6 +355,10 @@ public final class LeaderboardView {
 
     public Parent getRoot() {
         return root;
+    }
+
+    public Button getStatisticsButton() {
+        return statisticsButton;
     }
 
     public Button getBackButton() {
