@@ -1,5 +1,6 @@
 package Controller;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,7 +12,8 @@ import Model.GameSetup.PlayerEntry;
 import Model.GameState;
 import Model.MoveResult;
 import Model.Piece;
-import Model.QuestionBankStorage;
+import Model.QuestionDatabaseInitializer;
+import Model.QuestionDatabaseStorage;
 import Model.QuestionDifficulty;
 import Model.QuestionEngine;
 import Model.QuestionRepository;
@@ -220,10 +222,11 @@ public class GameplayController {
     private void resolveQuestion(Piece piece, PlayerEntry turnOwner, QuestionDifficulty difficulty) {
         try {
             if (questionDialog == null) {
-                Path storagePath = Path.of(System.getProperty("user.home"),
-                        ".giraffes-ludo", "questions.properties");
-                QuestionBankStorage storage = new QuestionBankStorage(storagePath);
-                QuestionRepository repository = new QuestionRepository(storage);
+                Path dataFolder = Path.of(System.getProperty("user.home"), ".giraffes-ludo");
+                QuestionDatabaseStorage database = QuestionDatabaseInitializer.initializeForApplication(
+                        dataFolder.resolve("questions.db"),
+                        dataFolder.resolve("questions.properties"));
+                QuestionRepository repository = new QuestionRepository(database);
                 QuestionEngine engine = new QuestionEngine(repository);
                 questionDialog = new QuestionDialog(new QuestionController(engine));
             }
@@ -234,7 +237,7 @@ public class GameplayController {
             }
             MoveResult move = gameState.applyQuestionEffect(piece, result.get().getMovementSteps());
             animateLanding(move, turnOwner, false);
-        } catch (RuntimeException error) {
+        } catch (IOException | RuntimeException error) {
             recoverLanding(turnOwner, "Could not complete the question: " + error.getMessage());
         }
     }

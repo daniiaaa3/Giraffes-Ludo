@@ -1,37 +1,34 @@
 package View;
-
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.URL;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Random;
-
 import Controller.GameSetupController;
 import Controller.GameplayController;
 import Controller.MainMenuController;
 import Controller.QuestionManagementController;
 import Controller.GameHistoryController;
 import Controller.GameHistorySaveController;
-
 import Model.AdminAuthenticationService;
 import Model.GameDifficulty;
 import Model.GameSetup;
 import Model.GameSetup.PlayerEntry;
 import Model.GameState;
 import Model.GameHistoryRepository;
-import Model.QuestionBankStorage;
+import Model.QuestionDatabaseInitializer;
+import Model.QuestionDatabaseStorage;
 import Model.QuestionManagementService;
 import Model.QuestionRepository;
 import Model.StepsDice;
-
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
 import javafx.scene.text.Font;
 import javafx.stage.Stage;
-
 /**
  * Entry point and screen navigation for Giraffes Ludo.
  *
@@ -41,9 +38,7 @@ import javafx.stage.Stage;
  * and automatic history saving.
  */
 public class LudoApplication extends Application {
-
     private GameplayView activeGameplayView;
-
     // Persistent game history storage.
     private final GameHistoryRepository historyRepository =
             new GameHistoryRepository(
@@ -51,40 +46,30 @@ public class LudoApplication extends Application {
                             System.getProperty("user.home"),
                             ".giraffes-ludo",
                             "game-history.csv"));
-
     @Override
     public void start(Stage primaryStage) {
-
         loadOptionalFonts();
-
         Scene scene = new Scene(
                 new StackPane(), 1280, 720);
-
         URL stylesheet = LudoApplication.class
                 .getResource("/styles/game.css");
-
         if (stylesheet == null) {
             throw new IllegalStateException(
                     "Missing stylesheet: /styles/game.css");
         }
-
         scene.getStylesheets().add(
                 stylesheet.toExternalForm());
-
         showMainMenu(scene);
-
         primaryStage.setTitle("Giraffes Ludo");
         primaryStage.setScene(scene);
         primaryStage.setMinWidth(850);
         primaryStage.setMinHeight(600);
         primaryStage.show();
     }
-
     /**
      * Loads optional application fonts.
      */
     private static void loadOptionalFonts() {
-
         String[] files = {
                 "Nunito-Regular",
                 "Nunito-SemiBold",
@@ -93,39 +78,30 @@ public class LudoApplication extends Application {
                 "Fredoka-Regular",
                 "Fredoka-SemiBold"
         };
-
         for (String file : files) {
-
             try (InputStream in = LudoApplication.class
                     .getResourceAsStream(
                             "/fonts/" + file + ".ttf")) {
-
                 if (in != null) {
                     Font.loadFont(in, 14);
                 }
-
             } catch (IOException ignored) {
                 // Optional fonts may be missing.
             }
         }
     }
-
     /**
      * Displays the main menu.
      */
     private void showMainMenu(Scene scene) {
-
         MainMenuView view = new MainMenuView();
-
         new MainMenuController(
                 view,
                 () -> showGameSetup(scene),
                 () -> showAdminLogin(scene),
                 () -> showGameHistory(scene));
-
         scene.setRoot(view.getRoot());
     }
-
     /**
      * Displays completed game history in the same window.
      *
@@ -135,69 +111,47 @@ public class LudoApplication extends Application {
      * Developer: Yara Jaber
      */
     private void showGameHistory(Scene scene) {
-
         GameHistoryView view = new GameHistoryView();
-
         new GameHistoryController(
                 view,
                 historyRepository,
                 () -> showMainMenu(scene));
-
         scene.setRoot(view.getRoot());
     }
-
     /**
      * Displays administrator login in the same window.
      */
     private void showAdminLogin(Scene scene) {
-
         AdminAuthenticationService authentication =
                 new AdminAuthenticationService();
-
         AdminLoginView view = new AdminLoginView();
-
         view.getLoginButton().setOnAction(event -> {
-
             boolean success = authentication.login(
                     view.getUsernameField().getText(),
                     view.getPasswordField().getText());
-
             if (success) {
-
                 view.clearPassword();
-
                 try {
                     showQuestionManagement(
                             scene, authentication);
-
                 } catch (RuntimeException ex) {
-
                     authentication.logout();
-
                     view.showError(
                             "Unable to open Question Management: "
                             + ex.getMessage());
                 }
-
             } else {
-
                 view.showError(
                         "Incorrect username or password.");
-
                 view.clearPassword();
             }
         });
-
         view.getBackButton().setOnAction(event -> {
-
             authentication.logout();
-
             showMainMenu(scene);
         });
-
         scene.setRoot(view.getRoot());
     }
-
     /**
      * Opens the protected Question Management screen.
      *
@@ -207,46 +161,43 @@ public class LudoApplication extends Application {
     private void showQuestionManagement(
             Scene scene,
             AdminAuthenticationService authentication) {
-
         if (!authentication.isAuthenticated()) {
             throw new SecurityException(
                     "Administrator login is required.");
         }
-
-        Path storagePath = Path.of(
+        Path dataFolder = Path.of(
                 System.getProperty("user.home"),
-                ".giraffes-ludo",
-                "questions.properties");
-
-        QuestionBankStorage storage =
-                new QuestionBankStorage(storagePath);
-
+                ".giraffes-ludo");
+        Path databasePath = dataFolder.resolve("questions.db");
+        Path legacyPath = dataFolder.resolve("questions.properties");
+        QuestionDatabaseStorage database;
+        try {
+            database = QuestionDatabaseInitializer.initializeForApplication(
+                    databasePath, legacyPath);
+        } catch (IOException e) {
+            throw new UncheckedIOException(
+                    "Unable to initialize question database.", e);
+        }
         QuestionManagementService service =
                 new QuestionManagementService(
                         authentication,
-                        new QuestionRepository(),
-                        storage);
-
+                        new QuestionRepository(database),
+                        database);
         QuestionManagementView view =
                 new QuestionManagementView();
-
         new QuestionManagementController(
                 view,
                 service,
                 authentication,
                 () -> showMainMenu(scene));
-
         scene.setRoot(view.getRoot());
     }
-
     /**
      * Displays the game setup screen.
      */
     private void showGameSetup(Scene scene) {
-
         GameSetupView view = new GameSetupView();
         GameSetup model = new GameSetup();
-
         new GameSetupController(
                 view,
                 model,
@@ -255,10 +206,8 @@ public class LudoApplication extends Application {
                         scene,
                         players,
                         view.getSelectedDifficulty()));
-
         scene.setRoot(view.getRoot());
     }
-
     /**
      * Starts gameplay at the selected difficulty.
      *
@@ -273,17 +222,14 @@ public class LudoApplication extends Application {
             Scene scene,
             List<PlayerEntry> players,
             String selectedDifficulty) {
-
         GameDifficulty difficulty =
                 GameDifficulty.fromSelection(
                         selectedDifficulty);
-
         GameState state =
                 GameState.forDifficulty(
                         players,
                         new Random(),
                         difficulty);
-
         // Automatically save officially completed games.
         // FR-9.1, FR-9.7 | US-10
         GameHistorySaveController.register(
@@ -295,23 +241,17 @@ public class LudoApplication extends Application {
                                 "History Save Failed",
                                 "The game was completed, but its "
                                 + "results could not be saved.")));
-
         // The View and Controller share the same GameState.
         GameplayView view = new GameplayView(state);
-
         new GameplayController(
                 view,
                 state,
                 new StepsDice(),
                 () -> confirmReturnToMenu(scene, view));
-
         activeGameplayView = view;
-
         scene.setRoot(view.getRoot());
-
         view.startTimer();
     }
-
     /**
      * Confirms whether the player wants to leave
      * an active game.
@@ -319,50 +259,35 @@ public class LudoApplication extends Application {
     private void confirmReturnToMenu(
             Scene scene,
             GameplayView view) {
-
         if (activeGameplayView != view) {
             return;
         }
-
         view.pauseTimer();
-
         boolean leaveGame;
-
         try {
-
             leaveGame = GameDialog.confirmLeaveGame(
                     scene.getWindow());
-
         } catch (RuntimeException ex) {
-
             view.resumeTimer();
             throw ex;
         }
-
         if (!leaveGame) {
-
             view.resumeTimer();
             return;
         }
-
         view.stopTimer();
-
         activeGameplayView = null;
-
         showMainMenu(scene);
     }
-
     /**
      * Cleans up gameplay resources when closing.
      */
     @Override
     public void stop() {
-
         if (activeGameplayView != null) {
             activeGameplayView.stopTimer();
         }
     }
-
     public static void main(String[] args) {
         launch(args);
     }
