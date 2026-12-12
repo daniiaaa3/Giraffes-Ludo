@@ -2,102 +2,233 @@
 package Model;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Objects;
 
 /**
- * Initializes the SQLite question database.
+ * Initializes the Giraffes Ludo SQLite question database.
  *
- * Migration priority:
- * 1. Existing SQLite database.
- * 2. Existing administrator properties file.
- * 3. Original packaged questions.csv.
- *
- * An existing invalid database is never silently
- * replaced with older question data.
- *
- * The legacy properties file is preserved after
- * migration as an additional backup.
+ * Preserves existing administrator data and supports
+ * initialization from a database bundled inside the JAR.
  */
 public final class QuestionDatabaseInitializer {
+
+    private static final String BUNDLED_DATABASE =
+            "/database/questions.db";
 
     private QuestionDatabaseInitializer() {
         // Utility class.
     }
 
     /**
-     * Initializes or opens a question database.
+     * Legacy-compatible initialization.
      *
-     * @param databasePath destination SQLite database
-     * @param legacyPath previous questions.properties path
-     * @return database storage ready for use
-     * @throws IOException if migration or loading fails
+     * Used by existing tests and migration scenarios.
+     *
+     * Priority:
+     * 1. Existing SQLite database
+     * 2. Legacy properties bank
+     * 3. Packaged CSV questions
      */
     public static QuestionDatabaseStorage initialize(
             Path databasePath,
             Path legacyPath) throws IOException {
 
-        Objects.requireNonNull(
-                databasePath,
-                "Database path cannot be null.");
+        Objects.requireNonNull(databasePath);
+        Objects.requireNonNull(legacyPath);
 
-        Objects.requireNonNull(
-                legacyPath,
-                "Legacy storage path cannot be null.");
+        QuestionDatabaseStorage existing =
+                openExisting(databasePath);
+
+        if (existing != null) {
+            return existing;
+        }
+
+        List<Question> questions;
+
+        QuestionBankStorage legacy =
+                new QuestionBankStorage(legacyPath);
+
+        if (legacy.exists()) {
+            questions = legacy.load();
+        } else {
+            questions =
+                    new QuestionRepository().getAllQuestions();
+        }
 
         QuestionDatabaseStorage database =
                 new QuestionDatabaseStorage(databasePath);
 
-        // An existing SQLite file must never be
-        // overwritten automatically.
-        if (Files.exists(databasePath)) {
+        database.save(questions);
+        database.load();
 
-            if (!Files.isRegularFile(databasePath)) {
-                throw new IOException(
-                        "Database path is not a regular file.");
-            }
+        return database;
+    }
 
-            if (!database.exists()) {
-                throw new IOException(
-                        "Existing database has no questions table. "
-                        + "Its contents will not be overwritten.");
-            }
+    /**
+     * Application initialization for the executable JAR.
+     *
+     * Priority:
+     * 1. Existing writable SQLite database
+     * 2. Previous administrator properties bank
+     * 3. SQLite database bundled inside the JAR
+     *
+     * Missing packaged data is treated as an error,
+     * rather than silently creating an incomplete bank.
+     */
+    public static QuestionDatabaseStorage
+            initializeForApplication(
+                    Path databasePath,
+                    Path legacyPath) throws IOException {
 
-            // Validate the existing saved question bank.
-            database.load();
+        Objects.requireNonNull(
+                databasePath, "Database path is required");
 
-            return database;
+        Objects.requireNonNull(
+                legacyPath, "Legacy path is required");
+
+        QuestionDatabaseStorage existing =
+                openExisting(databasePath);
+
+        if (existing != null) {
+            return existing;
         }
-
-        List<Question> initialQuestions;
 
         QuestionBankStorage legacy =
                 new QuestionBankStorage(legacyPath);
 
         if (legacy.exists()) {
 
-            // Preserve all existing administrator edits.
-            // Invalid legacy data must not be ignored.
-            initialQuestions = legacy.load();
+            QuestionDatabaseStorage migrated =
+                    new QuestionDatabaseStorage(databasePath);
 
-        } else {
+            migrated.save(legacy.load());
+            migrated.load();
 
-            // First launch with no previously saved bank.
-            initialQuestions =
-                    new QuestionRepository()
-                            .getAllQuestions();
+            return migrated;
         }
 
-        // save() validates the bank and stores its
-        // questions in a single SQLite transaction.
-        database.save(initialQuestions);
+        return copyBundledDatabase(databasePath);
+    }
 
-        // Verify that the newly created database can
-        // be read before reporting initialization success.
+    /**
+     * Opens an existing database without replacing it.
+     * Rejects invalid or incomplete database files.
+     */
+    private static QuestionDatabaseStorage openExisting(
+            Path databasePath) throws IOException {
+
+        if (!Files.exists(databasePath)) {
+            return null;
+        }
+
+        if (!Files.isRegularFile(databasePath)) {
+            throw new IOException(
+                    "Question database path is not a file.");
+        }
+
+        QuestionDatabaseStorage database =
+                new QuestionDatabaseStorage(databasePath);
+
+        if (!database.exists()) {
+            throw new IOException(
+                    "Existing SQLite database has no "
+                    + "questions table. Data was preserved.");
+        }
+
         database.load();
 
         return database;
+    }
+
+    /**
+     * Copies the packaged SQLite database to the
+     * application's writable data directory.
+     *
+     * The bundled database is checked before it
+     * replaces any destination file.
+     */
+    private static QuestionDatabaseStorage
+            copyBundledDatabase(Path databasePath)
+                    throws IOException {
+
+        Path absolute = databasePath.toAbsolutePath();
+
+        Path parent = absolute.getParent();
+
+        if (parent == null) {
+            throw new IOException(
+                    "Database must have a parent folder.");
+        }
+
+        Files.createDirectories(parent);
+
+        Path temporary = Files.createTempFile(
+                parent, "questions-", ".db");
+
+        boolean installed = false;
+
+        try {
+
+            try (InputStream input =
+                    QuestionDatabaseInitializer.class
+                            .getResourceAsStream(
+                                    BUNDLED_DATABASE)) {
+
+                if (input == null) {
+                    throw new IOException(
+                            "Packaged questions database "
+                            + "is missing: "
+                            + BUNDLED_DATABASE);
+                }
+
+                Files.copy(
+                        input,
+                        temporary,
+                        StandardCopyOption.REPLACE_EXISTING);
+            }
+
+            // Reject invalid packaged databases before
+            // installing them.
+            QuestionDatabaseStorage candidate =
+                    new QuestionDatabaseStorage(temporary);
+
+            candidate.load();
+
+            // Never overwrite an existing local database.
+            if (Files.exists(absolute)) {
+                return openExisting(absolute);
+            }
+
+            try {
+                Files.move(
+                        temporary,
+                        absolute,
+                        StandardCopyOption.ATOMIC_MOVE);
+
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temporary, absolute);
+            }
+
+            installed = true;
+
+            QuestionDatabaseStorage installedDatabase =
+                    new QuestionDatabaseStorage(absolute);
+
+            installedDatabase.load();
+
+            return installedDatabase;
+
+        } finally {
+
+            if (!installed) {
+                Files.deleteIfExists(temporary);
+            }
+        }
     }
 }

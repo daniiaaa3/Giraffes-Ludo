@@ -172,7 +172,7 @@ public class LudoApplication extends Application {
         Path legacyPath = dataFolder.resolve("questions.properties");
         QuestionDatabaseStorage database;
         try {
-            database = QuestionDatabaseInitializer.initialize(
+            database = QuestionDatabaseInitializer.initializeForApplication(
                     databasePath, legacyPath);
         } catch (IOException e) {
             throw new UncheckedIOException(

@@ -223,7 +223,7 @@ public class GameplayController {
         try {
             if (questionDialog == null) {
                 Path dataFolder = Path.of(System.getProperty("user.home"), ".giraffes-ludo");
-                QuestionDatabaseStorage database = QuestionDatabaseInitializer.initialize(
+                QuestionDatabaseStorage database = QuestionDatabaseInitializer.initializeForApplication(
                         dataFolder.resolve("questions.db"),
                         dataFolder.resolve("questions.properties"));
                 QuestionRepository repository = new QuestionRepository(database);
