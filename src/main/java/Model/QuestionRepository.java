@@ -16,34 +16,35 @@ import java.util.Set;
 /**
  * Loads and manages the educational question bank.
  *
- * Supports the original packaged CSV and the
- * administrator-managed persistent question bank.
+ * Supports:
+ * - Original packaged CSV
+ * - Legacy administrator properties storage
+ * - SQLite database storage
  */
 public final class QuestionRepository {
 
     private final List<Question> questions;
 
     /**
-     * Loads the original questions.csv.
+     * Original CSV constructor.
      *
-     * This constructor is preserved for compatibility
-     * with existing gameplay and tests.
+     * Kept for backward compatibility with
+     * existing tests and application code.
      */
     public QuestionRepository() {
         this.questions = loadQuestions();
     }
 
     /**
-     * Loads administrator-managed questions if a saved
-     * question bank exists.
+     * Legacy properties-file constructor.
      *
-     * Otherwise, loads the original packaged questions.
-     *
-     * Invalid saved data is not silently discarded.
+     * Kept so existing tests and older application
+     * code continue working during migration.
      */
     public QuestionRepository(QuestionBankStorage storage) {
 
-        Objects.requireNonNull(storage, "Storage cannot be null.");
+        Objects.requireNonNull(
+                storage, "Storage cannot be null.");
 
         if (storage.exists()) {
             try {
@@ -51,10 +52,33 @@ public final class QuestionRepository {
 
             } catch (IOException e) {
                 throw new UncheckedIOException(
-                        "Failed to load administrator questions.", e);
+                        "Failed to load administrator questions.",
+                        e);
             }
         } else {
             this.questions = loadQuestions();
+        }
+    }
+
+    /**
+     * New SQLite constructor.
+     *
+     * The database must already be initialized.
+     * Invalid or missing database data must not
+     * silently fall back to the CSV.
+     */
+    public QuestionRepository(QuestionDatabaseStorage database) {
+
+        Objects.requireNonNull(
+                database, "Database cannot be null.");
+
+        try {
+            this.questions = database.load();
+
+        } catch (IOException e) {
+            throw new UncheckedIOException(
+                    "Failed to load questions from SQLite.",
+                    e);
         }
     }
 
