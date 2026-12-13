@@ -215,7 +215,7 @@ public class GameplayController {
     private void animateLanding(MoveResult move, PlayerEntry turnOwner, boolean directJump) {
         rememberCapture(move, ownerOf(move.piece()));
         Runnable afterMove = () -> checkLanding(move, turnOwner);
-        if (directJump || move.fromProgress() == move.toProgress() || gameState.isGameOver()) {
+        if (directJump || move.fromProgress() == move.toProgress()) {
             view.updateBoard(gameState);
             afterMove.run();
         } else {
