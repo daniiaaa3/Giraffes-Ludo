@@ -16,6 +16,7 @@ import Model.AdminAuthenticationService;
 import Model.GameDifficulty;
 import Model.GameSetup;
 import Model.GameSetup.PlayerEntry;
+import Model.GameResult;
 import Model.GameState;
 import Model.GameHistoryRepository;
 import Model.QuestionDatabaseInitializer;
@@ -39,6 +40,7 @@ import javafx.stage.Stage;
  */
 public class LudoApplication extends Application {
     private GameplayView activeGameplayView;
+    private GameState activeGameState;
     // Persistent game history storage.
     private final GameHistoryRepository historyRepository =
             new GameHistoryRepository(
@@ -243,11 +245,17 @@ public class LudoApplication extends Application {
                                 + "results could not be saved.")));
         // The View and Controller share the same GameState.
         GameplayView view = new GameplayView(state);
-        new GameplayController(
+        GameplayController controller = new GameplayController(
                 view,
                 state,
                 new StepsDice(),
                 () -> confirmReturnToMenu(scene, view));
+
+        // US-09 / FR-8.4: show the final results when the game ends.
+        controller.setOnGameOver(
+                result -> showResults(scene, view, result));
+
+        activeGameState = state;
         activeGameplayView = view;
         scene.setRoot(view.getRoot());
         view.startTimer();
@@ -263,21 +271,59 @@ public class LudoApplication extends Application {
             return;
         }
         view.pauseTimer();
+        pauseGameClock();
         boolean leaveGame;
         try {
             leaveGame = GameDialog.confirmLeaveGame(
                     scene.getWindow());
         } catch (RuntimeException ex) {
             view.resumeTimer();
+            resumeGameClock();
             throw ex;
         }
         if (!leaveGame) {
             view.resumeTimer();
+            resumeGameClock();
             return;
         }
         view.stopTimer();
         activeGameplayView = null;
+        activeGameState = null;
         showMainMenu(scene);
+    }
+
+    // The model clock follows the on-screen timer (FR-8.4).
+    private void pauseGameClock() {
+        if (activeGameState != null) {
+            activeGameState.pauseClock();
+        }
+    }
+
+    private void resumeGameClock() {
+        if (activeGameState != null) {
+            activeGameState.resumeClock();
+        }
+    }
+
+    /**
+     * Shows the final results screen when a game ends (FR-8.4).
+     * Ignored if the player has already left this game.
+     */
+    private void showResults(
+            Scene scene,
+            GameplayView view,
+            GameResult result) {
+        if (activeGameplayView != view) {
+            return;
+        }
+        view.stopTimer();
+        activeGameplayView = null;
+        activeGameState = null;
+
+        GameResultsView results = new GameResultsView(result);
+        results.getMainMenuButton().setOnAction(
+                event -> showMainMenu(scene));
+        scene.setRoot(results.getRoot());
     }
     /**
      * Cleans up gameplay resources when closing.
