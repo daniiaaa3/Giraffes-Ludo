@@ -16,6 +16,7 @@ import Model.AdminAuthenticationService;
 import Model.GameDifficulty;
 import Model.GameSetup;
 import Model.GameSetup.PlayerEntry;
+import Model.GameResult;
 import Model.GameState;
 import Model.GameHistoryRepository;
 import Model.QuestionDatabaseInitializer;
@@ -243,11 +244,16 @@ public class LudoApplication extends Application {
                                 + "results could not be saved.")));
         // The View and Controller share the same GameState.
         GameplayView view = new GameplayView(state);
-        new GameplayController(
+        GameplayController controller = new GameplayController(
                 view,
                 state,
                 new StepsDice(),
                 () -> confirmReturnToMenu(scene, view));
+
+        // US-09 / FR-8.4: show the final results when the game ends.
+        controller.setOnGameOver(
+                result -> showResults(scene, view, result));
+
         activeGameplayView = view;
         scene.setRoot(view.getRoot());
         view.startTimer();
@@ -278,6 +284,26 @@ public class LudoApplication extends Application {
         view.stopTimer();
         activeGameplayView = null;
         showMainMenu(scene);
+    }
+
+    /**
+     * Shows the final results screen when a game ends (FR-8.4).
+     * Ignored if the player has already left this game.
+     */
+    private void showResults(
+            Scene scene,
+            GameplayView view,
+            GameResult result) {
+        if (activeGameplayView != view) {
+            return;
+        }
+        view.stopTimer();
+        activeGameplayView = null;
+
+        GameResultsView results = new GameResultsView(result);
+        results.getMainMenuButton().setOnAction(
+                event -> showMainMenu(scene));
+        scene.setRoot(results.getRoot());
     }
     /**
      * Cleans up gameplay resources when closing.

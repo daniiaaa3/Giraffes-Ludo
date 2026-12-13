@@ -5,9 +5,11 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import Model.BoostDiceCreator;
 import Model.GameDifficulty;
+import Model.GameResult;
 import Model.GameSetup.PlayerEntry;
 import Model.GameState;
 import Model.MoveResult;
@@ -55,6 +57,9 @@ public class GameplayController {
     // Locks input during all special-square effects, including questions.
     private boolean questionInProgress;
     private final List<String> pendingCaptureMessages = new ArrayList<>();
+
+    // US-09 / FR-8.4: told once, after the last move has been resolved.
+    private Consumer<GameResult> onGameOver;
 
     public GameplayController(
             GameplayView view,
@@ -178,6 +183,26 @@ public class GameplayController {
         MoveResult move = gameState.movePieceForLanding(mover, piece);
         lockLandingInput();
         animateLanding(move, mover, false);
+    }
+
+    /**
+     * Registers what happens when the game ends, for example showing
+     * the final results (FR-8.4). The handler is called once, after the
+     * final move and all its effects have been resolved, never earlier.
+     */
+    public void setOnGameOver(Consumer<GameResult> handler) {
+        this.onGameOver = handler;
+    }
+
+    private void reportGameOver() {
+        if (!gameState.isGameOver() || onGameOver == null) {
+            return;
+        }
+        Consumer<GameResult> handler = onGameOver;
+        onGameOver = null;
+        view.setSelectablePieces(List.of());
+        view.setRollEnabled(false);
+        handler.accept(gameState.getResult().orElseThrow());
     }
 
     private void lockLandingInput() {
@@ -402,6 +427,7 @@ public class GameplayController {
         } else {
             questionInProgress = false;
             refreshView();
+            reportGameOver();
         }
         view.showGameMessage(message);
     }
@@ -414,6 +440,7 @@ public class GameplayController {
             view.showGameMessage(String.join(" | ", pendingCaptureMessages));
             pendingCaptureMessages.clear();
         }
+        reportGameOver();
     }
 
     private void rememberCapture(MoveResult move, PlayerEntry mover) {
