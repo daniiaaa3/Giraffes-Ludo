@@ -40,6 +40,7 @@ import javafx.stage.Stage;
  */
 public class LudoApplication extends Application {
     private GameplayView activeGameplayView;
+    private GameState activeGameState;
     // Persistent game history storage.
     private final GameHistoryRepository historyRepository =
             new GameHistoryRepository(
@@ -254,6 +255,7 @@ public class LudoApplication extends Application {
         controller.setOnGameOver(
                 result -> showResults(scene, view, result));
 
+        activeGameState = state;
         activeGameplayView = view;
         scene.setRoot(view.getRoot());
         view.startTimer();
@@ -269,21 +271,38 @@ public class LudoApplication extends Application {
             return;
         }
         view.pauseTimer();
+        pauseGameClock();
         boolean leaveGame;
         try {
             leaveGame = GameDialog.confirmLeaveGame(
                     scene.getWindow());
         } catch (RuntimeException ex) {
             view.resumeTimer();
+            resumeGameClock();
             throw ex;
         }
         if (!leaveGame) {
             view.resumeTimer();
+            resumeGameClock();
             return;
         }
         view.stopTimer();
         activeGameplayView = null;
+        activeGameState = null;
         showMainMenu(scene);
+    }
+
+    // The model clock follows the on-screen timer (FR-8.4).
+    private void pauseGameClock() {
+        if (activeGameState != null) {
+            activeGameState.pauseClock();
+        }
+    }
+
+    private void resumeGameClock() {
+        if (activeGameState != null) {
+            activeGameState.resumeClock();
+        }
     }
 
     /**
@@ -299,6 +318,7 @@ public class LudoApplication extends Application {
         }
         view.stopTimer();
         activeGameplayView = null;
+        activeGameState = null;
 
         GameResultsView results = new GameResultsView(result);
         results.getMainMenuButton().setOnAction(
