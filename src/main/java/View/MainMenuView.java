@@ -42,9 +42,9 @@ public class MainMenuView {
                 feature("2–4 PLAYERS"), feature("3 LEVELS"), feature("QUIZ CHALLENGES"));
         features.setAlignment(Pos.CENTER);
 
-        newGameButton = createButton("START NEW GAME", true);
-        historyButton = createButton("GAME HISTORY", false);
-        questionsButton = createButton("QUESTION MANAGEMENT", false);
+        newGameButton = createButton("New Game", true);
+        historyButton = createButton("Game History", false);
+        questionsButton = createButton("Question Management", false);
 
         VBox actions = new VBox(11, newGameButton, historyButton, questionsButton);
         actions.setAlignment(Pos.CENTER);
