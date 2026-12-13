@@ -11,6 +11,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Locale;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -194,6 +196,158 @@ public final class QuestionDatabaseStorage {
     /**
      * Loads all saved questions in their original order.
      */
+    /**
+     * Adds questions that are not in the database yet, in one
+     * transaction. Nothing that is already stored is changed or
+     * removed, and a question whose ID or text already exists is
+     * skipped. New questions are placed after the existing ones.
+     *
+     * Used to deliver questions that were added to the packaged
+     * bank after the player's database was created.
+     *
+     * @param candidates questions to add if they are missing
+     * @return the questions that were actually added
+     * @throws IOException if the database cannot be updated
+     */
+    List<Question> addMissingQuestions(List<Question> candidates)
+            throws IOException {
+        Objects.requireNonNull(candidates);
+        List<Question> added = new ArrayList<>();
+        if (candidates.isEmpty()) {
+            return added;
+        }
+        try (Connection connection = connect()) {
+            connection.setAutoCommit(false);
+            try {
+                Set<String> ids = new HashSet<>();
+                Set<String> texts = new HashSet<>();
+                int nextOrder = 0;
+                try (Statement statement = connection.createStatement();
+                     ResultSet result = statement.executeQuery(
+                             "SELECT id, question_text, display_order "
+                             + "FROM questions")) {
+                    while (result.next()) {
+                        ids.add(result.getString(1));
+                        texts.add(normalizedText(result.getString(2)));
+                        nextOrder = Math.max(
+                                nextOrder, result.getInt(3) + 1);
+                    }
+                }
+                String insert = """
+                        INSERT INTO questions (
+                            id, question_text, difficulty,
+                            answer_a, answer_b, answer_c, answer_d,
+                            correct_answer, source, display_order
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """;
+                try (PreparedStatement statement =
+                        connection.prepareStatement(insert)) {
+                    for (Question question : candidates) {
+                        if (ids.contains(question.getId())
+                                || texts.contains(normalizedText(
+                                        question.getText()))) {
+                            continue;
+                        }
+                        statement.setString(1, question.getId());
+                        statement.setString(2, question.getText());
+                        statement.setString(
+                                3, question.getDifficulty().name());
+                        for (int answer = 0; answer < 4; answer++) {
+                            statement.setString(4 + answer,
+                                    question.getAnswers().get(answer));
+                        }
+                        statement.setInt(
+                                8, question.getCorrectAnswerIndex());
+                        statement.setString(9, question.getSource());
+                        statement.setInt(10, nextOrder++);
+                        statement.addBatch();
+                        ids.add(question.getId());
+                        texts.add(normalizedText(question.getText()));
+                        added.add(question);
+                    }
+                    statement.executeBatch();
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new IOException(
+                    "Failed to add new questions to database.", e);
+        }
+        return added;
+    }
+
+    /**
+     * IDs of packaged questions that were already offered to this
+     * database. A question the administrator deleted stays deleted.
+     */
+    Set<String> loadOfferedBundledIds() throws IOException {
+        Set<String> ids = new HashSet<>();
+        try (Connection connection = connect()) {
+            createOfferedTable(connection);
+            try (Statement statement = connection.createStatement();
+                 ResultSet result = statement.executeQuery(
+                         "SELECT id FROM offered_bundled_questions")) {
+                while (result.next()) {
+                    ids.add(result.getString(1));
+                }
+            }
+        } catch (SQLException e) {
+            throw new IOException(
+                    "Failed to read offered question IDs.", e);
+        }
+        return ids;
+    }
+
+    /** Remembers that these packaged questions were offered. */
+    void markBundledIdsOffered(Collection<String> ids)
+            throws IOException {
+        try (Connection connection = connect()) {
+            createOfferedTable(connection);
+            connection.setAutoCommit(false);
+            try (PreparedStatement statement =
+                    connection.prepareStatement(
+                            "INSERT OR IGNORE INTO "
+                            + "offered_bundled_questions (id) "
+                            + "VALUES (?)")) {
+                for (String id : ids) {
+                    statement.setString(1, id);
+                    statement.addBatch();
+                }
+                statement.executeBatch();
+                connection.commit();
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new IOException(
+                    "Failed to record offered question IDs.", e);
+        }
+    }
+
+    private void createOfferedTable(Connection connection)
+            throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS offered_bundled_questions (
+                        id TEXT PRIMARY KEY
+                    )
+                    """);
+        }
+    }
+
+    private static String normalizedText(String text) {
+        return text.trim().replaceAll("\\s+", " ")
+                .toLowerCase(Locale.ROOT);
+    }
+
     public List<Question> load() throws IOException {
 
         if (!Files.isRegularFile(databaseFile)) {
