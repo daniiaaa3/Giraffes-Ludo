@@ -1,4 +1,3 @@
-
 package View;
 
 import javafx.animation.FadeTransition;
@@ -13,228 +12,183 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.TextAlignment;
 import javafx.util.Duration;
 
 /**
- * Displays the animated Giraffes Ludo main menu.
- *
- * Provides navigation buttons, a Ludo board preview,
- * and subtle animations that improve the experience.
- *
- * Button actions are assigned by MainMenuController.
- *
- * MVC Component: View
- * SRS Requirement: FR-1.1
- * Iteration: 1 - UI enhancement
+ * Light, centered main menu matching Giraffes Ludo's other screens.
+ * No navigation or gameplay behavior is changed.
  */
 public class MainMenuView {
 
     private final StackPane root;
-
     private final Button newGameButton;
     private final Button historyButton;
     private final Button questionsButton;
 
-    /**
-     * Constructs the main menu.
-     */
     public MainMenuView() {
-
-        Label eyebrow = new Label(
-                "GIRAFFES GROUP PRESENTS");
-        eyebrow.getStyleClass().add("hero-eyebrow");
-
-        Label title = new Label("GIRAFFES LUDO");
-        title.getStyleClass().add("hero-title");
-
-        Label subtitle = new Label(
-                "Roll the dice and race home");
-        subtitle.getStyleClass().add("hero-subtitle");
-
-        Label description = new Label(
-                "A playful Ludo game for 2 to 4 "
-                + "players on one computer");
+        // Left panel: keep the full introduction and all actions visually centered.
+        Label eyebrow = centeredLabel("GIRAFFES GROUP PRESENTS", 12, "#A66C87", true);
+        Label title = centeredLabel("GIRAFFES LUDO", 39, "#512B45", true);
+        Label tagline = centeredLabel("Roll the dice. Learn as you play.", 21, "#A05277", true);
+        Label description = centeredLabel(
+                "Race your friends, answer quiz challenges,\nand be the first to reach home.",
+                14, "#806B79", false);
         description.setWrapText(true);
-        description.getStyleClass().add(
-                "hero-description");
+        description.setMaxWidth(390);
+        description.setLineSpacing(4);
 
-        // Keep the same button getters used
-        // by MainMenuController.
-        newGameButton = createButton(
-                "New Game", "primary-button");
+        HBox features = new HBox(8,
+                feature("2–4 PLAYERS"), feature("3 LEVELS"), feature("QUIZ CHALLENGES"));
+        features.setAlignment(Pos.CENTER);
 
-        historyButton = createButton(
-                "Game History", "secondary-button");
+        newGameButton = createButton("START NEW GAME", true);
+        historyButton = createButton("GAME HISTORY", false);
+        questionsButton = createButton("QUESTION MANAGEMENT", false);
 
-        questionsButton = createButton(
-                "Question Management",
-                "secondary-button");
+        VBox actions = new VBox(11, newGameButton, historyButton, questionsButton);
+        actions.setAlignment(Pos.CENTER);
+        actions.setFillWidth(true);
+        actions.setMaxWidth(375);
 
-        VBox buttons = new VBox(
-                12,
-                newGameButton,
-                historyButton,
-                questionsButton
-        );
+        VBox left = new VBox(17, eyebrow, title, tagline, description, features, actions);
+        left.setAlignment(Pos.CENTER);
+        left.setPadding(new Insets(34, 35, 34, 35));
+        left.setPrefWidth(520);
+        left.setMinWidth(480);
+        left.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 26 0 0 26;");
 
-        buttons.setMaxWidth(300);
+        // Restore the preview heading and color legend, keeping the centered board and no dice.
+        Label previewLabel = centeredLabel("READY FOR YOUR NEXT MATCH?", 12, "#A66C87", true);
+        Label previewTitle = centeredLabel("Choose your colors", 23, "#512B45", true);
 
-        Label footer = new Label(
-                "EDUCATIONAL LUDO");
-        footer.getStyleClass().add("hero-footer");
+        LudoBoardPreview preview = new LudoBoardPreview();
+        preview.setMinWidth(0);
+        preview.setMaxWidth(310);
 
-        VBox leftSide = new VBox(
-                17,
-                eyebrow,
-                title,
-                subtitle,
-                description,
-                buttons,
-                footer
-        );
+        Label caption = centeredLabel("Pick your players and let the fun begin.", 13, "#897482", false);
+        HBox legend = new HBox(12,
+                legend("#49B77C", "GREEN"),
+                legend("#F0C541", "YELLOW"),
+                legend("#E85561", "RED"),
+                legend("#4A90E2", "BLUE"));
+        legend.setAlignment(Pos.CENTER);
 
-        leftSide.setAlignment(Pos.CENTER_LEFT);
-        leftSide.setPrefWidth(320);
+        VBox previewContent = new VBox(13, previewLabel, previewTitle, preview, caption, legend);
+        previewContent.setAlignment(Pos.CENTER);
+        previewContent.setFillWidth(false);
+        previewContent.setMaxWidth(345);
 
-        // Animated visual preview.
-        LudoBoardPreview board =
-                new LudoBoardPreview();
+        // Keep the preview centered independently of the left-side menu.
+        StackPane right = new StackPane(previewContent);
+        right.setAlignment(Pos.CENTER);
+        right.setPadding(new Insets(20));
+        right.setPrefWidth(390);
+        right.setMinWidth(355);
+        right.setStyle("-fx-background-color: #FFF9FB; -fx-background-radius: 0 26 26 0;");
 
-        Label previewTitle = new Label(
-                "READY FOR YOUR NEXT MATCH?");
-        previewTitle.getStyleClass().add(
-                "hero-preview-title");
+        HBox menu = new HBox(0, left, right);
+        menu.setAlignment(Pos.CENTER);
+        menu.setMaxSize(910, 620);
+        menu.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 26;"
+                + " -fx-border-color: #F3E3EA; -fx-border-radius: 26;"
+                + " -fx-effect: dropshadow(gaussian, rgba(101,50,76,0.12), 26, 0.14, 0, 8);");
 
-        Label previewCaption = new Label(
-                "Choose your colors and start playing");
-        previewCaption.getStyleClass().add(
-                "hero-preview-caption");
-
-        VBox rightSide = new VBox(
-                18,
-                previewTitle,
-                board,
-                previewCaption
-        );
-
-        rightSide.setAlignment(Pos.CENTER);
-        rightSide.setPrefWidth(300);
-        rightSide.getStyleClass().add(
-                "hero-preview-panel");
-
-        HBox heroCard = new HBox(
-                26, leftSide, rightSide);
-
-        heroCard.setAlignment(Pos.CENTER);
-        heroCard.setMaxWidth(850);
-        heroCard.setMaxHeight(660);
-        heroCard.getStyleClass().add("hero-card");
-
-        root = new StackPane(heroCard);
-        root.setPadding(new Insets(20));
+        root = new StackPane(menu);
+        root.setAlignment(Pos.CENTER);
+        root.setPadding(new Insets(26));
         root.getStyleClass().add("menu-root");
-
-        playEntranceAnimation(heroCard);
+        root.setStyle("-fx-background-color: #FDF3F8;");
+        animateEntrance(menu);
     }
 
-    /**
-     * Creates a styled button with hover animation.
-     *
-     * @param text button text
-     * @param styleClass CSS class for its appearance
-     * @return configured button
-     */
-    private Button createButton(
-            String text,
-            String styleClass) {
+    private Label centeredLabel(String text, int fontSize, String color, boolean bold) {
+        Label label = new Label(text);
+        label.setTextAlignment(TextAlignment.CENTER);
+        label.setAlignment(Pos.CENTER);
+        label.setMaxWidth(Double.MAX_VALUE);
+        label.setStyle("-fx-text-fill: " + color + "; -fx-font-size: " + fontSize
+                + "px;" + (bold ? " -fx-font-weight: bold;" : ""));
+        return label;
+    }
 
+    private Label feature(String text) {
+        Label label = new Label(text);
+        label.setStyle("-fx-text-fill: #92536F; -fx-font-size: 10px; -fx-font-weight: bold;"
+                + " -fx-padding: 8 11; -fx-background-color: #FCEAF1;"
+                + " -fx-background-radius: 20; -fx-border-color: #F3D6E2;"
+                + " -fx-border-radius: 20;");
+        return label;
+    }
+
+    private HBox legend(String color, String name) {
+        Label dot = new Label("●");
+        dot.setStyle("-fx-text-fill: " + color + "; -fx-font-size: 15px;");
+        Label text = new Label(name);
+        text.setStyle("-fx-text-fill: #876F7E; -fx-font-size: 10px; -fx-font-weight: bold;");
+        HBox item = new HBox(4, dot, text);
+        item.setAlignment(Pos.CENTER);
+        return item;
+    }
+
+    private Button createButton(String text, boolean primary) {
         Button button = new Button(text);
-
-        button.getStyleClass().addAll(
-                "menu-button", styleClass);
-
+        button.setPrefHeight(primary ? 59 : 50);
         button.setMaxWidth(Double.MAX_VALUE);
-        button.setPrefHeight(51);
+        button.setAlignment(Pos.CENTER);
 
-        // Smooth enlargement on mouse hover.
-        button.setOnMouseEntered(
-                event -> animateButton(button, 1.035));
-
-        button.setOnMouseExited(
-                event -> animateButton(button, 1.0));
-
+        // Moderately rounded corners (not pill-shaped) with a refined hover state.
+        final String normal = buttonStyle(primary, false);
+        final String hovered = buttonStyle(primary, true);
+        button.setStyle(normal);
+        button.setOnMouseEntered(e -> {
+            button.setStyle(hovered);
+            hover(button, 1.018);
+        });
+        button.setOnMouseExited(e -> {
+            button.setStyle(normal);
+            hover(button, 1.0);
+        });
         return button;
     }
 
-    /**
-     * Smoothly scales a button to the requested size.
-     *
-     * @param button the button to animate
-     * @param scale target scale factor
-     */
-    private void animateButton(
-            Button button,
-            double scale) {
+    private String buttonStyle(boolean primary, boolean hovered) {
+        if (primary) {
+            return "-fx-background-color: linear-gradient(to bottom, "
+                    + (hovered ? "#FFD1E2, #EB91B5" : "#FBC1D7, #E995B7") + ");"
+                    + " -fx-border-color: #C96491; -fx-border-width: 1.5;"
+                    + " -fx-border-radius: 14; -fx-background-radius: 14;"
+                    + " -fx-text-fill: #4E2340; -fx-font-weight: bold; -fx-font-size: 15px;"
+                    + " -fx-effect: dropshadow(gaussian, rgba(177,67,115,0.27), 14, 0.16, 0, 5);"
+                    + " -fx-cursor: hand;";
+        }
+        return "-fx-background-color: " + (hovered ? "#FFF0F6" : "#FFFFFF") + ";"
+                + " -fx-border-color: " + (hovered ? "#DDA1BB" : "#E7C5D5") + ";"
+                + " -fx-border-width: 1.3; -fx-border-radius: 12; -fx-background-radius: 12;"
+                + " -fx-text-fill: #5E334A; -fx-font-weight: bold; -fx-font-size: 14px;"
+                + " -fx-effect: dropshadow(gaussian, rgba(133,68,97,0.11), 10, 0.10, 0, 3);"
+                + " -fx-cursor: hand;";
+    }
 
-        ScaleTransition transition =
-                new ScaleTransition(
-                        Duration.millis(140), button);
-
+    private void hover(Button button, double scale) {
+        ScaleTransition transition = new ScaleTransition(Duration.millis(145), button);
         transition.setToX(scale);
         transition.setToY(scale);
         transition.play();
     }
 
-    /**
-     * Fades and slides the menu into view.
-     *
-     * @param content the menu card
-     */
-    private void playEntranceAnimation(
-            HBox content) {
-
-        FadeTransition fade =
-                new FadeTransition(
-                        Duration.millis(480), content);
-
+    private void animateEntrance(HBox menu) {
+        FadeTransition fade = new FadeTransition(Duration.millis(370), menu);
         fade.setFromValue(0);
         fade.setToValue(1);
-
-        TranslateTransition slide =
-                new TranslateTransition(
-                        Duration.millis(480), content);
-
-        slide.setFromY(18);
+        TranslateTransition slide = new TranslateTransition(Duration.millis(370), menu);
+        slide.setFromY(10);
         slide.setToY(0);
-
         new ParallelTransition(fade, slide).play();
     }
 
-    /**
-     * @return root menu layout
-     */
-    public Parent getRoot() {
-        return root;
-    }
-
-    /**
-     * @return New Game navigation button
-     */
-    public Button getNewGameButton() {
-        return newGameButton;
-    }
-
-    /**
-     * @return Game History navigation button
-     */
-    public Button getHistoryButton() {
-        return historyButton;
-    }
-
-    /**
-     * @return Question Management button
-     */
-    public Button getQuestionsButton() {
-        return questionsButton;
-    }
+    public Parent getRoot() { return root; }
+    public Button getNewGameButton() { return newGameButton; }
+    public Button getHistoryButton() { return historyButton; }
+    public Button getQuestionsButton() { return questionsButton; }
 }

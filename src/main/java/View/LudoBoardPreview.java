@@ -23,7 +23,7 @@ import javafx.util.Duration;
 public class LudoBoardPreview extends StackPane {
 
     private static final int GRID_SIZE = 15;
-    private static final double CELL_SIZE = 18;
+    private static final double CELL_SIZE = 15;
     private static final double BOARD_SIZE =
             GRID_SIZE * CELL_SIZE;
 
@@ -92,10 +92,10 @@ public class LudoBoardPreview extends StackPane {
             }
         }
 
-        drawHome(gc, 0, 0, RED);
-        drawHome(gc, 9, 0, GREEN);
-        drawHome(gc, 0, 9, BLUE);
-        drawHome(gc, 9, 9, YELLOW);
+        drawHome(gc, 0, 0, GREEN);
+        drawHome(gc, 9, 0, YELLOW);
+        drawHome(gc, 0, 9, RED);
+        drawHome(gc, 9, 9, BLUE);
 
         drawCenter(gc);
 
@@ -114,40 +114,40 @@ public class LudoBoardPreview extends StackPane {
      */
     private Color getCellColor(int row, int col) {
 
-        // Four Ludo home areas.
+        // Four castle backgrounds, in the same orientation as gameplay.
         if (row < 6 && col < 6) {
-            return Color.web("#F8DDE5");
+            return Color.web("#DCF2E8");
         }
-
         if (row < 6 && col >= 9) {
-            return Color.web("#DFF1E6");
+            return Color.web("#FFF4D5");
         }
-
         if (row >= 9 && col < 6) {
-            return Color.web("#DDEBFB");
+            return Color.web("#FCE5E8");
         }
-
         if (row >= 9 && col >= 9) {
-            return Color.web("#FCF2C8");
+            return Color.web("#E2EFFD");
         }
 
-        // Colored home paths.
-        if (row == 7 && col >= 1 && col <= 5) {
+        // Five straight home-lane cells plus a full-size L-corner cell.
+        // This matches the visual convention used by Easy and Advanced boards.
+        if ((row == 7 && col >= 1 && col <= 5)
+                || (row == 6 && col == 1)) {
+            return GREEN;
+        }
+        if ((col == 7 && row >= 1 && row <= 5)
+                || (row == 1 && col == 8)) {
+            return YELLOW;
+        }
+        if ((row == 7 && col >= 9 && col <= 13)
+                || (row == 8 && col == 13)) {
+            return BLUE;
+        }
+        if ((col == 7 && row >= 9 && row <= 13)
+                || (row == 13 && col == 6)) {
             return RED;
         }
 
-        if (row == 7 && col >= 9 && col <= 13) {
-            return BLUE;
-        }
-
-        if (col == 7 && row >= 1 && row <= 5) {
-            return GREEN;
-        }
-
-        if (col == 7 && row >= 9 && row <= 13) {
-            return YELLOW;
-        }
-
+        // The actual center is drawn as triangles after the grid.
         return Color.WHITE;
     }
 
@@ -231,12 +231,12 @@ public class LudoBoardPreview extends StackPane {
         double bottom = 9 * CELL_SIZE;
         double center = 7.5 * CELL_SIZE;
 
-        gc.setFill(GREEN);
+        gc.setFill(YELLOW);
         gc.fillPolygon(
                 new double[]{left, right, center},
                 new double[]{top, top, center}, 3);
 
-        gc.setFill(RED);
+        gc.setFill(GREEN);
         gc.fillPolygon(
                 new double[]{left, left, center},
                 new double[]{top, bottom, center}, 3);
@@ -246,7 +246,7 @@ public class LudoBoardPreview extends StackPane {
                 new double[]{right, right, center},
                 new double[]{top, bottom, center}, 3);
 
-        gc.setFill(YELLOW);
+        gc.setFill(RED);
         gc.fillPolygon(
                 new double[]{left, right, center},
                 new double[]{bottom, bottom, center}, 3);

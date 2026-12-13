@@ -1,0 +1,200 @@
+/* Giraffes Ludo — question library refresh.
+   All selectors are scoped to qm-* to avoid changing any other screen. */
+.qm-root {
+    -fx-background-color: linear-gradient(to bottom, #FFF7FA, #FCECF4);
+}
+.qm-page {
+    -fx-padding: 30 38 28 38;
+    -fx-spacing: 19;
+}
+.qm-title {
+    -fx-font-family: "Nunito", "Segoe UI", sans-serif;
+    -fx-font-size: 34px;
+    -fx-font-weight: 900;
+    -fx-text-fill: #572942;
+}
+.qm-subtitle {
+    -fx-font-size: 14px;
+    -fx-text-fill: #937387;
+}
+.qm-kpi-card {
+    -fx-background-color: linear-gradient(to right, #F5CFDF, #FFE6EF);
+    -fx-background-radius: 18;
+    -fx-padding: 17 23;
+    -fx-border-color: #ECC0D1;
+    -fx-border-radius: 18;
+}
+.qm-kpi-caption {
+    -fx-text-fill: #9F5677;
+    -fx-font-weight: bold;
+    -fx-font-size: 11px;
+}
+.qm-kpi-number {
+    -fx-text-fill: #5C2C46;
+    -fx-font-weight: 900;
+    -fx-font-size: 27px;
+}
+.qm-info-card {
+    -fx-background-color: rgba(255,255,255,0.90);
+    -fx-background-radius: 18;
+    -fx-border-radius: 18;
+    -fx-border-color: #F2DDE6;
+    -fx-padding: 15 22;
+}
+.qm-info-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #67344F;
+}
+.qm-info-text, .qm-muted {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: #947B89;
+}
+.qm-library-card {
+    -fx-background-color: white;
+    -fx-background-radius: 22;
+    -fx-border-radius: 22;
+    -fx-border-width: 1;
+    -fx-border-color: #F0DCE5;
+    -fx-padding: 22 23 20 23;
+    -fx-effect: dropshadow(gaussian, rgba(112, 50, 81, 0.07), 18, 0.10, 0, 5);
+}
+.qm-section-title {
+    -fx-font-family: "Nunito", "Segoe UI", sans-serif;
+    -fx-font-size: 21px;
+    -fx-font-weight: 900;
+    -fx-text-fill: #5B2A43;
+}
+.qm-search, .qm-filter {
+    -fx-background-color: #FFF9FC;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-border-color: #EDD6E1;
+    -fx-border-width: 1;
+    -fx-text-fill: #5B3045;
+    -fx-font-size: 13px;
+    -fx-padding: 9 12;
+}
+.qm-search:focused, .qm-filter:focused {
+    -fx-border-color: #CB82A2;
+    -fx-border-width: 1.5;
+}
+.qm-filter .list-cell { -fx-text-fill: #5B3045; }
+.qm-table {
+    -fx-background-color: transparent;
+    -fx-border-color: #EFE2E8;
+    -fx-border-width: 1;
+    -fx-border-radius: 12;
+    -fx-background-radius: 12;
+    -fx-padding: 0;
+    -fx-table-cell-border-color: transparent;
+    -fx-selection-bar: #F6D8E6;
+    -fx-selection-bar-non-focused: #F7E2EB;
+}
+.qm-table .column-header-background {
+    -fx-background-color: #FBF2F7;
+    -fx-background-radius: 12 12 0 0;
+}
+.qm-table .column-header, .qm-table .filler {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent #EFDCE6 transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-pref-height: 45;
+}
+.qm-table .column-header .label {
+    -fx-text-fill: #83576C;
+    -fx-font-size: 11px;
+    -fx-font-weight: 900;
+    -fx-alignment: CENTER-LEFT;
+    -fx-padding: 0 12;
+}
+.qm-table .table-row-cell {
+    -fx-background-color: white;
+    -fx-border-color: transparent transparent #F4EDF1 transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-cell-size: 46;
+}
+.qm-table .table-row-cell:odd { -fx-background-color: #FFFCFD; }
+.qm-table .table-row-cell:hover { -fx-background-color: #FFF2F8; }
+.qm-table .table-row-cell:selected, .qm-table .table-row-cell:selected:hover {
+    -fx-background-color: #F9DFEA;
+}
+.qm-table .table-cell {
+    -fx-border-color: transparent;
+    -fx-text-fill: #603E50;
+    -fx-font-size: 12.5px;
+    -fx-alignment: CENTER-LEFT;
+    -fx-padding: 8 12;
+}
+.qm-table .table-row-cell:selected .table-cell {
+    -fx-text-fill: #54253D;
+}
+.qm-table .scroll-bar:vertical .thumb,
+.qm-table .scroll-bar:horizontal .thumb {
+    -fx-background-color: #DDB4C9;
+    -fx-background-radius: 12;
+}
+.qm-difficulty {
+    -fx-padding: 5 11;
+    -fx-background-radius: 99;
+    -fx-font-weight: 900;
+    -fx-font-size: 10px;
+}
+.qm-easy { -fx-background-color: #DDF4E8; -fx-text-fill: #28744F; }
+.qm-medium { -fx-background-color: #FFF0C9; -fx-text-fill: #926516; }
+.qm-hard { -fx-background-color: #FFE1E5; -fx-text-fill: #A3445B; }
+.qm-primary-button {
+    -fx-background-color: linear-gradient(to bottom, #E8A4C2, #DC86AA);
+    -fx-background-radius: 12;
+    -fx-text-fill: #4E263A;
+    -fx-font-size: 13px;
+    -fx-font-weight: 900;
+    -fx-padding: 10 18;
+    -fx-cursor: hand;
+}
+.qm-primary-button:hover { -fx-background-color: #D982A6; }
+.qm-outline-button {
+    -fx-background-color: white;
+    -fx-border-color: #E6C5D5;
+    -fx-border-width: 1.2;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-text-fill: #76445E;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 10 16;
+    -fx-cursor: hand;
+}
+.qm-outline-button:hover { -fx-background-color: #FFF2F8; }
+.qm-danger-button { -fx-text-fill: #A94763; }
+.qm-primary-button:disabled, .qm-outline-button:disabled {
+    -fx-opacity: 0.43;
+    -fx-cursor: default;
+}
+.qm-feedback {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #815D70;
+}
+.qm-feedback-error { -fx-text-fill: #B63D52; }
+.qm-feedback-success { -fx-text-fill: #327B55; }
+
+/* Compact layout v2: toolbar actions stay aligned to the question list. */
+.qm-page { -fx-padding: 16 27 17 27; -fx-spacing: 12; }
+.qm-title { -fx-font-size: 27px; }
+.qm-subtitle { -fx-font-size: 12.5px; }
+.qm-count-pill {
+    -fx-background-color: #F7DDE8;
+    -fx-background-radius: 99;
+    -fx-padding: 6 12;
+    -fx-text-fill: #7E3A58;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+.qm-library-card { -fx-padding: 16 18 14 18; -fx-background-radius: 18; -fx-border-radius: 18; }
+.qm-section-title { -fx-font-size: 18px; }
+.qm-search, .qm-filter { -fx-padding: 7 10; -fx-background-radius: 9; -fx-border-radius: 9; }
+.qm-primary-button, .qm-outline-button { -fx-padding: 7 12; -fx-background-radius: 10; -fx-border-radius: 10; }
+.qm-table .column-header, .qm-table .filler { -fx-pref-height: 36; }
+.qm-table .table-row-cell { -fx-cell-size: 40; }
+.qm-table .table-cell { -fx-padding: 6 10; }

@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
+import Model.EasyBoard;
 import Model.EasyBoard.BoardCell;
 import Model.GameBoardTopology;
 import Model.GameDifficulty;
@@ -60,6 +61,8 @@ public final class AdvancedBoardView extends StackPane {
 
     private final Set<BoardCell> sharedTrack = new HashSet<>();
     private final Map<BoardCell, PlayerColor> starts = new HashMap<>();
+    // Inner-track start squares form the colored L beside each castle.
+    private final Map<BoardCell, PlayerColor> innerStartAccents = new HashMap<>();
     private final Map<BoardCell, PlayerColor> home = new HashMap<>();
     private final Map<BoardCell, PlayerColor> arrows = new HashMap<>();
 
@@ -123,7 +126,17 @@ public final class AdvancedBoardView extends StackPane {
 
     /** Uses exactly the same track and special-square locations as GameState. */
     private void indexBoardCells() {
+        EasyBoard easy = new EasyBoard();
         for (PlayerColor color : PlayerColor.values()) {
+            // Medium/Hard have a separate outer starting square. The inner
+            // Easy-board starting square still needs its original color to
+            // complete the L-shaped colored approach beside the castle.
+            // This is artwork only: the movement path remains unchanged.
+            BoardCell innerStart = easy.getSharedTrackCell(
+                    easy.getStartSquare(color));
+            innerStartAccents.put(new BoardCell(
+                    innerStart.row() + inset, innerStart.col() + inset),
+                    color);
             List<BoardCell> path = topology.getPlayerPath(color);
             int entry = topology.getEntrySteps(color);
             starts.put(path.get(0), color);
@@ -192,6 +205,9 @@ public final class AdvancedBoardView extends StackPane {
 
         PlayerColor homeColor = home.get(cell);
         if (homeColor != null) return colorHex(homeColor);
+
+        PlayerColor accentColor = innerStartAccents.get(cell);
+        if (accentColor != null) return colorHex(accentColor);
 
         GameDifficulty question = topology.getQuestionSquares().get(cell);
         if (question != null) {
