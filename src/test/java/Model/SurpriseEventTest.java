@@ -1192,5 +1192,90 @@ public class SurpriseEventTest {
         assertEquals(player, rules.getActivePlayer());
         assertEquals(1, rules.getConsecutiveSixes());
     }
-    
+    @Test
+    void opponentHomePathPieceCannotBeSelected() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        GameState game = new GameState(
+                List.of(red, blue), new Random(42));
+
+        Piece trackPiece = game.getPieces(blue).get(0);
+        Piece homePiece = game.getPieces(blue).get(1);
+
+        trackPiece.moveTo(20, Piece.State.TRACK);
+
+        homePiece.moveTo(
+                game.getFinishSteps(PlayerColor.BLUE) - 2,
+                Piece.State.HOME_PATH);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        assertEquals(
+                List.of(trackPiece),
+                handler.getMovableOpponentPieces(red));
+    }
+    @Test
+    void opponentHomePathPieceCannotBeMovedBackward() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        GameState game = new GameState(
+                List.of(red, blue), new Random(42));
+
+        Piece homePiece = game.getPieces(blue).get(0);
+
+        int originalProgress =
+                game.getFinishSteps(PlayerColor.BLUE) - 2;
+
+        homePiece.moveTo(
+                originalProgress, Piece.State.HOME_PATH);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> handler.applyOpponentBackward(
+                        red, homePiece, 6));
+
+        assertEquals(
+                originalProgress, homePiece.getProgress());
+
+        assertEquals(
+                Piece.State.HOME_PATH, homePiece.getState());
+    }
+    @Test
+    void onlyHomePathOpponentsCancelsSurprise() {
+
+        PlayerEntry red =
+                new PlayerEntry("Red", PlayerColor.RED);
+
+        PlayerEntry blue =
+                new PlayerEntry("Blue", PlayerColor.BLUE);
+
+        GameState game = new GameState(
+                List.of(red, blue), new Random(42));
+
+        Piece homePiece = game.getPieces(blue).get(0);
+
+        homePiece.moveTo(
+                game.getFinishSteps(PlayerColor.BLUE) - 1,
+                Piece.State.HOME_PATH);
+
+        SurpriseEventHandler handler =
+                new SurpriseEventHandler(game);
+
+        assertTrue(
+                handler.getMovableOpponentPieces(red).isEmpty());
+    }
 }

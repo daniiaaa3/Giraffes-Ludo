@@ -53,6 +53,7 @@ public class SurpriseEventHandler {
                 .filter(opponent -> !opponent.color().equals(player.color()))
                 .flatMap(opponent -> game.getPieces(opponent).stream())
                 .filter(game::canMoveBackward)
+                .filter(piece -> piece.getState() == Piece.State.TRACK)
                 .filter(piece -> piece.getProgress() > 0)
                 .toList();
     }
