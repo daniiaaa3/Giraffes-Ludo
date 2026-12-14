@@ -82,6 +82,7 @@ public class MoveRiskEvaluatorTest {
         game.movePiece(RED, red);
 
         assertTrue(green.isInCastle());
+        assertFalse(evaluation.captureRisk());
     }
 
     @Test
@@ -198,5 +199,139 @@ public class MoveRiskEvaluatorTest {
 
         assertThrows(IllegalArgumentException.class,
                 () -> evaluator.evaluate(game, candidate));
+    }
+    @Test
+    void identifiesCaptureRiskFromOpponent() {
+
+        GameState game = createGame();
+
+        Piece red = game.getPieces(RED).get(0);
+        Piece green = game.getPieces(GREEN).get(0);
+
+        int target = java.util.stream.IntStream
+                .rangeClosed(5, 10)
+                .filter(i -> !game.isProtectedSquare(
+                        game.getBoardCellAt(
+                                RED.color(), i).orElseThrow()))
+                .findFirst()
+                .orElseThrow();
+
+        var cell = game.getBoardCellAt(
+                RED.color(), target).orElseThrow();
+
+        int opponentTarget = game.getBoardTopology()
+                .getPlayerPath(GREEN.color())
+                .indexOf(cell);
+
+        assertTrue(opponentTarget >= 3);
+
+        game.placeAt(red, target - 3);
+        game.placeAt(green, opponentTarget - 2);
+
+        assertEquals(Outcome.MOVE_REQUIRED,
+                game.recordRoll(RED, 3));
+
+        var evaluation = evaluator.evaluate(
+                game, game.getMoveCandidates().get(0));
+
+        assertTrue(evaluation.captureRisk());
+
+        assertEquals(target - 3, red.getProgress());
+        assertEquals(opponentTarget - 2, green.getProgress());
+        assertEquals(3, game.getPendingRoll());
+        assertEquals(RED, game.getActivePlayer());
+    }
+    @Test
+    void protectedDestinationHasNoCaptureRisk() {
+
+        GameState game = createGame();
+
+        Piece red = game.getPieces(RED).get(0);
+        Piece green = game.getPieces(GREEN).get(0);
+
+        var cell = game.getBoardCellAt(
+                GREEN.color(), 0).orElseThrow();
+
+        int target = game.getBoardTopology()
+                .getPlayerPath(RED.color())
+                .indexOf(cell);
+
+        game.placeAt(red, target - 3);
+        game.placeAt(green, 0);
+
+        assertEquals(Outcome.MOVE_REQUIRED,
+                game.recordRoll(RED, 3));
+
+        var evaluation = evaluator.evaluate(
+                game, game.getMoveCandidates().get(0));
+
+        assertTrue(evaluation.protectedSquare());
+        assertFalse(evaluation.captureRisk());
+    }
+    @Test
+    void formingDoubleBlockPreventsCaptureRisk() {
+
+        GameState game = createGame();
+
+        Piece red = game.getPieces(RED).get(0);
+        Piece teammate = game.getPieces(RED).get(1);
+        Piece green = game.getPieces(GREEN).get(0);
+
+        int target = java.util.stream.IntStream
+                .rangeClosed(5, 10)
+                .filter(i -> !game.isProtectedSquare(
+                        game.getBoardCellAt(
+                                RED.color(), i).orElseThrow()))
+                .findFirst()
+                .orElseThrow();
+
+        var cell = game.getBoardCellAt(
+                RED.color(), target).orElseThrow();
+
+        int opponentTarget = game.getBoardTopology()
+                .getPlayerPath(GREEN.color())
+                .indexOf(cell);
+
+        game.placeAt(red, target - 3);
+        game.placeAt(teammate, target);
+        game.placeAt(green, opponentTarget - 2);
+
+        assertEquals(Outcome.MOVE_REQUIRED,
+                game.recordRoll(RED, 3));
+
+        MoveCandidate candidate = game.getMoveCandidates()
+                .stream()
+                .filter(c -> c.piece() == red)
+                .findFirst()
+                .orElseThrow();
+
+        var evaluation = evaluator.evaluate(game, candidate);
+
+        assertFalse(evaluation.protectedSquare());
+        assertFalse(evaluation.captureRisk());
+
+        assertEquals(target - 3, red.getProgress());
+        assertEquals(target, teammate.getProgress());
+    }
+    @Test
+    void finishedDestinationHasNoCaptureRisk() {
+
+        GameState game = createGame();
+
+        Piece red = game.getPieces(RED).get(0);
+
+        int finish = game.getFinishSteps(RED.color());
+
+        game.placeAt(red, finish - 3);
+
+        assertEquals(Outcome.MOVE_REQUIRED,
+                game.recordRoll(RED, 3));
+
+        var evaluation = evaluator.evaluate(
+                game, game.getMoveCandidates().get(0));
+
+        assertTrue(evaluation.finish());
+        assertFalse(evaluation.captureRisk());
+        assertFalse(red.isFinished());
     }
 }

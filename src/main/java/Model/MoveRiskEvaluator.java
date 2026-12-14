@@ -14,16 +14,19 @@ import Model.GameSetup.PlayerColor;
  * Iteration: 3 - Smart Move Advisor
  */
 public final class MoveRiskEvaluator {
+	private final CaptureRiskEvaluator riskEvaluator =
+	        new CaptureRiskEvaluator();
 
-    public record LandingEvaluation(
-            boolean capture,
-            boolean protectedSquare,
-            boolean finish,
-            boolean homePath,
-            boolean castleRelease,
-            boolean questionSquare,
-            boolean surpriseSquare) {
-    }
+	public record LandingEvaluation(
+	        boolean capture,
+	        boolean protectedSquare,
+	        boolean finish,
+	        boolean homePath,
+	        boolean castleRelease,
+	        boolean questionSquare,
+	        boolean surpriseSquare,
+	        boolean captureRisk) {
+	}
 
     public LandingEvaluation evaluate(
             GameState game, MoveCandidate candidate) {
@@ -68,6 +71,9 @@ public final class MoveRiskEvaluator {
                 topology.getSurpriseSquares()
                         .contains(cell);
 
+        boolean captureRisk =
+                riskEvaluator.hasRisk(game, candidate);
+
         return new LandingEvaluation(
                 capture,
                 protectedSquare,
@@ -75,6 +81,7 @@ public final class MoveRiskEvaluator {
                 homePath,
                 candidate.isCastleRelease(),
                 questionSquare,
-                surpriseSquare);
+                surpriseSquare,
+                captureRisk);
     }
 }
