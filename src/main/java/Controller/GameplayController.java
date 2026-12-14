@@ -334,6 +334,7 @@ private void handleSmartHint() {
                     surpriseHandler.applySkipNextTurn(turnOwner);
                     finishLanding(turnOwner);
                 }
+     
                 case MOVE_OPPONENT_BACKWARD -> resolveOpponentBackward(turnOwner);
                 case ULTRABOOST_BONUS_TURN -> rollSurpriseUltraBoost(turnOwner);
             }
@@ -456,12 +457,12 @@ private void handleSmartHint() {
             SurpriseEvent event,
             String message) {
 
-        view.showGameMessage(message);
-
         SurpriseDialog.show(
                 event,
                 message,
                 ownerWindow());
+
+        view.showGameMessage(message);
     }
 
     private PlayerEntry ownerOf(Piece piece) {
