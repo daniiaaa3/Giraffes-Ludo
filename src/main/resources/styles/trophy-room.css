@@ -1,0 +1,216 @@
+
+/* Giraffes Ludo - Trophy Room
+   Iteration 3 - Bonus Enhancement
+   Developer: Yara Jaber
+*/
+
+.tr-root .tr-shell {
+    -fx-padding: 18 20;
+}
+
+.tr-root .tr-hero {
+    -fx-background-color:
+        linear-gradient(to right,
+            #63344F, #99537E, #C181A5);
+    -fx-background-radius: 20;
+    -fx-padding: 16 20;
+}
+
+.tr-root .tr-hero-medal {
+    -fx-background-color: #FFE9AB;
+    -fx-background-radius: 50;
+    -fx-min-width: 64;
+    -fx-min-height: 64;
+    -fx-pref-width: 64;
+    -fx-pref-height: 64;
+}
+
+.tr-root .tr-name {
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+    -fx-text-fill: white;
+}
+
+.tr-root .tr-level {
+    -fx-font-size: 15px;
+    -fx-text-fill: #FCE5F2;
+}
+
+.tr-root .tr-xp {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #FFE9AB;
+}
+
+.tr-root .tr-hero-caption {
+    -fx-font-size: 12px;
+    -fx-text-fill: #FCE5F2;
+}
+
+.tr-root .tr-metric {
+    -fx-background-radius: 15;
+    -fx-border-radius: 15;
+    -fx-padding: 10 15;
+}
+
+.tr-root .tr-pink {
+    -fx-background-color: #FFF0F6;
+    -fx-border-color: #F0CADC;
+}
+
+.tr-root .tr-gold {
+    -fx-background-color: #FFF7E4;
+    -fx-border-color: #F0D99D;
+}
+
+.tr-root .tr-purple {
+    -fx-background-color: #F5EFFB;
+    -fx-border-color: #DFD1EF;
+}
+
+.tr-root .tr-small {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #79556A;
+}
+
+.tr-root .tr-detail {
+    -fx-font-size: 12px;
+    -fx-text-fill: #79556A;
+}
+
+.tr-root .tr-metric-value {
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #592A42;
+}
+
+.tr-root .tr-trophy {
+    -fx-background-radius: 18;
+    -fx-border-radius: 18;
+    -fx-padding: 12 14;
+}
+
+.tr-root .tr-unlocked {
+    -fx-background-color:
+        linear-gradient(to bottom, #FFFDF5, #FFF0CB);
+    -fx-border-color: #E2C477;
+    -fx-effect:
+        dropshadow(gaussian,
+            rgba(193,151,53,0.15), 14, 0.1, 0, 4);
+}
+
+.tr-root .tr-unlocked:hover {
+    -fx-background-color: #FFF1C6;
+    -fx-border-color: #C99B3C;
+}
+
+.tr-root .tr-locked {
+    -fx-background-color: #F6F2F5;
+    -fx-border-color: #E5DCE3;
+}
+
+.tr-root .tr-medal {
+    -fx-background-radius: 50;
+    -fx-background-color: white;
+    -fx-min-width: 48;
+    -fx-min-height: 48;
+    -fx-pref-width: 48;
+    -fx-pref-height: 48;
+    -fx-max-width: 48;
+    -fx-max-height: 48;
+}
+
+.tr-root .tr-unlocked .tr-medal {
+    -fx-background-color: #FFE7A1;
+}
+
+.tr-root .tr-locked .tr-medal {
+    -fx-background-color: #E7E0E6;
+}
+
+.tr-root .tr-symbol {
+    -fx-fill: transparent;
+    -fx-stroke: #A97B24;
+    -fx-stroke-width: 1.9;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+
+.tr-root .tr-locked .tr-symbol {
+    -fx-stroke: #91848E;
+}
+
+.tr-root .tr-trophy-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #592A42;
+}
+
+.tr-root .tr-status {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-padding: 4 8;
+    -fx-background-radius: 12;
+}
+
+.tr-root .tr-unlocked .tr-status {
+    -fx-background-color: #E1F3E6;
+    -fx-text-fill: #32784C;
+}
+
+.tr-root .tr-locked .tr-status {
+    -fx-background-color: #E7E0E6;
+    -fx-text-fill: #796B76;
+}
+
+.tr-root .tr-progress {
+    -fx-pref-height: 9;
+    -fx-max-height: 9;
+}
+
+.tr-root .tr-progress .track {
+    -fx-background-color: #E9DEE6;
+    -fx-background-radius: 10;
+    -fx-background-insets: 0;
+}
+
+.tr-root .tr-progress .bar {
+    -fx-background-color: #B98AAA;
+    -fx-background-radius: 10;
+    -fx-background-insets: 0;
+    -fx-padding: 4;
+}
+
+.tr-root .tr-unlocked .tr-progress .bar {
+    -fx-background-color: #D4AC4C;
+}
+
+.tr-root .tr-xp-progress .track {
+    -fx-background-color: #AB7595;
+}
+
+.tr-root .tr-xp-progress .bar {
+    -fx-background-color: #FFE9AB;
+}
+
+.tr-root .tr-scroll,
+.tr-root .tr-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.tr-root .tr-scroll {
+    -fx-padding: 0;
+    -fx-border-color: transparent;
+}
+
+.tr-root .tr-empty-icon {
+    -fx-font-size: 58px;
+    -fx-text-fill: #D6AA5B;
+}
+
+.tr-root .tr-empty-text {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #79556A;
+}
