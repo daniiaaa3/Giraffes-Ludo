@@ -569,6 +569,34 @@ public List<Piece> getLegalPieces(
         return OptionalInt.of(move.destination(piece));
     }
 
+    /**
+     * Returns all legal move candidates for the
+     * current pending dice roll.
+     *
+     * Does not modify the game state.
+     */
+    public List<MoveCandidate> getMoveCandidates() {
+
+        List<MoveCandidate> candidates = new ArrayList<>();
+
+        for (Piece piece : getSelectablePieces()) {
+
+            OptionalInt destination =
+                    previewMoveDestination(piece);
+
+            if (destination.isPresent()) {
+
+                candidates.add(new MoveCandidate(
+                        piece,
+                        piece.getProgress(),
+                        destination.getAsInt()));
+            }
+        }
+
+        return List.copyOf(candidates);
+    }
+
+
 
     /**
      * Records a Medium/Hard roll without confusing movement distance
