@@ -538,6 +538,39 @@ public List<Piece> getLegalPieces(
     }
 
     /**
+     * Previews the destination of a selectable piece
+     * without changing the current game state.
+     *
+     * Supports regular, Boost, UltraBoost and
+     * surprise UltraBoost rolls.
+     *
+     * MVC Component: Model
+     * Iteration: 3 - Smart Move Advisor
+     *
+     * @param piece the piece to preview
+     * @return destination progress, or empty if not selectable
+     */
+    public OptionalInt previewMoveDestination(Piece piece) {
+
+        if (piece == null || isGameOver()
+                || pendingRoll == 0
+                || !getSelectablePieces().contains(piece)) {
+
+            return OptionalInt.empty();
+        }
+
+        ForwardMove move = new ForwardMove(
+                this,
+                getActivePlayer(),
+                pendingRoll,
+                pendingSpecialDie,
+                pendingUltraBoostSurprise);
+
+        return OptionalInt.of(move.destination(piece));
+    }
+
+
+    /**
      * Records a Medium/Hard roll without confusing movement distance
      * with the ordinary Steps die value used by TurnRollRules.
      *
