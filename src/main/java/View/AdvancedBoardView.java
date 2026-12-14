@@ -71,6 +71,7 @@ public final class AdvancedBoardView extends StackPane {
     private Piece movingPiece;
     private boolean animating;
     private GameState lastState;
+    private Piece recommendedPiece;
 
     public AdvancedBoardView(GameState state) {
         if (state == null || state.getDifficulty() == GameDifficulty.EASY) {
@@ -449,13 +450,26 @@ public final class AdvancedBoardView extends StackPane {
     public void setOnPieceSelected(Consumer<Piece> handler) {
         onPieceSelected = handler;
     }
-
     public void setSelectablePieces(List<Piece> pieces) {
+
         if (pieces == null) {
-            throw new IllegalArgumentException("Selectable pieces cannot be null");
+            throw new IllegalArgumentException(
+                    "Selectable pieces cannot be null.");
         }
+
         selectablePieces = List.copyOf(pieces);
+        recommendedPiece = null;
     }
+
+    public void setRecommendedPiece(Piece piece) {
+
+        recommendedPiece = selectablePieces.contains(piece)
+                ? piece
+                : null;
+    }
+
+
+
 
     public boolean isAnimating() {
         return animating;
@@ -508,6 +522,18 @@ public final class AdvancedBoardView extends StackPane {
                     graphic.setStroke(Color.GOLD);
                     graphic.setStrokeWidth(3);
                     graphic.setCursor(Cursor.HAND);
+                    if (piece == recommendedPiece) {
+
+                        graphic.getStyleClass().add("recommended-piece");
+
+                        graphic.setStrokeWidth(5);
+
+                        graphic.setEffect(new DropShadow(
+                                16, 0, 0, Color.web("#9333EA")));
+
+                        graphic.setAccessibleText(
+                                "Recommended piece " + (piece.getId() + 1));
+                    }
                     graphic.setOnMouseEntered(event ->
                             animateSelectablePiece(graphic, 1.14));
                     graphic.setOnMouseExited(event ->

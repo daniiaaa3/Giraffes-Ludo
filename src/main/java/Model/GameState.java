@@ -538,6 +538,67 @@ public List<Piece> getLegalPieces(
     }
 
     /**
+     * Previews the destination of a selectable piece
+     * without changing the current game state.
+     *
+     * Supports regular, Boost, UltraBoost and
+     * surprise UltraBoost rolls.
+     *
+     * MVC Component: Model
+     * Iteration: 3 - Smart Move Advisor
+     *
+     * @param piece the piece to preview
+     * @return destination progress, or empty if not selectable
+     */
+    public OptionalInt previewMoveDestination(Piece piece) {
+
+        if (piece == null || isGameOver()
+                || pendingRoll == 0
+                || !getSelectablePieces().contains(piece)) {
+
+            return OptionalInt.empty();
+        }
+
+        ForwardMove move = new ForwardMove(
+                this,
+                getActivePlayer(),
+                pendingRoll,
+                pendingSpecialDie,
+                pendingUltraBoostSurprise);
+
+        return OptionalInt.of(move.destination(piece));
+    }
+
+    /**
+     * Returns all legal move candidates for the
+     * current pending dice roll.
+     *
+     * Does not modify the game state.
+     */
+    public List<MoveCandidate> getMoveCandidates() {
+
+        List<MoveCandidate> candidates = new ArrayList<>();
+
+        for (Piece piece : getSelectablePieces()) {
+
+            OptionalInt destination =
+                    previewMoveDestination(piece);
+
+            if (destination.isPresent()) {
+
+                candidates.add(new MoveCandidate(
+                        piece,
+                        piece.getProgress(),
+                        destination.getAsInt()));
+            }
+        }
+
+        return List.copyOf(candidates);
+    }
+
+
+
+    /**
      * Records a Medium/Hard roll without confusing movement distance
      * with the ordinary Steps die value used by TurnRollRules.
      *
@@ -897,24 +958,53 @@ boolean isLegalWithDice(
         }
     }
 
-    /** Retained capture rule, using coordinates of the selected board. */
+
     Optional<Piece> resolveCapture(Piece mover) {
+
         if (mover.isInCastle() || mover.isFinished()) {
             return Optional.empty();
         }
-        BoardCell landing = getBoardCell(mover).orElseThrow();
+
+        BoardCell landing =
+                getBoardCell(mover).orElseThrow();
+
+        Optional<Piece> target =
+                findCaptureTarget(mover.getColor(), landing);
+
+        target.ifPresent(victim ->
+                victim.moveTo(
+                        Piece.CASTLE_PROGRESS,
+                        Piece.State.CASTLE));
+
+        return target;
+    }
+
+    /**
+     * Identifies a possible capture without moving any piece.
+     */
+    Optional<Piece> findCaptureTarget(
+            PlayerColor moverColor, BoardCell landing) {
+
         if (isProtectedSquare(landing)) {
             return Optional.empty();
         }
 
         List<Piece> opponentsThere = new ArrayList<>();
-        for (Map.Entry<PlayerColor, List<Piece>> entry : pieces.entrySet()) {
-            if (entry.getKey() == mover.getColor()) {
+
+        for (Map.Entry<PlayerColor, List<Piece>> entry
+                : pieces.entrySet()) {
+
+            if (entry.getKey() == moverColor) {
                 continue;
             }
+
             for (Piece other : entry.getValue()) {
-                if (!other.isInCastle() && !other.isFinished()
-                        && landing.equals(getBoardCell(other).orElseThrow())) {
+
+                if (!other.isInCastle()
+                        && !other.isFinished()
+                        && landing.equals(
+                            getBoardCell(other).orElseThrow())) {
+
                     opponentsThere.add(other);
                 }
             }
@@ -923,10 +1013,10 @@ boolean isLegalWithDice(
         if (opponentsThere.size() != 1) {
             return Optional.empty();
         }
-        Piece victim = opponentsThere.get(0);
-        victim.moveTo(Piece.CASTLE_PROGRESS, Piece.State.CASTLE);
-        return Optional.of(victim);
+
+        return Optional.of(opponentsThere.get(0));
     }
+
 
     /** Preserves Iteration 1 validation of the original Easy geometry. */
     private int verifyAndGetEntrySteps(PlayerColor color) {

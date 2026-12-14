@@ -29,6 +29,8 @@ import Model.SurpriseEventSelector;
 import Model.SurpriseSquareResolver;
 import Model.TurnRollRules.Outcome;
 import Model.UltraBoostDiceCreator;
+import Model.SmartMoveAdvisor;
+import Model.MoveRecommendation;
 
 import View.GameplayView;
 import View.QuestionDialog;
@@ -46,6 +48,8 @@ import javafx.stage.Window;
 public class GameplayController {
     private final GameplayView view;
     private final GameState gameState;
+    private final SmartMoveAdvisor smartMoveAdvisor =
+            new SmartMoveAdvisor();
     private final StepsDice dice;
     private final SpecialDiceCreator specialDiceCreator;
     private final SpecialDiceCreator surpriseDiceCreator;
@@ -124,6 +128,8 @@ public class GameplayController {
 
         view.getRollButton().setOnAction(
                 event -> handleRoll());
+        view.getSmartHintButton().setOnAction(
+                event -> handleSmartHint());
 
         view.setOnPieceSelected(
                 this::handlePieceSelection);
@@ -142,6 +148,39 @@ public class GameplayController {
                 gameState.getActivePlayer().name()
                 + " goes first");
     }
+
+private void handleSmartHint() {
+
+    if (questionInProgress
+            || view.isAnimating()
+            || !gameState.isAwaitingMove()
+            || gameState.isGameOver()) {
+
+        return;
+    }
+
+    Optional<MoveRecommendation> recommendation =
+            smartMoveAdvisor.recommend(gameState);
+
+    if (recommendation.isEmpty()) {
+
+        view.showGameMessage(
+                "No legal move to recommend.");
+
+        return;
+    }
+
+    MoveRecommendation hint =
+            recommendation.orElseThrow();
+    view.showRecommendedPiece(gameState, hint.piece());
+
+    view.showGameMessage(
+            "Smart Hint: Piece "
+            + (hint.piece().getId() + 1)
+            + " — "
+            + hint.explanation());
+}
+
 
     private void handleRoll() {
         if (questionInProgress || view.isAnimating()) {
@@ -202,13 +241,17 @@ public class GameplayController {
         onGameOver = null;
         view.setSelectablePieces(List.of());
         view.setRollEnabled(false);
+        view.setSmartHintEnabled(false);
         handler.accept(gameState.getResult().orElseThrow());
     }
 
     private void lockLandingInput() {
+
         questionInProgress = true;
+
         view.setSelectablePieces(List.of());
         view.setRollEnabled(false);
+        view.setSmartHintEnabled(false);
     }
 
     /** A real movement may trigger another question or surprise (FR-3.7). */
@@ -502,10 +545,28 @@ public class GameplayController {
         }
     }
 
-    private void refreshView() {
-        view.setCurrentPlayer(gameState.getActivePlayer().name());
-        view.setSelectablePieces(questionInProgress ? List.of() : gameState.getSelectablePieces());
-        view.setRollEnabled(!questionInProgress && gameState.isAwaitingRoll());
-        view.updateBoard(gameState);
-    }
+
+private void refreshView() {
+
+    view.setCurrentPlayer(
+            gameState.getActivePlayer().name());
+
+    view.setSelectablePieces(
+            questionInProgress
+            ? List.of()
+            : gameState.getSelectablePieces());
+
+    view.setRollEnabled(
+            !questionInProgress
+            && gameState.isAwaitingRoll());
+
+    view.setSmartHintEnabled(
+            !questionInProgress
+            && gameState.isAwaitingMove()
+            && !gameState.isGameOver()
+            && !gameState.getSelectablePieces().isEmpty());
+
+    view.updateBoard(gameState);
+}
+
 }

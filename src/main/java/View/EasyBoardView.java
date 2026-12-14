@@ -124,6 +124,7 @@ public class EasyBoardView extends StackPane {
     private Consumer<Piece> onPieceSelected;
 
     private List<Piece> selectablePieces = List.of();
+    private Piece recommendedPiece;
 
 
 
@@ -1075,7 +1076,14 @@ public class EasyBoardView extends StackPane {
 
 
         selectablePieces = List.copyOf(pieces);
+        recommendedPiece = null;
 
+    }
+    public void setRecommendedPiece(Piece piece) {
+
+        recommendedPiece = selectablePieces.contains(piece)
+                ? piece
+                : null;
     }
 
 
@@ -1342,6 +1350,18 @@ public class EasyBoardView extends StackPane {
                     graphic.setStrokeWidth(3);
 
                     graphic.setCursor(Cursor.HAND);
+                    if (piece == recommendedPiece) {
+
+                        graphic.getStyleClass().add("recommended-piece");
+
+                        graphic.setStrokeWidth(5);
+
+                        graphic.setEffect(new DropShadow(
+                                16, 0, 0, Color.web("#9333EA")));
+
+                        graphic.setAccessibleText(
+                                "Recommended piece " + (piece.getId() + 1));
+                    }
 
 
 
