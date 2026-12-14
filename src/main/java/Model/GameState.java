@@ -958,24 +958,53 @@ boolean isLegalWithDice(
         }
     }
 
-    /** Retained capture rule, using coordinates of the selected board. */
+
     Optional<Piece> resolveCapture(Piece mover) {
+
         if (mover.isInCastle() || mover.isFinished()) {
             return Optional.empty();
         }
-        BoardCell landing = getBoardCell(mover).orElseThrow();
+
+        BoardCell landing =
+                getBoardCell(mover).orElseThrow();
+
+        Optional<Piece> target =
+                findCaptureTarget(mover.getColor(), landing);
+
+        target.ifPresent(victim ->
+                victim.moveTo(
+                        Piece.CASTLE_PROGRESS,
+                        Piece.State.CASTLE));
+
+        return target;
+    }
+
+    /**
+     * Identifies a possible capture without moving any piece.
+     */
+    Optional<Piece> findCaptureTarget(
+            PlayerColor moverColor, BoardCell landing) {
+
         if (isProtectedSquare(landing)) {
             return Optional.empty();
         }
 
         List<Piece> opponentsThere = new ArrayList<>();
-        for (Map.Entry<PlayerColor, List<Piece>> entry : pieces.entrySet()) {
-            if (entry.getKey() == mover.getColor()) {
+
+        for (Map.Entry<PlayerColor, List<Piece>> entry
+                : pieces.entrySet()) {
+
+            if (entry.getKey() == moverColor) {
                 continue;
             }
+
             for (Piece other : entry.getValue()) {
-                if (!other.isInCastle() && !other.isFinished()
-                        && landing.equals(getBoardCell(other).orElseThrow())) {
+
+                if (!other.isInCastle()
+                        && !other.isFinished()
+                        && landing.equals(
+                            getBoardCell(other).orElseThrow())) {
+
                     opponentsThere.add(other);
                 }
             }
@@ -984,10 +1013,10 @@ boolean isLegalWithDice(
         if (opponentsThere.size() != 1) {
             return Optional.empty();
         }
-        Piece victim = opponentsThere.get(0);
-        victim.moveTo(Piece.CASTLE_PROGRESS, Piece.State.CASTLE);
-        return Optional.of(victim);
+
+        return Optional.of(opponentsThere.get(0));
     }
+
 
     /** Preserves Iteration 1 validation of the original Easy geometry. */
     private int verifyAndGetEntrySteps(PlayerColor color) {
