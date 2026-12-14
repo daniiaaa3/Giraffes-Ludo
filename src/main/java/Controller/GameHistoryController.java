@@ -4,6 +4,7 @@ package Controller;
 import java.io.IOException;
 import java.util.Objects;
 
+import Model.AchievementService;
 import Model.GameHistoryRepository;
 import Model.PlayerProfileService;
 import Model.PlayerStatisticsService;
@@ -11,6 +12,7 @@ import Model.PlayerStatisticsService;
 import View.GameHistoryView;
 import View.LeaderboardView;
 import View.PlayerStatisticsView;
+import View.TrophyRoomView;
 
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -58,6 +60,14 @@ public final class GameHistoryController {
                         view.getRoot(),
                         this::refresh,
                         "Back to History"));
+
+        view.getAchievementsButton().setOnAction(
+                event -> openTrophyRoom(
+                        view.getRoot().getScene(),
+                        view.getRoot(),
+                        this::refresh,
+                        "Back to History",
+                        null));
 
         refresh();
     }
@@ -170,22 +180,64 @@ public final class GameHistoryController {
                     scene.setRoot(origin);
                 });
 
+        statistics.getAchievementsButton().setOnAction(event ->
+                openTrophyRoom(
+                        scene,
+                        statistics.getRoot(),
+                        () -> loadStatistics(statistics),
+                        "Back to Statistics",
+                        statistics.getSelectedPlayerName()));
+
+        loadStatistics(statistics);
+        scene.setRoot(statistics.getRoot());
+    }
+
+    private void loadStatistics(PlayerStatisticsView statistics) {
         try {
-
             statistics.setProfiles(
-                    PlayerProfileService.calculate(
-                            repository.loadAll()));
-
+                    PlayerProfileService.calculate(repository.loadAll()));
         } catch (IOException | SecurityException ex) {
-
             statistics.showError(
-                    "Unable to load player statistics. "
-                    + "Check the history file.");
-
+                    "Unable to load player statistics. Check the history file.");
             log("Unable to load player statistics", ex);
         }
+    }
 
-        scene.setRoot(statistics.getRoot());
+    /** Opens the Trophy Room and returns to the originating screen. */
+    private void openTrophyRoom(
+            Scene scene,
+            Parent origin,
+            Runnable refreshOrigin,
+            String backText,
+            String selectedPlayer) {
+
+        if (scene == null
+                || scene.getRoot() != origin) {
+            return;
+        }
+
+        TrophyRoomView trophyRoom = new TrophyRoomView();
+        trophyRoom.getBackButton().setText(backText);
+
+        trophyRoom.getBackButton().setOnAction(event -> {
+            if (scene.getRoot() != trophyRoom.getRoot()) {
+                return;
+            }
+            refreshOrigin.run();
+            scene.setRoot(origin);
+        });
+
+        try {
+            trophyRoom.setProfiles(
+                    AchievementService.calculate(repository.loadAll()));
+            trophyRoom.selectPlayer(selectedPlayer);
+        } catch (IOException | SecurityException ex) {
+            trophyRoom.showError(
+                    "Unable to load achievements. Check the history file.");
+            log("Unable to load trophy room", ex);
+        }
+
+        scene.setRoot(trophyRoom.getRoot());
     }
 
     private static void log(

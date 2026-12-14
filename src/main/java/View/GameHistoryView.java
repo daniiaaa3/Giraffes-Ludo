@@ -62,6 +62,9 @@ public final class GameHistoryView {
     private final Button statisticsButton =
             button("Player Statistics", "secondary-button");
 
+    private final Button achievementsButton =
+            button("Trophy Room", "secondary-button");
+
     private final Button refreshButton =
             button("Refresh", "secondary-button");
 
@@ -121,6 +124,7 @@ public final class GameHistoryView {
 
         leaderboardButton.setId("history-leaderboard");
         statisticsButton.setId("history-player-statistics");
+        achievementsButton.setId("history-achievements");
 
         Label eyebrow = label(
                 "GIRAFFES LUDO  /  MATCH ARCHIVE",
@@ -189,7 +193,8 @@ public final class GameHistoryView {
         difficulty.setPrefWidth(135);
 
         HBox filters = new HBox(
-                10, search, difficulty, refreshButton);
+                10, search, difficulty,
+                refreshButton, achievementsButton);
 
         filters.setAlignment(Pos.CENTER_LEFT);
 
@@ -693,5 +698,9 @@ public final class GameHistoryView {
 
     public Button getStatisticsButton() {
         return statisticsButton;
+    }
+
+    public Button getAchievementsButton() {
+        return achievementsButton;
     }
 }
