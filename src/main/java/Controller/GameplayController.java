@@ -172,6 +172,7 @@ private void handleSmartHint() {
 
     MoveRecommendation hint =
             recommendation.orElseThrow();
+    view.showRecommendedPiece(gameState, hint.piece());
 
     view.showGameMessage(
             "Smart Hint: Piece "

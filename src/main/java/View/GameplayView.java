@@ -418,6 +418,25 @@ public class GameplayView {
             advancedBoardView.setSelectablePieces(pieces);
         }
     }
+
+/**
+ * Highlights the recommended piece without moving it.
+ */
+public void showRecommendedPiece(
+        GameState gameState, Piece piece) {
+
+    if (advancedBoardView == null) {
+
+        easyBoardView.setRecommendedPiece(piece);
+        easyBoardView.renderPieces(gameState);
+
+    } else {
+
+        advancedBoardView.setRecommendedPiece(piece);
+        advancedBoardView.renderPieces(gameState);
+    }
+}
+
     /**
      * Enables or disables the Roll Dice button.
      *
