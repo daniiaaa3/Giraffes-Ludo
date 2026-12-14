@@ -133,17 +133,20 @@ public final class QuestionResultCardView extends VBox {
         symbol.setStyle(
                 "-fx-font-size: 34px;"
                 + "-fx-font-weight: bold;"
+                + "-fx-text-fill: " + accent + ";"
                 + "-fx-background-color: #FFFFFF;"
                 + "-fx-background-radius: 50;"
-                + "-fx-border-color: "
-                + accent + ";"
+                + "-fx-border-color: " + accent + ";"
                 + "-fx-border-radius: 50;");
 
         title.setText(correct
                 ? "Correct Answer!"
                 : "Not Quite!");
 
-        title.setTextFill(Color.web(accent));
+        title.setStyle(
+                "-fx-font-size: 23px;"
+                + "-fx-font-weight: bold;"
+                + "-fx-text-fill: " + accent + ";");
 
         int steps = result.getMovementSteps();
 
@@ -157,7 +160,10 @@ public final class QuestionResultCardView extends VBox {
                     ? " STEP"
                     : " STEPS"));
 
-        movement.setTextFill(Color.web(accent));
+        movement.setStyle(
+                "-fx-font-size: 30px;"
+                + "-fx-font-weight: bold;"
+                + "-fx-text-fill: " + accent + ";");
 
         if (!correct) {
 
@@ -223,14 +229,12 @@ public final class QuestionResultCardView extends VBox {
 
         label.setAlignment(Pos.CENTER);
 
-        label.setTextFill(
-                Color.web("#592A42"));
-
         label.setStyle(
                 "-fx-font-family: 'Nunito';"
                 + "-fx-font-size: " + size + "px;"
                 + "-fx-font-weight: bold;"
-                + "-fx-text-alignment: center;");
+                + "-fx-text-alignment: center;"
+                + "-fx-text-fill: #592A42;");
 
         return label;
     }

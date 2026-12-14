@@ -39,9 +39,9 @@ public final class QuestionCardView extends VBox {
 
         setAlignment(Pos.CENTER);
 
-        setSpacing(10);
+        setSpacing(7);
 
-        setPadding(new Insets(18));
+        setPadding(new Insets(14));
 
         setPrefWidth(510);
         setMaxWidth(510);
@@ -69,8 +69,8 @@ public final class QuestionCardView extends VBox {
                 30,
                 design.accent());
 
-        symbol.setMinSize(54, 54);
-        symbol.setMaxSize(54, 54);
+        symbol.setMinSize(44, 44);
+        symbol.setMaxSize(44, 44);
 
         symbol.setStyle(
                 symbol.getStyle()
@@ -87,7 +87,9 @@ public final class QuestionCardView extends VBox {
 
         Label difficulty = createLabel(
                 question.getDifficulty().name()
-                + "  |  ±" + design.steps() + " STEPS",
+                + "  |  ±" + design.steps()
+                + (design.steps() == 1
+                    ? " STEP" : " STEPS"),
                 12,
                 design.accent());
 
