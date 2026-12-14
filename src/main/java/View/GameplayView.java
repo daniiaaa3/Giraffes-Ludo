@@ -45,6 +45,7 @@ public class GameplayView {
     private final Label diceLabel;
     private final Label extraRollBadge;
     private final Button rollButton;
+    private final Button smartHintButton;
     private final Button mainMenuButton;
     private final VBox rosterBox;
     private final List<RosterRow> rosterRows = new ArrayList<>();
@@ -101,10 +102,19 @@ public class GameplayView {
         mainMenuButton.setMinWidth(130);
         mainMenuButton.setDisable(true);
         UiEffects.interactive(mainMenuButton);
+        smartHintButton = new Button("Smart Hint");
+        smartHintButton.setId("smart-hint-button");
+        smartHintButton.getStyleClass().add("gameplay-menu-button");
+        smartHintButton.setMinWidth(130);
+        smartHintButton.setDisable(true);
+
+        UiEffects.interactive(smartHintButton);
         Region navigationSpacer = new Region();
         HBox.setHgrow(navigationSpacer, Priority.ALWAYS);
         HBox topBar = new HBox(
-                14, turnChip, timerChip, navigationSpacer, mainMenuButton);
+                14, turnChip, timerChip,
+                navigationSpacer, smartHintButton,
+                mainMenuButton);
         topBar.setAlignment(Pos.CENTER_LEFT);
         topBar.getStyleClass().add("gameplay-top-bar");
         root.setTop(topBar);
@@ -292,6 +302,13 @@ public class GameplayView {
     /** **@return** the Roll Dice button */
     public Button getRollButton() {
         return rollButton;
+    }
+    public Button getSmartHintButton() {
+        return smartHintButton;
+    }
+
+    public void setSmartHintEnabled(boolean enabled) {
+        smartHintButton.setDisable(!enabled);
     }
     /**
      * Shows the die result under the die.
