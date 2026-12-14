@@ -27,16 +27,13 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Pane;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.Modality;
 import javafx.stage.StageStyle;
 import javafx.stage.Window;
-import javafx.util.Duration;
 
 /**
  * Compact, accessible question dialog for Educational Ludo.
@@ -57,7 +54,7 @@ public final class QuestionDialog {
 
     private static final double OPTION_WIDTH = 510;
     private static final double CONTENT_WIDTH = 532;
-    private static final double VIEWPORT_HEIGHT = 465;
+    private static final double VIEWPORT_HEIGHT = 510;
 
     private final QuestionController questionController;
 
@@ -137,72 +134,8 @@ public final class QuestionDialog {
         continueButton.setMinSize(144, 42);
         continueButton.setStyle(primaryButtonStyle());
 
-        Label eyebrow =
-                new Label("✦  EDUCATIONAL CHALLENGE");
-
-        eyebrow.setStyle(
-                "-fx-font-size: 11px;"
-                + "-fx-font-weight: bold;"
-                + "-fx-text-fill: " + PINK + ";");
-
-        Label title = new Label("Question time!");
-
-        title.setStyle(
-                "-fx-font-size: 23px;"
-                + "-fx-font-weight: bold;"
-                + "-fx-text-fill: " + INK + ";");
-
-        Label hint = new Label(
-                "Choose one answer to continue the game");
-
-        hint.setStyle(
-                "-fx-font-size: 12px;"
-                + "-fx-text-fill: " + MUTED + ";");
-
-        VBox titles = new VBox(4, eyebrow, title, hint);
-        titles.setAlignment(Pos.CENTER_LEFT);
-
-        Label difficultyBadge = new Label(
-                question.getDifficulty().name()
-                + "  ·  +/-"
-                + stepsFor(question.getDifficulty())
-                + " STEPS");
-
-        difficultyBadge.setStyle(
-                badgeStyle(question.getDifficulty()));
-
-        BorderPane heading = new BorderPane();
-
-        heading.setLeft(titles);
-        heading.setRight(difficultyBadge);
-
-        heading.setMinWidth(OPTION_WIDTH);
-        heading.setPrefWidth(OPTION_WIDTH);
-        heading.setMaxWidth(OPTION_WIDTH);
-
-        BorderPane.setAlignment(titles, Pos.CENTER_LEFT);
-        BorderPane.setAlignment(
-                difficultyBadge, Pos.CENTER_RIGHT);
-
-        Region divider = new Region();
-
-        divider.setMinHeight(1);
-        divider.setPrefHeight(1);
-        divider.setMaxHeight(1);
-
-        divider.setStyle(
-                "-fx-background-color: " + BORDER + ";");
-
-        Label questionText = new Label(question.getText());
-
-        questionText.setWrapText(true);
-        questionText.setPrefWidth(OPTION_WIDTH);
-        questionText.setMaxWidth(OPTION_WIDTH);
-
-        questionText.setStyle(
-                "-fx-font-size: 17px;"
-                + "-fx-font-weight: bold;"
-                + "-fx-text-fill: " + INK + ";");
+        QuestionCardView questionCard =
+                new QuestionCardView(question);
 
         Label chooseLabel =
                 new Label("SELECT YOUR ANSWER");
@@ -220,38 +153,8 @@ public final class QuestionDialog {
         AtomicReference<QuestionResultEvent> submitted =
                 new AtomicReference<>();
 
-        Label feedbackTitle = new Label();
-
-        feedbackTitle.setStyle(
-                "-fx-font-size: 15px;"
-                + "-fx-font-weight: bold;");
-
-        Label feedbackDetails = new Label();
-
-        feedbackDetails.setWrapText(true);
-        feedbackDetails.setPrefWidth(OPTION_WIDTH - 36);
-
-        feedbackDetails.setStyle(
-                "-fx-font-size: 13px;"
-                + "-fx-text-fill: " + INK + ";");
-
-        Label sourceLabel = new Label();
-
-        sourceLabel.setWrapText(true);
-        sourceLabel.setPrefWidth(OPTION_WIDTH - 36);
-
-        sourceLabel.setStyle(
-                "-fx-font-size: 11px;"
-                + "-fx-text-fill: " + MUTED + ";");
-
-        VBox feedbackCard = new VBox(
-                7, feedbackTitle, feedbackDetails, sourceLabel);
-
-        feedbackCard.setPadding(new Insets(14));
-        feedbackCard.setPrefWidth(OPTION_WIDTH);
-        feedbackCard.setMaxWidth(OPTION_WIDTH);
-        feedbackCard.setVisible(false);
-        feedbackCard.setManaged(false);
+        QuestionResultCardView feedbackCard =
+                new QuestionResultCardView();
 
         /*
          * Observer Design Pattern:
@@ -264,7 +167,7 @@ public final class QuestionDialog {
          */
         QuestionFeedbackObserver feedbackObserver =
                 new QuestionFeedbackObserver(
-                        feedbackDetails::setText);
+                        feedbackCard::setFeedbackMessage);
 
         questionController.addObserver(feedbackObserver);
 
@@ -277,10 +180,8 @@ public final class QuestionDialog {
                         feedbackObserver));
 
         VBox content = new VBox(
-                8,
-                heading,
-                divider,
-                questionText,
+                12,
+                questionCard,
                 chooseLabel,
                 answers,
                 feedbackCard);
@@ -407,73 +308,21 @@ public final class QuestionDialog {
                     }
                 }
 
-                if (result.isCorrect()) {
+                content.getChildren().setAll(feedbackCard);
 
-                    feedbackTitle.setText(
-                            "✓  Correct answer!");
+                content.setAlignment(Pos.CENTER);
 
-                    feedbackTitle.setStyle(
-                            "-fx-font-size: 15px;"
-                            + "-fx-font-weight: bold;"
-                            + "-fx-text-fill: #277A50;");
+                scroll.setFitToHeight(true);
 
-                    /*
-                     * feedbackDetails already contains
-                     * the Observer-generated message.
-                     */
-                    feedbackCard.setStyle(
-                            "-fx-background-color: #E9F7EF;"
-                            + "-fx-background-radius: 12;"
-                            + "-fx-border-color: #C7E9D5;"
-                            + "-fx-border-radius: 12;");
-
-                } else {
-
-                    feedbackTitle.setText(
-                            "Not quite — keep learning!");
-
-                    feedbackTitle.setStyle(
-                            "-fx-font-size: 15px;"
-                            + "-fx-font-weight: bold;"
-                            + "-fx-text-fill: #B34164;");
-
-                    /*
-                     * Preserve the Observer feedback
-                     * and append the correct answer.
-                     */
-                    feedbackDetails.setText(
-                            feedbackDetails.getText()
-                            + " Correct answer: "
-                            + question.getAnswers().get(
-                                    question.getCorrectAnswerIndex()));
-
-                    feedbackCard.setStyle(
-                            "-fx-background-color: #FFF0F3;"
-                            + "-fx-background-radius: 12;"
-                            + "-fx-border-color: #F2CCD6;"
-                            + "-fx-border-radius: 12;");
-                }
-
-                sourceLabel.setText(
-                        "Source: " + question.getSource());
-
-                feedbackCard.setManaged(true);
-                feedbackCard.setVisible(true);
-                feedbackCard.setOpacity(0);
-
-                FadeTransition reveal =
-                        new FadeTransition(
-                                Duration.millis(200),
-                                feedbackCard);
-
-                reveal.setFromValue(0);
-                reveal.setToValue(1);
-                reveal.play();
+                feedbackCard.showResult(result);
 
                 continueButton.setDisable(false);
 
-                Platform.runLater(
-                        () -> scroll.setVvalue(1.0));
+                Platform.runLater(() -> {
+                    content.applyCss();
+                    content.layout();
+                    scroll.setVvalue(0.0);
+                });
             });
 
             answerButtons.add(option);
@@ -510,14 +359,14 @@ public final class QuestionDialog {
 
             FadeTransition fade =
                     new FadeTransition(
-                            Duration.millis(190), pane);
+                            Motion.ms(190), pane);
 
             fade.setFromValue(0);
             fade.setToValue(1);
 
             ScaleTransition scale =
                     new ScaleTransition(
-                            Duration.millis(190), pane);
+                            Motion.ms(190), pane);
 
             scale.setToX(1);
             scale.setToY(1);
