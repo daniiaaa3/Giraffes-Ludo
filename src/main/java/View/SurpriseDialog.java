@@ -21,6 +21,7 @@ import javafx.stage.Window;
 import java.util.Optional;
 import javafx.scene.layout.Pane;
 import javafx.scene.shape.Rectangle;
+import Model.SurpriseEvent;
 
 /**
  * Game-themed surprise event and selection dialogs.
@@ -38,6 +39,93 @@ public final class SurpriseDialog {
 
     private SurpriseDialog() {
     }
+
+/**
+ * Displays an animated card for a selected surprise event.
+ */
+public static void show(
+        SurpriseEvent event,
+        String message,
+        Window owner) {
+
+    Dialog<ButtonType> dialog = new Dialog<>();
+
+    configureDialog(dialog, owner);
+
+    DialogPane pane = dialog.getDialogPane();
+
+    pane.setId("animated-surprise-dialog");
+
+    Label eyebrow = createEyebrow(
+            "GIRAFFES LUDO | SPECIAL EVENT");
+
+    Label heading = createHeading(
+            "Mystery Card");
+
+    Label subtitle = createSubtitle(
+            "Revealing your surprise...");
+
+    SurpriseCardView card =
+            new SurpriseCardView(event, message);
+
+    VBox content = new VBox(
+            16,
+            eyebrow,
+            heading,
+            card,
+            subtitle);
+
+    content.setAlignment(Pos.CENTER);
+
+    content.setPadding(
+            new Insets(12, 12, 18, 12));
+
+    pane.setContent(content);
+
+    ButtonType continueType = new ButtonType(
+            "Continue",
+            ButtonBar.ButtonData.OK_DONE);
+
+    pane.getButtonTypes().add(continueType);
+
+    Button continueButton =
+            (Button) pane.lookupButton(continueType);
+
+    configureButton(continueButton);
+
+    continueButton.setDisable(true);
+
+    // Preserve the existing dialog positioning.
+    var previousOnShown = dialog.getOnShown();
+
+    dialog.setOnShown(action -> {
+
+        if (previousOnShown != null) {
+            previousOnShown.handle(action);
+        }
+
+        card.playReveal(() -> {
+
+            heading.setText("Surprise Revealed!");
+
+            subtitle.setText(
+                    "Continue to apply your surprise");
+
+            continueButton.setDisable(false);
+        });
+    });
+
+    // Prevent closing the card during its reveal.
+    dialog.setOnCloseRequest(action -> {
+
+        if (!card.isRevealed()) {
+            action.consume();
+        }
+    });
+
+    showWithBackdrop(dialog, owner);
+}
+
 
     /**
      * Displays a surprise event notification.

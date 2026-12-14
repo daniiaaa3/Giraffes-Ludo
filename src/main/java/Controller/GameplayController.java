@@ -325,7 +325,7 @@ private void handleSmartHint() {
                 case SKIP_NEXT_TURN -> "You lose your next turn and any earned bonus roll.";
                 case ULTRABOOST_BONUS_TURN -> "You receive an immediate Steps + UltraBoost roll!";
             };
-            showSurprise(message);
+            showSurprise(event, message);
             switch (event) {
                 case DIRECT_TO_FINISH -> animateLanding(surpriseHandler.applyDirectToFinish(piece), turnOwner, true);
                 case RETURN_TO_CASTLE -> animateLanding(surpriseHandler.applyReturnToCastle(piece), turnOwner, true);
@@ -334,6 +334,7 @@ private void handleSmartHint() {
                     surpriseHandler.applySkipNextTurn(turnOwner);
                     finishLanding(turnOwner);
                 }
+     
                 case MOVE_OPPONENT_BACKWARD -> resolveOpponentBackward(turnOwner);
                 case ULTRABOOST_BONUS_TURN -> rollSurpriseUltraBoost(turnOwner);
             }
@@ -451,6 +452,17 @@ private void handleSmartHint() {
         view.showGameMessage(message);
 
         SurpriseDialog.show(message, ownerWindow());
+    }
+    private void showSurprise(
+            SurpriseEvent event,
+            String message) {
+
+        SurpriseDialog.show(
+                event,
+                message,
+                ownerWindow());
+
+        view.showGameMessage(message);
     }
 
     private PlayerEntry ownerOf(Piece piece) {
