@@ -303,22 +303,32 @@ class GameCompletionIntegrationTest {
             throws Exception {
         long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
         while (System.nanoTime() < end) {
-            Window window = onFx(() -> findDialog(f, text));
-            if (window != null) {
-                onFx(() -> {
-                    window.getScene().getRoot().lookupAll(".button")
-                            .stream()
-                            .filter(n -> n instanceof Button b
-                                    && "Continue".equals(b.getText()))
-                            .map(n -> (Button) n).findFirst().orElseThrow()
-                            .fire();
-                    return null;
-                });
+            boolean confirmed = onFx(() -> {
+                Window window = findDialog(f, text);
+                if (window == null) {
+                    return false;
+                }
+
+                Button button = window.getScene().getRoot().lookupAll(".button")
+                        .stream()
+                        .filter(n -> n instanceof Button b
+                                && "Continue".equals(b.getText()))
+                        .map(n -> (Button) n).findFirst().orElseThrow();
+
+                // Wait for the animated surprise reveal to enable Continue.
+                if (button.isDisabled()) {
+                    return false;
+                }
+
+                button.fire();
+                return true;
+            });
+            if (confirmed) {
                 return;
             }
             Thread.sleep(60);
         }
-        fail("Expected dialog was not opened: " + text);
+        fail("Surprise dialog did not open or enable Continue: " + text);
     }
 
     private static Window findDialog(Fixture f, String text) {

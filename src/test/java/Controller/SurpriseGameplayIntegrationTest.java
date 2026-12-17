@@ -340,7 +340,7 @@ class SurpriseGameplayIntegrationTest {
             confirmDialog(f, "three steps backward");
 
             Window question =
-                    awaitDialog(f, "Question time!");
+                    awaitDialog(f, "#question-card");
 
             assertEquals(
                     9,
@@ -409,7 +409,7 @@ class SurpriseGameplayIntegrationTest {
             startLanding(f);
 
             Window question =
-                    awaitDialog(f, "Question time!");
+                    awaitDialog(f, "#question-card");
 
             answerFirstQuestion(f, question);
 
@@ -630,6 +630,15 @@ class SurpriseGameplayIntegrationTest {
                 continue;
             }
 
+            // Animated question cards expose a stable ID. Text-based
+            // lookup is still used for surprise messages and choice dialogs.
+            if (expectedText.startsWith("#")) {
+                if (window.getScene().getRoot().lookup(expectedText) != null) {
+                    return window;
+                }
+                continue;
+            }
+
             boolean matches = window.getScene()
                     .getRoot()
                     .lookupAll(".label")
@@ -692,19 +701,30 @@ class SurpriseGameplayIntegrationTest {
 
         Window window = awaitDialog(f, text);
 
-        onFx(() -> {
+        // The new animated surprise card disables Continue until its
+        // reveal completes. A fire() on a disabled button is ignored.
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        while (System.nanoTime() < deadline) {
+            boolean confirmed = onFx(() -> {
+                assertTrue(window.isShowing());
+                assertTrue(f.view().getRollButton().isDisabled());
+                assertEquals(f.active(), f.game().getActivePlayer());
 
-            assertTrue(
-                    f.view().getRollButton().isDisabled());
+                Button button = continueButton(window);
+                if (button.isDisabled()) {
+                    return false;
+                }
+                button.fire();
+                return true;
+            });
 
-            assertEquals(
-                    f.active(),
-                    f.game().getActivePlayer());
+            if (confirmed) {
+                return;
+            }
+            Thread.sleep(60);
+        }
 
-            continueButton(window).fire();
-
-            return null;
-        });
+        fail("Continue was not enabled after the surprise reveal: " + text);
     }
 
     private static void selectOption(

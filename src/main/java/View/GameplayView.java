@@ -6,6 +6,7 @@ import Model.GameSetup.PlayerEntry;
 import Model.GameState;
 import Model.GameDifficulty;
 import Model.Piece;
+import Model.MoveResult;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.geometry.Insets;
@@ -394,6 +395,21 @@ public class GameplayView {
             advancedBoardView.animateMove(gameState, piece, fromProgress, onFinished);
         }
     }
+    /**
+     * Animates a model move, including any capture, before resolving landing effects.
+     */
+    public void animatePieceMove(GameState gameState, MoveResult move,
+            Runnable onFinished) {
+        Piece captured = move.captured().orElse(null);
+        if (advancedBoardView == null) {
+            easyBoardView.animateMove(gameState, move.piece(),
+                    move.fromProgress(), captured, onFinished);
+        } else {
+            advancedBoardView.animateMove(gameState, move.piece(),
+                    move.fromProgress(), captured, onFinished);
+        }
+    }
+
     /**
      * Registers piece selection from the board.
      *

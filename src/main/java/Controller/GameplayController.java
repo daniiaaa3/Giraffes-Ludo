@@ -262,7 +262,7 @@ private void handleSmartHint() {
             view.updateBoard(gameState);
             afterMove.run();
         } else {
-            view.animatePieceMove(gameState, move.piece(), move.fromProgress(), afterMove);
+            view.animatePieceMove(gameState, move, afterMove);
         }
     }
 

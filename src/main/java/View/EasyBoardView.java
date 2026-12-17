@@ -47,6 +47,7 @@ import javafx.animation.KeyValue;
 import javafx.animation.ScaleTransition;
 
 import javafx.animation.Timeline;
+import javafx.animation.PauseTransition;
 
 import javafx.scene.layout.Pane;
 
@@ -137,6 +138,9 @@ public class EasyBoardView extends StackPane {
     /** The piece currently being animated (drawn by the animation). */
 
     private Piece hiddenPiece;
+    // View-only override: keep the victim on the landing cell until contact.
+    private Piece pendingCapturedPiece;
+    private BoardCell captureLanding;
 
     private boolean animating;
 
@@ -881,149 +885,115 @@ public class EasyBoardView extends StackPane {
 
      */
 
-    public void animateMove(
-
-            GameState gameState,
-
-            Piece piece,
-
-            int fromProgress,
-
-            Runnable onFinished) {
-
-
-
-        List<BoardCell> path = new ArrayList<>();
-
-
-
-        if (fromProgress < 0) {
-
-            path.add(getCastleCell(piece.getColor(), piece.getId()));
-
-        }
-
-
-
-        for (int p = Math.max(fromProgress, 0);
-
-                p <= piece.getProgress(); p++) {
-
-            path.add(gameState.getBoardCellAt(
-
-                    piece.getColor(), p).orElseThrow());
-
-        }
-
-
-
-        if (path.size() < 2 || animating) {
-
-            renderPieces(gameState);
-
-            if (onFinished != null) {
-
-                onFinished.run();
-
-            }
-
-            return;
-
-        }
-
-
-
-        animating = true;
-
-        hiddenPiece = piece;
-
-        renderPieces(gameState);
-
-
-
-        Circle flyer = createPieceGraphic(piece.getColor(), false);
-
-        flyer.setMouseTransparent(true);
-
-        flyer.setCenterX(centerX(path.get(0)));
-
-        flyer.setCenterY(centerY(path.get(0)));
-
-        flyer.setEffect(new DropShadow(
-
-                9, 0, 4, Color.rgb(70, 35, 55, 0.45)));
-
-        movingLayer.getChildren().add(flyer);
-
-
-
-        Timeline hop = new Timeline();
-
-        for (int k = 1; k < path.size(); k++) {
-
-            double t0 = (k - 1) * Motion.STEP_MILLIS;
-
-            double tm = t0 + Motion.STEP_MILLIS * 0.5;
-
-            double t1 = k * Motion.STEP_MILLIS;
-
-            BoardCell cell = path.get(k);
-
-
-
-            // lift in the middle of each hop, land on the next square
-
-            hop.getKeyFrames().addAll(
-
-                    new KeyFrame(Duration.millis(tm),
-
-                            new KeyValue(flyer.scaleXProperty(), 1.32),
-
-                            new KeyValue(flyer.scaleYProperty(), 1.32)),
-
-                    new KeyFrame(Duration.millis(t1),
-
-                            new KeyValue(flyer.centerXProperty(),
-
-                                    centerX(cell), Interpolator.EASE_BOTH),
-
-                            new KeyValue(flyer.centerYProperty(),
-
-                                    centerY(cell), Interpolator.EASE_BOTH),
-
-                            new KeyValue(flyer.scaleXProperty(), 1.0),
-
-                            new KeyValue(flyer.scaleYProperty(), 1.0)));
-
-        }
-
-
-
-        hop.setRate(Motion.speed());
-
-        hop.setOnFinished(event -> {
-
-            movingLayer.getChildren().remove(flyer);
-
-            hiddenPiece = null;
-
-            animating = false;
-
-            renderPieces(lastState);
-
-            if (onFinished != null) {
-
-                onFinished.run();
-
-            }
-
-        });
-
-        hop.play();
-
+    public void animateMove(GameState gameState, Piece piece,
+            int fromProgress, Runnable onFinished) {
+        animateMove(gameState, piece, fromProgress, null, onFinished);
     }
 
+    /**
+     * The Model already resolved the move. Render the victim at the collision
+     * square until the mover arrives, then animate its return to the castle.
+     * Input stays locked throughout both animations and the contact pause.
+     */
+    void animateMove(GameState gameState, Piece piece, int fromProgress,
+            Piece captured, Runnable onFinished) {
+        if (animating) return;
 
+        List<BoardCell> path = new ArrayList<>();
+        int toProgress = piece.getProgress();
+        if (fromProgress < 0) {
+            path.add(getCastleCell(piece.getColor(), piece.getId()));
+            for (int progress = 0; progress <= toProgress; progress++) {
+                path.add(gameState.getBoardCellAt(
+                        piece.getColor(), progress).orElseThrow());
+            }
+        } else if (toProgress >= 0) {
+            int direction = toProgress < fromProgress ? -1 : 1;
+            for (int progress = fromProgress;
+                    direction > 0 ? progress <= toProgress : progress >= toProgress;
+                    progress += direction) {
+                path.add(gameState.getBoardCellAt(
+                        piece.getColor(), progress).orElseThrow());
+            }
+        }
+
+        if (path.size() < 2) {
+            renderPieces(gameState);
+            if (onFinished != null) onFinished.run();
+            return;
+        }
+
+        BoardCell landing = path.get(path.size() - 1);
+        pendingCapturedPiece = captured;
+        captureLanding = captured == null ? null : landing;
+        animating = true;
+
+        playPath(gameState, piece, path, Motion.STEP_MILLIS, () -> {
+            if (captured == null) {
+                finishMove(onFinished);
+                return;
+            }
+
+            // Show both pieces together on the landing cell before the victim leaves.
+            renderPieces(lastState);
+            PauseTransition contact = new PauseTransition(Motion.ms(Motion.STEP_MILLIS));
+            contact.setOnFinished(event -> {
+                pendingCapturedPiece = null;
+                captureLanding = null;
+                playPath(lastState, captured, List.of(landing, getCastleCell(captured.getColor(), captured.getId())),
+                        2 * Motion.STEP_MILLIS, () -> finishMove(onFinished));
+            });
+            contact.play();
+        });
+    }
+
+    /** Draw a path without modifying any Model state or releasing the input lock. */
+    private void playPath(GameState gameState, Piece piece, List<BoardCell> path,
+            double stepMillis, Runnable afterPath) {
+        hiddenPiece = piece;
+        renderPieces(gameState);
+
+        Circle flyer = createPieceGraphic(piece.getColor(), false);
+        flyer.setMouseTransparent(true);
+        flyer.setCenterX(centerX(path.get(0)));
+        flyer.setCenterY(centerY(path.get(0)));
+        flyer.setEffect(new DropShadow(
+                9, 0, 4, Color.rgb(70, 35, 55, 0.45)));
+        movingLayer.getChildren().add(flyer);
+
+        Timeline timeline = new Timeline();
+        for (int i = 1; i < path.size(); i++) {
+            double halfway = (i - 0.5) * stepMillis;
+            double finished = i * stepMillis;
+            BoardCell target = path.get(i);
+            timeline.getKeyFrames().addAll(
+                    new KeyFrame(Duration.millis(halfway),
+                            new KeyValue(flyer.scaleXProperty(), 1.32),
+                            new KeyValue(flyer.scaleYProperty(), 1.32)),
+                    new KeyFrame(Duration.millis(finished),
+                            new KeyValue(flyer.centerXProperty(),
+                                    centerX(target), Interpolator.EASE_BOTH),
+                            new KeyValue(flyer.centerYProperty(),
+                                    centerY(target), Interpolator.EASE_BOTH),
+                            new KeyValue(flyer.scaleXProperty(), 1.0),
+                            new KeyValue(flyer.scaleYProperty(), 1.0)));
+        }
+        timeline.setRate(Motion.speed());
+        timeline.setOnFinished(event -> {
+            movingLayer.getChildren().remove(flyer);
+            hiddenPiece = null;
+            afterPath.run();
+        });
+        timeline.play();
+    }
+
+    private void finishMove(Runnable onFinished) {
+        pendingCapturedPiece = null;
+        captureLanding = null;
+        renderPieces(lastState);
+        animating = false;
+        if (onFinished != null) onFinished.run();
+    }
 
     private static double centerX(BoardCell cell) {
 
@@ -1237,7 +1207,9 @@ public class EasyBoardView extends StackPane {
 
 
 
-                if (piece.isInCastle()) {
+                if (piece == pendingCapturedPiece) {
+                    position = captureLanding;
+                } else if (piece.isInCastle()) {
 
 
 
