@@ -21,6 +21,7 @@ import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.ScaleTransition;
 import javafx.animation.Timeline;
+import javafx.animation.PauseTransition;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.canvas.Canvas;
@@ -69,6 +70,9 @@ public final class AdvancedBoardView extends StackPane {
     private Consumer<Piece> onPieceSelected;
     private List<Piece> selectablePieces = List.of();
     private Piece movingPiece;
+    // View-only override: keep the victim on the landing cell until contact.
+    private Piece pendingCapturedPiece;
+    private BoardCell captureLanding;
     private boolean animating;
     private GameState lastState;
     private Piece recommendedPiece;
@@ -491,9 +495,11 @@ public final class AdvancedBoardView extends StackPane {
         for (PlayerEntry player : state.getPlayers()) {
             for (Piece piece : state.getPieces(player)) {
                 if (piece == movingPiece) continue;
-                BoardCell location = piece.isInCastle()
-                        ? castleCell(piece)
-                        : state.getBoardCell(piece).orElse(null);
+                BoardCell location = piece == pendingCapturedPiece
+                        ? captureLanding
+                        : piece.isInCastle()
+                                ? castleCell(piece)
+                                : state.getBoardCell(piece).orElse(null);
                 if (location != null) {
                     locations.computeIfAbsent(location,
                             k -> new ArrayList<>()).add(piece);
@@ -554,10 +560,19 @@ public final class AdvancedBoardView extends StackPane {
     /** Same hop animation style and speed setting used by EasyBoardView. */
     public void animateMove(GameState state, Piece piece,
             int fromProgress, Runnable onFinished) {
+        animateMove(state, piece, fromProgress, null, onFinished);
+    }
+
+    /**
+     * The Model already resolved the move. Render the victim at the collision
+     * square until the mover arrives, then animate its return to the castle.
+     * Input stays locked throughout both animations and the contact pause.
+     */
+    void animateMove(GameState state, Piece piece, int fromProgress,
+            Piece captured, Runnable onFinished) {
         if (animating) return;
 
         List<BoardCell> path = new ArrayList<>();
-        // Shared forward/backward animation path, based on model progress.
         int toProgress = piece.getProgress();
         if (fromProgress < 0) {
             path.add(castleCell(piece));
@@ -574,13 +589,40 @@ public final class AdvancedBoardView extends StackPane {
                         piece.getColor(), progress).orElseThrow());
             }
         }
+
         if (path.size() < 2) {
             renderPieces(state);
             if (onFinished != null) onFinished.run();
             return;
         }
 
+        BoardCell landing = path.get(path.size() - 1);
+        pendingCapturedPiece = captured;
+        captureLanding = captured == null ? null : landing;
         animating = true;
+
+        playPath(state, piece, path, Motion.STEP_MILLIS, () -> {
+            if (captured == null) {
+                finishMove(onFinished);
+                return;
+            }
+
+            // Show both pieces together on the landing cell before the victim leaves.
+            renderPieces(lastState);
+            PauseTransition contact = new PauseTransition(Motion.ms(Motion.STEP_MILLIS));
+            contact.setOnFinished(event -> {
+                pendingCapturedPiece = null;
+                captureLanding = null;
+                playPath(lastState, captured, List.of(landing, castleCell(captured)),
+                        2 * Motion.STEP_MILLIS, () -> finishMove(onFinished));
+            });
+            contact.play();
+        });
+    }
+
+    /** Draw a path without modifying any Model state or releasing the input lock. */
+    private void playPath(GameState state, Piece piece, List<BoardCell> path,
+            double stepMillis, Runnable afterPath) {
         movingPiece = piece;
         renderPieces(state);
 
@@ -592,8 +634,8 @@ public final class AdvancedBoardView extends StackPane {
 
         Timeline timeline = new Timeline();
         for (int i = 1; i < path.size(); i++) {
-            double halfway = (i - 0.5) * Motion.STEP_MILLIS;
-            double finished = i * Motion.STEP_MILLIS;
+            double halfway = (i - 0.5) * stepMillis;
+            double finished = i * stepMillis;
             BoardCell target = path.get(i);
             timeline.getKeyFrames().addAll(
                     new KeyFrame(Duration.millis(halfway),
@@ -611,11 +653,17 @@ public final class AdvancedBoardView extends StackPane {
         timeline.setOnFinished(event -> {
             movingLayer.getChildren().remove(flyer);
             movingPiece = null;
-            animating = false;
-            renderPieces(lastState);
-            if (onFinished != null) onFinished.run();
+            afterPath.run();
         });
         timeline.play();
+    }
+
+    private void finishMove(Runnable onFinished) {
+        pendingCapturedPiece = null;
+        captureLanding = null;
+        renderPieces(lastState);
+        animating = false;
+        if (onFinished != null) onFinished.run();
     }
 
     private double centerX(BoardCell cell) {
