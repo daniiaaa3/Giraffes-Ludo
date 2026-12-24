@@ -43,19 +43,19 @@ public class SettingsView {
 
     public SettingsView() {
         Label eyebrow = text("PREFERENCES", 12, "#A66C87", true);
-        Label title = text("Settings", 34, "#512B45", true);
+        Label title = text("Settings", 30, "#512B45", true);
         Label hint = text("Changes are saved automatically and kept the "
                 + "next time you open the game.", 13, "#806B79", false);
         hint.setWrapText(true);
 
         soundCheckBox.setId("sound-enabled-checkbox");
-        soundCheckBox.setStyle("-fx-text-fill: #512B45; -fx-font-size: 14px;"
-                + " -fx-font-weight: bold;");
+        soundCheckBox.getStyleClass().add("pg-check");
         volumeSlider.setId("volume-slider");
+        volumeSlider.getStyleClass().add("pg-slider");
         volumeSlider.setBlockIncrement(5);
         volumeSlider.setMajorTickUnit(25);
         volumeSlider.setMinorTickCount(4);
-        volumeSlider.setShowTickMarks(true);
+        volumeSlider.setShowTickMarks(false);
         volumeSlider.setAccessibleText("Sound effects volume");
         HBox.setHgrow(volumeSlider, Priority.ALWAYS);
         volumeValue.setId("volume-value");
@@ -109,14 +109,14 @@ public class SettingsView {
         HBox footer = new HBox(12, statusLabel, spacer, resetButton, backButton);
         footer.setAlignment(Pos.CENTER_LEFT);
 
-        VBox card = new VBox(16, eyebrow, title, hint, soundSection,
+        VBox card = new VBox(12, eyebrow, title, hint, soundSection,
                 animationSection, footer);
-        card.setPadding(new Insets(30, 36, 28, 36));
+        card.setPadding(new Insets(22, 34, 22, 34));
         card.setMaxWidth(680);
         card.getStyleClass().add("pg-card");
 
         StackPane holder = new StackPane(card);
-        holder.setPadding(new Insets(26));
+        holder.setPadding(new Insets(16, 26, 16, 26));
         ScrollPane scroll = new ScrollPane(holder);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
