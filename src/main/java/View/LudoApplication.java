@@ -222,6 +222,21 @@ public class LudoApplication extends Application {
                 () -> startChallenge(scene, type, difficulty, challengerName));
         controller.addEventListener(challenge);
         controller.addEventListener(sound);
+        // Educational progress: only the challenger's answers count. The
+        // Rival is a stand-in opponent, so its answers must not create a
+        // learning profile. Each answer is recorded once, by this observer;
+        // the challenge itself listens on a different channel.
+        Model.QuestionObserver recorder = learningRepository.gameObserver(
+                () -> state.getActivePlayer().name(), failure ->
+                        System.getLogger(LudoApplication.class.getName())
+                                .log(System.Logger.Level.WARNING,
+                                        "Could not record educational progress",
+                                        failure));
+        controller.setLearningObserver(event -> {
+            if (state.getActivePlayer().equals(players.get(0))) {
+                recorder.onQuestionAnswered(event);
+            }
+        });
         controller.addEventListener(new GameEventListener() {
             @Override
             public void onEffectsSettled() {
