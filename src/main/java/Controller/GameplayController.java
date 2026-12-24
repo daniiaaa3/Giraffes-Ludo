@@ -3,12 +3,15 @@ package Controller;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
 import Model.BoostDiceCreator;
 import Model.GameDifficulty;
+import Model.GameEventListener;
 import Model.GameResult;
 import Model.GameSetup.PlayerEntry;
 import Model.GameSnapshot;
@@ -68,6 +71,8 @@ public class GameplayController {
     private Consumer<GameResult> onGameOver;
     private SaveGameHandler saveHandler;
     private boolean diceRolling;
+    private final List<GameEventListener> eventListeners = new ArrayList<>();
+    private final Map<PlayerEntry, Integer> reportedTurns = new HashMap<>();
 
     /** Writes a snapshot somewhere durable (Bonus 1: Save and Resume). */
     @FunctionalInterface
@@ -154,6 +159,9 @@ public class GameplayController {
                     event -> onReturnToMenu.run());
         }
 
+        for (PlayerEntry player : gameState.getPlayers()) {
+            reportedTurns.put(player, gameState.getCompletedTurns(player));
+        }
         refreshView();
 
         view.showGameMessage(
@@ -193,6 +201,40 @@ private void handleSmartHint() {
             + hint.explanation());
 }
 
+
+    /**
+     * Registers an observer of real match events (captures, answers,
+     * completed turns, game over). Challenge Mode uses this; ordinary games
+     * simply have no listeners.
+     */
+    public void addEventListener(GameEventListener listener) {
+        eventListeners.add(java.util.Objects.requireNonNull(listener));
+    }
+
+    // A faulty observer must never break the game itself.
+    private void fire(java.util.function.Consumer<GameEventListener> event) {
+        for (GameEventListener listener : List.copyOf(eventListeners)) {
+            try {
+                event.accept(listener);
+            } catch (RuntimeException error) {
+                System.getLogger(GameplayController.class.getName()).log(
+                        System.Logger.Level.ERROR,
+                        "A game event listener failed", error);
+            }
+        }
+    }
+
+    /** Reports each newly completed turn exactly once. */
+    private void reportCompletedTurns() {
+        for (PlayerEntry player : gameState.getPlayers()) {
+            int done = gameState.getCompletedTurns(player);
+            int seen = reportedTurns.getOrDefault(player, 0);
+            reportedTurns.put(player, done);
+            for (int i = seen; i < done; i++) {
+                fire(listener -> listener.onTurnCompleted(player));
+            }
+        }
+    }
 
     /** Registers where "Save Game" writes to; without it saving is off. */
     public void setOnSaveGame(SaveGameHandler handler) {
@@ -257,6 +299,7 @@ private void handleSmartHint() {
             }
             handleRollOutcome(outcome, player, hasLegalMove, steps);
             refreshView();
+            fire(GameEventListener::onEffectsSettled);
         });
     }
 
@@ -287,6 +330,7 @@ private void handleSmartHint() {
         }
         Consumer<GameResult> handler = onGameOver;
         onGameOver = null;
+        fire(GameEventListener::onGameOver);
         view.setSelectablePieces(List.of());
         view.setRollEnabled(false);
         view.setSmartHintEnabled(false);
@@ -351,6 +395,8 @@ private void handleSmartHint() {
                 finishLanding(turnOwner);
                 return;
             }
+            fire(listener -> listener.onQuestionAnswered(
+                    turnOwner, result.get().isCorrect()));
             MoveResult move = gameState.applyQuestionEffect(piece, result.get().getMovementSteps());
             animateLanding(move, turnOwner, false);
         } catch (IOException | RuntimeException error) {
@@ -530,6 +576,7 @@ private void handleSmartHint() {
         } else {
             questionInProgress = false;
             refreshView();
+            fire(GameEventListener::onEffectsSettled);
             reportGameOver();
         }
         view.showGameMessage(message);
@@ -543,12 +590,15 @@ private void handleSmartHint() {
             view.showGameMessage(String.join(" | ", pendingCaptureMessages));
             pendingCaptureMessages.clear();
         }
+        fire(GameEventListener::onEffectsSettled);
         reportGameOver();
     }
 
     private void rememberCapture(MoveResult move, PlayerEntry mover) {
         if (move == null || !move.isCapture()) return;
         Piece victim = move.captured().orElseThrow();
+        PlayerEntry victimOwner = ownerOf(victim);
+        fire(listener -> listener.onPieceCaptured(mover, victimOwner));
         String victimName = gameState.getPlayers().stream()
                 .filter(player -> player.color() == victim.getColor())
                 .map(PlayerEntry::name).findFirst().orElse(victim.getColor().name());
@@ -607,6 +657,7 @@ private void handleSmartHint() {
 
 
 private void refreshView() {
+    reportCompletedTurns();
 
     view.setCurrentPlayer(
             gameState.getActivePlayer().name());
