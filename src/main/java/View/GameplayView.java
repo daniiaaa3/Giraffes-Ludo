@@ -103,13 +103,13 @@ public class GameplayView {
         // the application-level return action.
         mainMenuButton = new Button("Main Menu");
         mainMenuButton.getStyleClass().add("gameplay-menu-button");
-        mainMenuButton.setMinWidth(130);
+        mainMenuButton.setMinWidth(Region.USE_PREF_SIZE);
         mainMenuButton.setDisable(true);
         UiEffects.interactive(mainMenuButton);
         smartHintButton = new Button("Smart Hint");
         smartHintButton.setId("smart-hint-button");
         smartHintButton.getStyleClass().add("gameplay-menu-button");
-        smartHintButton.setMinWidth(130);
+        smartHintButton.setMinWidth(Region.USE_PREF_SIZE);
         smartHintButton.setDisable(true);
 
         UiEffects.interactive(smartHintButton);
@@ -117,13 +117,15 @@ public class GameplayView {
         saveGameButton = new Button("Save Game");
         saveGameButton.setId("save-game-button");
         saveGameButton.getStyleClass().add("gameplay-menu-button");
-        saveGameButton.setMinWidth(120);
+        saveGameButton.setMinWidth(Region.USE_PREF_SIZE);
         saveGameButton.setDisable(true);
         UiEffects.interactive(saveGameButton);
         Region navigationSpacer = new Region();
         HBox.setHgrow(navigationSpacer, Priority.ALWAYS);
+        turnChip.setMinWidth(Region.USE_PREF_SIZE);
+        timerChip.setMinWidth(Region.USE_PREF_SIZE);
         HBox topBar = new HBox(
-                14, turnChip, timerChip,
+                10, turnChip, timerChip,
                 navigationSpacer, smartHintButton,
                 saveGameButton, mainMenuButton);
         topBar.setAlignment(Pos.CENTER_LEFT);
@@ -211,8 +213,10 @@ public class GameplayView {
         diceSection.setMinWidth(210);
         diceSection.setPrefWidth(210);
         diceSection.setMaxWidth(210);
+        // Short windows scale the side panels down instead of overlapping.
         HBox gameArea = new HBox(
-                20, rosterPanel, boardViewport, diceSection);
+                20, new ScaleToFit(rosterPanel), boardViewport,
+                new ScaleToFit(diceSection));
         gameArea.setAlignment(Pos.CENTER);
         gameArea.setMinHeight(0);
         HBox.setHgrow(boardViewport, Priority.ALWAYS);
