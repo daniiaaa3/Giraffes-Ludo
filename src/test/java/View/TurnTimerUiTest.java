@@ -190,6 +190,21 @@ public class TurnTimerUiTest {
     }
 
     @Test
+    void theTimeoutSoundIsPlayedOncePerTimedOutTurn() throws Exception {
+        open(GameDifficulty.EASY, TurnTimerOption.SECONDS_30);
+        java.util.List<Model.SoundEffect> heard = new CopyOnWriteArrayList<>();
+        Model.SettingsService service = new Model.SettingsService(
+                new Model.SettingsRepository(java.nio.file.Files
+                        .createTempFile("timer-sound", ".properties")));
+        FxSupport.fx(() -> controller.addEventListener(
+                new Model.SoundManager(service,
+                        (effect, volume) -> heard.add(effect))));
+        advance(30_000);
+        advance(3_000);
+        assertEquals(List.of(Model.SoundEffect.TURN_TIMEOUT), heard);
+    }
+
+    @Test
     void theCountdownIsPausedWhileADialogIsOpenAndResumesExactly()
             throws Exception {
         open(GameDifficulty.EASY, TurnTimerOption.SECONDS_60);

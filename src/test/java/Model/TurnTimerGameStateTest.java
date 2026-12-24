@@ -189,4 +189,36 @@ class TurnTimerGameStateTest {
         assertTrue(SoundEffect.class.getResource(
                 SoundEffect.TURN_TIMEOUT.getResourcePath()) != null);
     }
+
+    private static final class Recorder implements SoundOutput {
+        final List<SoundEffect> played = new java.util.ArrayList<>();
+        final List<Double> volumes = new java.util.ArrayList<>();
+
+        @Override
+        public void play(SoundEffect effect, double volume) {
+            played.add(effect);
+            volumes.add(volume);
+        }
+    }
+
+    @Test
+    void theTimeoutSoundFollowsTheMuteAndVolumeSettings() {
+        SettingsService service = new SettingsService(
+                new SettingsRepository(dir.resolve("sound.properties")));
+        Recorder out = new Recorder();
+        SoundManager sound = new SoundManager(service, out);
+        PlayerEntry player = players().get(0);
+
+        service.setVolume(40, true);
+        sound.onTurnTimedOut(player);
+        assertEquals(List.of(SoundEffect.TURN_TIMEOUT), out.played);
+        assertEquals(0.4, out.volumes.get(0), 1e-9);
+
+        service.setSoundEnabled(false);
+        sound.onTurnTimedOut(player);
+        service.setSoundEnabled(true);
+        service.setVolume(0, true);
+        sound.onTurnTimedOut(player);
+        assertEquals(1, out.played.size(), "muted or silent: nothing plays");
+    }
 }

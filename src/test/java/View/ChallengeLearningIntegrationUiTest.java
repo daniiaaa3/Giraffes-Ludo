@@ -88,7 +88,7 @@ public class ChallengeLearningIntegrationUiTest {
         return f.get(app);
     }
 
-    private static Window questionDialog(Stage main) {
+    static Window questionDialog(Stage main) {
         for (Window w : new ArrayList<>(Window.getWindows())) {
             if (w != main && w.isShowing() && w.getScene() != null
                     && w.getScene().getRoot()
@@ -99,7 +99,7 @@ public class ChallengeLearningIntegrationUiTest {
         return null;
     }
 
-    private static void answer(Stage main, List<Question> bank, boolean right)
+    static void answer(Stage main, List<Question> bank, boolean right)
             throws Exception {
         FxSupport.waitUntil("question dialog",
                 () -> questionDialog(main) != null, 15_000);
