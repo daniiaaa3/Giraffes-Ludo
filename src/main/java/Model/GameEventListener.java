@@ -30,6 +30,14 @@ public interface GameEventListener {
     default void onDiceRolled(PlayerEntry player, int steps) {
     }
 
+    /**
+     * A piece came to rest on a board square after a real move (including
+     * moves caused by questions and surprises). Fired before any question
+     * or surprise on that square is resolved.
+     */
+    default void onPieceLanded(PlayerEntry mover, Piece piece) {
+    }
+
     /** A piece of {@code player} starts moving on the board. */
     default void onPieceMoved(PlayerEntry player) {
     }

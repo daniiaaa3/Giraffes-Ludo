@@ -368,6 +368,7 @@ private void handleSmartHint() {
             finishLanding(turnOwner);
             return;
         }
+        fire(listener -> listener.onPieceLanded(turnOwner, piece));
         if (SurpriseSquareResolver.isSurpriseLanding(gameState, move)) {
             Platform.runLater(() -> resolveSurprise(piece, turnOwner));
             return;
