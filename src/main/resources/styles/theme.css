@@ -342,3 +342,30 @@
 .pg-slider:disabled {
     -fx-opacity: 0.5;
 }
+
+/* ---- final results ---------------------------------------------------- */
+
+.result-trophy {
+    -fx-background-color: #FFF1D6;
+    -fx-background-radius: 32;
+    -fx-border-color: #F0D49A;
+    -fx-border-radius: 32;
+    -fx-effect: dropshadow(gaussian, rgba(154,106,18,0.20), 14, 0.1, 0, 4);
+}
+
+.result-row-winner {
+    -fx-background-color: #FFF6E3;
+    -fx-border-color: #F0D49A;
+}
+
+.pg-btn-primary:focused {
+    -fx-border-color: #C96491;
+    -fx-border-width: 1.4;
+}
+
+/* Player Setup: let the shared gradient show behind the scrolling form. */
+.setup-scroll,
+.setup-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+}

@@ -164,13 +164,13 @@ public class GameSetupView {
         hint.getStyleClass().add("setup-hint");
 
         backButton = new Button("Back to Menu");
-        backButton.getStyleClass().addAll("menu-button", "secondary-button");
-        backButton.setMinWidth(140);
+        backButton.getStyleClass().add("pg-btn-secondary");
+        backButton.setMinSize(140, 42);
         installButtonHover(backButton);
 
         startButton = new Button("Start Game");
-        startButton.getStyleClass().addAll("menu-button", "primary-button");
-        startButton.setMinWidth(145);
+        startButton.getStyleClass().add("pg-btn-primary");
+        startButton.setMinSize(145, 42);
         startButton.setDefaultButton(true);
         installButtonHover(startButton);
 
