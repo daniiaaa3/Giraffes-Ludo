@@ -8,9 +8,8 @@ import Model.Piece.State;
 import Model.TurnRollRules.Outcome;
 
 /**
- * Isolated, scripted practice scenarios. Each load creates a fresh GameState,
- * without a GameplayController, repository, history listener or achievements.
- * Answers predict the outcome; the real domain rules then demonstrate it.
+ * Scripted, guided tutorial using the original game rules and a fresh,
+ * isolated GameState per lesson. No repositories or match listeners.
  */
 public final class TrainingAcademy {
     public enum Lesson {
@@ -50,347 +49,438 @@ public final class TrainingAcademy {
         @Override public String toString() { return group + "  /  " + title; }
     }
 
-    public record Token(PlayerColor color, int id, State state, int progress, BoardCell cell) {}
-    public record Challenge(String prompt, String dice, List<String> options) {
-        public Challenge { options = List.copyOf(options); }
+    public enum Phase { ROLL, SELECT_PIECE, REVEAL_EFFECT, QUESTION, COMPLETE }
+    private enum RollKind { NORMAL, LANDING, OPPONENT_EFFECT, ULTRA_SURPRISE }
+    public record Roll(int steps, int special, String specialName) {
+        public boolean hasSpecial() { return special > 0; }
     }
-    public record Result(boolean correct, String explanation) {}
-
     private static final PlayerEntry RED = new PlayerEntry("Red", PlayerColor.RED);
     private static final PlayerEntry BLUE = new PlayerEntry("Blue", PlayerColor.BLUE);
-    private final EnumMap<Lesson, Boolean> completed = new EnumMap<>(Lesson.class);
-    private Lesson lesson;
+    private final EnumSet<Lesson> completed = EnumSet.noneOf(Lesson.class);
     private GameState game;
-    private Challenge challenge;
-    private int correctAnswer;
-    private Result result;
-    private int target;
-    private int surpriseProgress;
-    private BoardCell practiceEffectCell;
+    private Lesson lesson;
+    private Phase phase;
+    private Roll roll;
+    private Roll lastRoll;
+    private RollKind kind;
+    private String introduction;
+    private String guidance;
+    private String feedback;
+    private List<Piece> guidedPieces = List.of();
+    private Piece opponentTarget;
+    private int normalRolls;
+    private int specialProgress;
 
     public TrainingAcademy() { load(Lesson.RELEASE); }
+    /** Read-only use by existing board views (which require a GameState instance). */
+    public GameState practiceState() { return game; }
     public Lesson lesson() { return lesson; }
-    public Challenge challenge() { return challenge; }
-    public Optional<Result> result() { return Optional.ofNullable(result); }
-    public GameBoardTopology board() { return game.getBoardTopology(); }
-    public String activePlayer() { return game.isGameOver() ? "Match completed" : game.getActivePlayer().name(); }
+    public Phase phase() { return phase; }
+    public String introduction() { return introduction; }
+    public String guidance() { return guidance; }
+    public String feedback() { return feedback; }
+    public Optional<Roll> upcomingRoll() { return phase == Phase.ROLL ? Optional.of(roll) : Optional.empty(); }
+    public Optional<Roll> lastRoll() { return Optional.ofNullable(lastRoll); }
+    public List<Piece> guidedPieces() { return guidedPieces; }
     public int completedCount() { return completed.size(); }
-    public int correctCount() { return (int) completed.values().stream().filter(Boolean::booleanValue).count(); }
-    public boolean isCompleted(Lesson value) { return completed.containsKey(value); }
-    public boolean isMastered(Lesson value) { return Boolean.TRUE.equals(completed.get(value)); }
-    public List<Token> tokens() {
-        List<Token> list = new ArrayList<>();
-        for (PlayerEntry p : game.getPlayers()) {
-            for (Piece piece : game.getPieces(p)) {
-                list.add(new Token(piece.getColor(), piece.getId(), piece.getState(),
-                    piece.getProgress(), game.getBoardCell(piece).orElse(null)));
-            }
-        }
-        return List.copyOf(list);
-    }
-    public Optional<BoardCell> practiceEffectCell() { return Optional.ofNullable(practiceEffectCell); }
-    public boolean isProtected(BoardCell cell) { return game.isProtectedSquare(cell); }
-    public void resetProgress() { completed.clear(); load(Lesson.RELEASE); }
-    public void retry() { load(lesson); }
+    public boolean isCompleted(Lesson l) { return completed.contains(l); }
+    public String activePlayer() { return game.isGameOver() ? "Match complete" : game.getActivePlayer().name(); }
+    public void restartAll() { completed.clear(); load(Lesson.RELEASE); }
+    public void replay() { load(lesson); }
 
     public void load(Lesson value) {
         lesson = Objects.requireNonNull(value);
-        result = null;
+        normalRolls = 0; specialProgress = -1; opponentTarget = null;
+        lastRoll = null; roll = null; guidedPieces = List.of(); feedback = "";
         GameDifficulty difficulty = switch (lesson) {
-            case BOOST, ZERO_BOOST, BOOST_RELEASE, HOME_DICE, EASY_QUESTION, QUESTION, SURPRISE_FINISH, SURPRISE_OPPONENT,
-                 SURPRISE_CASTLE, SURPRISE_BACK, SURPRISE_SKIP, SURPRISE_ULTRA -> GameDifficulty.MEDIUM;
+            case BOOST, ZERO_BOOST, BOOST_RELEASE, HOME_DICE, EASY_QUESTION, QUESTION,
+                 SURPRISE_FINISH, SURPRISE_OPPONENT, SURPRISE_CASTLE, SURPRISE_BACK,
+                 SURPRISE_SKIP, SURPRISE_ULTRA -> GameDifficulty.MEDIUM;
             case ULTRA, HARD_QUESTION -> GameDifficulty.HARD;
             default -> GameDifficulty.EASY;
         };
-        // Only the starting seat is fixed; special squares remain genuinely generated by the board.
-        game = GameState.forDifficulty(List.of(RED, BLUE), new Random(0) {
-            @Override public int nextInt(int bound) { return 0; }
-        }, difficulty);
-        target = 0; surpriseProgress = 0; practiceEffectCell = null;
-        // Some generated outer-track squares are not on Red’s route. Regenerate
-        // the isolated board until a useful matching square is available.
-        for (int attempt = 0; attempt < 40 && specialCandidates().isEmpty(); attempt++) {
-            game = GameState.forDifficulty(List.of(RED, BLUE), new Random(0) {
-                @Override public int nextInt(int bound) { return 0; }
-            }, difficulty);
+        game = fresh(difficulty);
+        // Choose a real special square on Red's route, with room for the shown effect.
+        // Random boards sometimes place both surprise squares off Red's usable route.
+        if (isSpecialLanding()) {
+            for (int attempt = 0; attempt < 128; attempt++) {
+                specialProgress = locateSpecial();
+                if (specialProgress >= 0) break;
+                game = fresh(difficulty);
+            }
+            if (specialProgress < 0) throw new IllegalStateException("Could not generate a suitable practice board. Replay the lesson.");
         }
         switch (lesson) {
-            case RELEASE -> set("All your pieces are in the red castle. A 6 appears. What can you do?",
-                    "Steps 6", 0, "Release a piece onto Start", "Move a castle piece six squares");
-            case MOVE -> {
-                place(red(0), 2);
-                set("Red 1 is already on the shared track. How far can it move?",
-                    "Steps 3", 1, "Move one square", "Move three squares");
-            }
+            case RELEASE -> start("All four red pieces begin in their castle. A Steps roll of 6 lets one leave onto the # starting square and earns another roll.", 6, 0);
+            case MOVE -> { place(red(0), 2); start("On Easy, the Steps die tells you exactly how many spaces your selected piece advances.", 3, 0); }
             case CAPTURE -> {
-                target = captureTarget();
+                int target = sharedTarget(false, 3, false);
                 place(red(0), target - 3); opponentAt(0, target);
-                set("Red 1 is three steps from a single blue piece on a normal, unprotected square. What happens on landing?",
-                    "Steps 3", 1, "Both pieces stay on the square", "Blue 1 returns to its castle");
+                start("Land exactly on a single opponent on an unprotected square to capture it. The captured piece returns to its castle.", 3, 0);
             }
             case SAFE -> {
-                // Find an actual protected shared cell accessible to both players.
-                target = sharedTarget(true);
+                int target = sharedTarget(true, 3, true);
                 place(red(0), target - 3); opponentAt(0, target);
-                set("Blue 1 stands on a protected square. Red 1 rolls exactly enough to land there. What happens?",
-                    "Steps 3", 0, "Both pieces remain on the square", "Blue 1 is captured");
+                start("A protected square prevents capture. The star marks a safe square; start squares are also protected.", 3, 0);
             }
             case BACKWARD_CAPTURE -> {
-                target = captureTarget();
+                int target = sharedTarget(false, 3, false);
                 place(red(0), target + 3); opponentAt(0, target);
-                set("Red 1 receives a backward-three effect. A single blue piece occupies its unprotected destination. Does backward movement capture?",
-                    "Effect −3", 1, "No, captures only work forward", "Yes, Blue 1 returns to its castle");
+                introduction = "A backward effect can capture a single opponent if the landing square is unprotected.";
+                effect("Apply the backward-three effect.");
             }
             case FORM_BLOCK -> {
                 place(red(0), 2); place(red(1), 5);
-                set("Red 1 lands on Red 2. What does this create?",
-                    "Steps 3", 1, "A capture", "A double block");
+                start("When two of your pieces occupy one square, they form a double block. Opponents cannot cross or land on it.", 3, 0);
             }
             case STOP_BLOCK -> {
                 place(red(0), 2); opponentAt(0, 5); opponentAt(1, 5);
-                set("Two blue pieces block the route three spaces ahead. Red 1 is the only piece that can move. Where may it stop?",
-                    "Steps 5", 1, "Cross the block and move five", "Stop one square before the block", "Capture both blue pieces");
+                start("The blue pair creates a double block. If no other piece can make the full move, Red stops immediately before the block and loses unused steps.", 5, 0);
             }
             case ALTERNATIVE -> {
                 place(red(0), 2); place(red(1), 10); opponentAt(0, 5); opponentAt(1, 5);
-                set("Red 1 is blocked, but Red 2 has a clear route. Which piece must you choose?",
-                    "Steps 5", 1, "Red 1 — partial move", "Red 2 — full move");
+                start("When a full move is available, you must use it instead of a partial move stopped by a double block.", 5, 0);
             }
             case IMMEDIATE -> {
                 place(red(0), 4); opponentAt(0, 5); opponentAt(1, 5);
-                set("A blue double block is immediately in front of Red 1. No other red piece can move. What happens?",
-                    "Steps 3", 1, "Jump over the double block", "No legal move; pass the turn");
+                start("An opponent double block immediately ahead prevents even a one-square move. If no other piece can move, the turn passes.", 3, 0);
             }
             case BREAK_BLOCK -> {
                 place(red(0), 4); place(red(1), 4);
-                set("Red 1 and Red 2 form your own double block. Your other pieces are in the castle. What must you do?",
-                    "Steps 3", 0, "Move one red piece, breaking the block", "Pass to keep the block");
+                start("You may move a member of your own double block. When no other legal piece can move, you must break your block.", 3, 0);
             }
             case BLOCK_START -> {
                 opponentAt(0, 0); opponentAt(1, 0);
-                set("A blue double block occupies Red's starting square. All red pieces are in the castle. What does a 6 allow?",
-                    "Steps 6", 1, "Release and capture the block", "No release; roll again because of the 6");
+                start("Even a roll of 6 cannot release a piece if an opponent double block occupies your start. The 6 still earns another roll.", 6, 0);
             }
             case BACKWARD_BLOCK -> {
                 place(red(0), 8); opponentAt(0, 6); opponentAt(1, 6);
-                set("A backward-three effect pushes Red 1 toward a blue double block two squares behind it. Where does it stop?",
-                    "Effect −3", 0, "One square before the block", "On or beyond the double block");
+                introduction = "Double blocks stop an opponent moving backward as well as forward.";
+                effect("Apply the backward-three effect.");
             }
             case SIX_STREAK -> {
                 place(red(0), 0);
-                // Complete the first two sixes with the real turn engine.
-                rollMove(6, 0, 0); rollMove(6, 0, 0);
-                set("Red already rolled two consecutive sixes and moved both times. A third 6 appears. What comes next?",
-                    "6  →  6  →  6", 1, "Move another six", "Cancel this roll and pass to Blue");
+                start("A 6 earns an extra roll. If you roll three consecutive sixes, only the third is cancelled and the turn passes. Try the entire sequence.", 6, 0);
             }
             case BOOST -> {
-                place(red(0), 2);
-                set("Medium uses Steps × (Boost − 1) for shared-track movement. What distance will Red 1 travel?",
-                    "Steps 4   •   Boost 3", 1, "12 squares", "8 squares", "4 squares");
+                place(red(0), ordinaryTrackStart(8)); start("Medium uses both dice on the shared track: Steps × (Boost − 1). Boost has values 1 through 3.", 4, 3);
             }
-            case ZERO_BOOST -> {
-                place(red(0), 2);
-                set("Red 1 is on the shared track. With Boost equal to 1, what is the track movement?",
-                    "Steps 5   •   Boost 1", 0, "0 squares; no track move", "5 squares");
-            }
-            case BOOST_RELEASE -> set("Medium: all Red pieces are in the castle. Track multiplication would give zero. Can Red still release a piece?",
-                    "Steps 6   •   Boost 1", 0, "Yes, the Steps 6 allows release", "No, the product is zero");
-            case ULTRA -> {
-                place(red(0), 2);
-                set("Hard uses Steps × (UltraBoost − 1). Predict the movement from these dice.",
-                    "Steps 3   •   UltraBoost 5", 2, "15 squares", "8 squares", "12 squares");
-            }
+            case ZERO_BOOST -> { place(red(0), 2); start("A Boost of 1 multiplies shared-track movement by zero. Here Red has no other legal move.", 5, 1); }
+            case BOOST_RELEASE -> start("Castle release depends on the Steps die alone. A 6 can release a piece even when Boost produces zero track movement.", 6, 1);
+            case ULTRA -> { place(red(0), ordinaryTrackStart(12)); start("Hard uses Steps × (UltraBoost − 1) on the shared track. UltraBoost has values 1 through 6.", 3, 5); }
             case HOME_DICE -> {
                 place(red(0), game.getFinishSteps(PlayerColor.RED) - 4);
-                set("Red 1 is already on its home path, four squares from the finish. How far will it move?",
-                    "Steps 2   •   Boost 3", 0, "2 squares; Boost is ignored", "4 squares; reach the finish");
+                start("On the six-square personal home path, only the Steps die counts. Boost and UltraBoost do not multiply movement here.", 2, 3);
             }
             case EXACT -> {
                 place(red(0), game.getFinishSteps(PlayerColor.RED) - 2);
-                set("Red 1 needs exactly two steps to finish. A 3 is rolled, then the next red turn rolls a 2. What happens?",
-                    "Steps 3, then 2", 1, "A 3 finishes the piece immediately", "3 cannot move it; 2 finishes it");
+                start("A piece needs an exact roll to finish. Red needs two steps. Watch what happens when Red rolls three first.", 3, 0);
             }
             case RANKING -> {
                 for (int i = 1; i < 4; i++) place(red(i), game.getFinishSteps(PlayerColor.RED));
                 place(red(0), game.getFinishSteps(PlayerColor.RED) - 1);
-                set("Three red pieces have finished; the last is one square away. This is a two-player game. What happens after the final piece reaches home?",
-                    "Steps 1", 1, "The game waits for Blue to finish every piece", "Red ranks first, Blue second; the game ends");
+                start("Finish all four pieces. In this two-player example, completing Red's final piece also determines the match rankings.", 1, 0);
             }
-            case EASY_QUESTION -> {
-                place(red(0), questionPosition(GameDifficulty.EASY));
-                set("Red answers an Easy-level question correctly. How many bonus steps does the question award?",
-                    "Easy question", 1, "Three forward", "One forward", "Two backward");
-            }
-            case QUESTION -> {
-                place(red(0), questionPosition(GameDifficulty.MEDIUM));
-                set("Medium question: In MVC, which component displays the user interface? Correct answers move +2; wrong answers move −2.",
-                    "Question ±2", 0, "View", "Model", "Database");
-            }
-            case HARD_QUESTION -> {
-                place(red(0), questionPosition(GameDifficulty.HARD));
-                set("Red answers a Hard-level question incorrectly. What is the normal movement penalty?",
-                    "Hard question", 1, "Back one step", "Back three steps", "Forward three steps");
+            case EASY_QUESTION, QUESTION, HARD_QUESTION -> {
+                place(red(0), specialProgress - 1);
+                introduction = "Landing on a colored ? square triggers a question. Correct answers move forward; incorrect answers move backward by the question difficulty.";
+                prepare(1, 2, RollKind.LANDING, "Roll both dice to land on the question square.");
             }
             case SURPRISE_FINISH, SURPRISE_OPPONENT, SURPRISE_CASTLE, SURPRISE_BACK, SURPRISE_SKIP, SURPRISE_ULTRA -> {
-                surpriseProgress = surprisePosition();
-                place(red(0), surpriseProgress);
-                switch (lesson) {
-                    case SURPRISE_FINISH -> set("A 10% surprise effect sends Red 1 directly to the finish. Is an exact roll needed?",
-                            "Surprise · 10%", 1, "Yes, wait for an exact roll", "No, finish immediately");
-                    case SURPRISE_OPPONENT -> {
-                        place(blue(0), 9);
-                        set("A 10% surprise lets Red choose an opponent to move backward by half the Steps result, rounded up. Blue 1 is selected. How far?",
-                                "Surprise · 10%   •   Steps 5", 0, "3 squares backward", "2 squares backward", "5 squares backward");
-                    }
-                    case SURPRISE_CASTLE -> set("The 10% return-to-castle surprise is revealed. What happens to Red 1?",
-                            "Surprise · 10%", 1, "Stay safely on the surprise square", "Return to the red castle");
-                    case SURPRISE_BACK -> set("The 30% backward surprise is revealed. There are no double blocks on the route. What is the penalty?",
-                            "Surprise · 30%", 0, "Move back up to 3 squares", "Move forward 3 squares");
-                    case SURPRISE_SKIP -> set("The 30% skip-next-turn surprise is revealed. When it would be Red's next turn, what happens?",
-                            "Surprise · 30%", 1, "Red rolls normally", "Red misses that turn");
-                    case SURPRISE_ULTRA -> set("The 10% UltraBoost surprise grants an immediate extra roll, even in Medium. What is the shared-track distance?",
-                            "Steps 2   •   UltraBoost 4", 0, "6 squares", "8 squares", "2 squares");
-                    default -> throw new IllegalStateException();
-                }
+                place(red(0), specialProgress - 1);
+                if (lesson == Lesson.SURPRISE_OPPONENT) place(blue(0), opponentBackwardStart());
+                introduction = "Landing on a gift square triggers a surprise. It is also protected against capture. This lesson demonstrates one of the six possible events.";
+                prepare(1, 2, RollKind.LANDING, "Roll both dice and land on the gift square.");
             }
         }
     }
 
-    /** Demonstrates the actual outcome, regardless of prediction; the MVC answer changes its effect. */
-    public Result answer(int choice) {
-        if (result != null) throw new IllegalStateException("Retry or select another lesson first.");
-        if (choice < 0 || choice >= challenge.options().size()) throw new IllegalArgumentException("Invalid option.");
-        boolean correct = choice == correctAnswer;
-        String explanation;
-        SurpriseEventHandler surprise = new SurpriseEventHandler(game);
+    /** The view animates the supplied fixed roll first, then calls this method. */
+    public Optional<MoveResult> rollDice() {
+        require(Phase.ROLL);
+        lastRoll = roll;
+        if (kind == RollKind.OPPONENT_EFFECT) {
+            MoveResult move = new SurpriseEventHandler(game).applyOpponentBackward(RED, opponentTarget, roll.steps());
+            game.finishLanding(RED);
+            complete("The selected blue piece moves backward by ceil(5 ÷ 2) = 3 squares.");
+            return Optional.of(move);
+        }
+        Outcome outcome;
+        if (kind == RollKind.ULTRA_SURPRISE) {
+            outcome = new SurpriseEventHandler(game).applyUltraBoostBonusTurn(RED, roll.steps(), roll.special());
+        } else {
+            normalRolls++;
+            PlayerEntry player = game.getActivePlayer();
+            outcome = roll.hasSpecial() ? game.recordAdvancedRoll(player, roll.steps(), roll.special())
+                                       : game.recordRoll(player, roll.steps());
+        }
+        if (outcome == Outcome.MOVE_REQUIRED) {
+            List<Piece> legal = game.getSelectablePieces();
+            // Highlight a deliberate demonstration move, using only pieces legal for this roll.
+            // Release and breaking a block allow the learner to choose either equivalent pawn.
+            if (lesson == Lesson.RELEASE || lesson == Lesson.BOOST_RELEASE || lesson == Lesson.BREAK_BLOCK) {
+                guidedPieces = legal;
+            } else {
+                Piece example = red(lesson == Lesson.ALTERNATIVE ? 1 : 0);
+                if (!legal.contains(example)) throw new IllegalStateException("Practice piece is not legal: " + lesson);
+                guidedPieces = List.of(example);
+            }
+            phase = Phase.SELECT_PIECE;
+            guidance = lesson == Lesson.ALTERNATIVE
+                    ? "Only the red piece with the full move is highlighted. Click it."
+                    : "Click a gold-outlined piece on the board to make the guided move.";
+            feedback = rollDescription();
+            return Optional.empty();
+        }
         switch (lesson) {
-            case RELEASE -> { rollMove(6, 0, 0); explanation = "A Steps 6 releases Red 1 onto Start and grants another roll. It does not move six spaces out of the castle."; }
-            case MOVE -> { rollMove(3, 0, 0); explanation = "Red 1 advances three track squares and the turn passes."; }
-            case CAPTURE -> { rollMove(3, 0, 0); explanation = "Red 1 lands on the single opponent. Blue 1 is returned to its castle. Capture alone does not grant a bonus roll."; }
-            case SAFE -> { rollMove(3, 0, 0); explanation = "A protected square allows opposing pieces to coexist. Blue 1 remains on the board."; }
-            case BACKWARD_CAPTURE -> { game.moveBackward(red(0), 3); explanation = "Captures are evaluated on landing during backward movement too. The unprotected blue piece returns to its castle."; }
-            case FORM_BLOCK -> { rollMove(3, 0, 0); explanation = "Two pieces of the same color on one square form a double block. Opponents cannot cross or land on it."; }
-            case STOP_BLOCK -> { rollMove(5, 0, 0); explanation = "Red 1 moves only two squares and stops just before the block. Three unused steps are lost."; }
-            case ALTERNATIVE -> { rollMove(5, 0, 1); explanation = "Red 2 must move the full five squares. A full legal move takes priority over stopping early at a block."; }
-            case IMMEDIATE -> { requireOutcome(game.recordRoll(RED, 3), Outcome.TURN_PASSED); explanation = "Red cannot move even one square, no other piece is legal, and the turn passes."; }
-            case BREAK_BLOCK -> { rollMove(3, 0, 0); explanation = "Move one member of your own block when there is no alternative legal move. Red 2 stays behind; the block is gone."; }
-            case BLOCK_START -> { requireOutcome(game.recordRoll(RED, 6), Outcome.BONUS_ROLL); explanation = "An enemy block prevents release despite the 6. The ordinary bonus roll is still earned."; }
-            case BACKWARD_BLOCK -> { game.moveBackward(red(0), 3); explanation = "Double blocks work in both directions. Red 1 moves back just one square and cannot cross the block."; }
-            case SIX_STREAK -> { requireOutcome(game.recordRoll(RED, 6), Outcome.THIRD_SIX_FORFEIT); explanation = "The third consecutive six is cancelled and Blue becomes active. The first two moves are not undone."; }
-            case BOOST -> { rollMove(4, 3, 0); explanation = "4 × (3 − 1) = 8 track squares."; }
-            case ZERO_BOOST -> { requireOutcome(game.recordAdvancedRoll(RED, 5, 1), Outcome.TURN_PASSED); explanation = "5 × (1 − 1) = 0. There is no legal track move here, so the turn passes."; }
-            case BOOST_RELEASE -> { rollMove(6, 1, 0); explanation = "The ordinary Steps 6 controls castle release even when the Boost product is zero. Red 1 enters Start and Red gets another roll."; }
-            case ULTRA -> { rollMove(3, 5, 0); explanation = "3 × (5 − 1) = 12 track squares."; }
-            case HOME_DICE -> { rollMove(2, 3, 0); explanation = "A piece already on the home path uses only the Steps die, so Red 1 moves two squares."; }
+            case ZERO_BOOST -> complete("5 × (1 − 1) = 0. No piece can move, so Blue's turn begins.");
+            case IMMEDIATE -> complete("The double block stops Red immediately. There is no legal move, so the turn passes.");
+            case BLOCK_START -> complete("No release is possible through a double block. Because the Steps die is 6, Red may roll again.");
+            case SIX_STREAK -> {
+                if (outcome != Outcome.THIRD_SIX_FORFEIT) throw new IllegalStateException("Expected third six cancellation");
+                complete("The third 6 is cancelled. The two earlier moves remain, and Blue is now active.");
+            }
             case EXACT -> {
-                requireOutcome(game.recordRoll(RED, 3), Outcome.TURN_PASSED);
-                requireOutcome(game.recordRoll(BLUE, 1), Outcome.TURN_PASSED);
-                rollMove(2, 0, 0);
-                explanation = "An overshoot is illegal. The first roll cannot move Red 1; the exact 2 on the next red turn reaches home.";
+                if (normalRolls == 1) {
+                    feedback = "Three would overshoot the finish. Red cannot move, and the turn passes.";
+                    prepare(1, 0, RollKind.NORMAL, "Roll Blue's turn. Blue has no released pieces.");
+                } else if (normalRolls == 2) {
+                    feedback = "Blue cannot release on 1. Red gets another turn.";
+                    prepare(2, 0, RollKind.NORMAL, "Roll Red's next turn for the exact finish.");
+                } else throw new IllegalStateException("Expected exact move");
             }
-            case RANKING -> {
-                rollMove(1, 0, 0);
-                if (!game.isGameOver() || !game.getRanking().equals(List.of(RED, BLUE)))
-                    throw new IllegalStateException("Expected Red first and Blue second.");
-                explanation = "Red has completed all four pieces. In a two-player match, the remaining player receives second place and the match ends.";
-            }
-            case EASY_QUESTION -> { game.applyQuestionEffect(red(0), QuestionEffect.calculateSteps(QuestionDifficulty.EASY, true)); explanation = "A correct Easy answer moves the piece one square forward."; }
-            case QUESTION -> {
-                int steps = QuestionEffect.calculateSteps(QuestionDifficulty.MEDIUM, correct);
-                game.applyQuestionEffect(red(0), steps);
-                explanation = (correct ? "View is correct. Red 1 advances two squares." : "View displays the UI. The wrong answer moves Red 1 back up to two squares.");
-            }
-            case HARD_QUESTION -> { game.applyQuestionEffect(red(0), QuestionEffect.calculateSteps(QuestionDifficulty.HARD, false)); explanation = "A wrong Hard answer applies −3; backward movement cannot go before the piece's own start."; }
-            case SURPRISE_FINISH -> { surprise.applyDirectToFinish(red(0)); explanation = "The surprise sends Red 1 straight to its final home square, without an exact roll."; }
-            case SURPRISE_OPPONENT -> { surprise.applyOpponentBackward(RED, blue(0), 5); explanation = "Half of 5 rounds up to 3. The chosen eligible blue piece walks backward three squares."; }
-            case SURPRISE_CASTLE -> { surprise.applyReturnToCastle(red(0)); explanation = "The affected piece returns to its castle and must roll a 6 to leave again."; }
-            case SURPRISE_BACK -> { surprise.applyBackwardThree(red(0)); explanation = "The piece moves backward three squares unless it reaches its own start or a double block first."; }
             case SURPRISE_SKIP -> {
-                surprise.applySkipNextTurn(RED);
-                requireOutcome(game.recordAdvancedRoll(RED, 1, 1), Outcome.TURN_PASSED);
-                requireOutcome(game.recordAdvancedRoll(BLUE, 1, 1), Outcome.TURN_PASSED);
-                if (!game.getActivePlayer().equals(BLUE)) throw new IllegalStateException("Expected Red to be skipped.");
-                explanation = "Red's current turn ends; when Blue finishes, Red's scheduled turn is skipped and Blue remains active.";
+                if (!game.getActivePlayer().equals(BLUE)) throw new IllegalStateException("Expected Red's turn to be skipped");
+                complete("After Blue's turn ends, Red's skipped turn is consumed. Blue is active again.");
+            }
+            default -> throw new IllegalStateException("Unexpected practice roll outcome: " + lesson + " " + outcome);
+        }
+        return Optional.empty();
+    }
+
+    /** Called by the original board's click handler, or an accessible action button. */
+    public Optional<MoveResult> selectPiece(Piece piece) {
+        require(Phase.SELECT_PIECE);
+        if (!guidedPieces.contains(piece)) throw new IllegalArgumentException("Select a highlighted practice piece.");
+        guidedPieces = List.of();
+        if (lesson == Lesson.SURPRISE_OPPONENT && kind == RollKind.LANDING && game.isResolvingLanding()) {
+            opponentTarget = piece;
+            prepare(5, 0, RollKind.OPPONENT_EFFECT, "Roll the Steps die to move the chosen blue piece backward.");
+            feedback = "This effect uses half the roll, rounded up.";
+            return Optional.empty();
+        }
+        MoveResult move;
+        if (kind == RollKind.LANDING) {
+            move = game.movePieceForLanding(RED, piece);
+            if (isQuestion()) {
+                if (QuestionSquareResolver.forPiece(game, piece).isEmpty()) throw new IllegalStateException("Expected question square");
+                phase = Phase.QUESTION;
+                guidance = "The question opens. Choose which answer result to demonstrate; no guessing is required.";
+                feedback = "The question difficulty controls how far the piece moves.";
+            } else {
+                if (!SurpriseSquareResolver.isSurpriseLanding(game, move)) throw new IllegalStateException("Expected surprise square");
+                effect("Open the surprise to reveal and apply its effect.");
+                feedback = "Red landed on a protected gift square.";
+            }
+            return Optional.of(move);
+        }
+        game.movePiece(game.getActivePlayer(), piece);
+        move = game.getLastMoveResult().orElseThrow();
+        if (lesson == Lesson.SIX_STREAK && normalRolls < 3) {
+            feedback = "Six number " + normalRolls + ": the move is complete and Red earns an extra roll.";
+            prepare(6, 0, RollKind.NORMAL, "Roll again to continue the consecutive-six demonstration.");
+        } else {
+            complete(switch (lesson) {
+                case RELEASE -> "The selected piece is on its # start square. A 6 also earns a bonus roll.";
+                case MOVE -> "The piece advances exactly three spaces. The turn passes to Blue.";
+                case CAPTURE -> "Blue is captured and returns to its castle. Capturing alone does not grant another roll.";
+                case SAFE -> "Both pieces remain on the protected square. Blue is not captured.";
+                case FORM_BLOCK -> "Both red pieces form a double block, preventing opponents from passing or landing there.";
+                case STOP_BLOCK -> "Red advances two spaces and stops before the double block. Three unused steps are lost.";
+                case ALTERNATIVE -> "The other red piece makes the full five-step move. A partial move is not allowed when a full move exists.";
+                case BREAK_BLOCK -> "One red piece moves away from the other. The double block is broken.";
+                case BOOST -> "4 × (3 − 1) = 8 spaces on the shared track.";
+                case BOOST_RELEASE -> "The Steps die is 6, so release is legal despite zero track movement. Red earns a bonus roll.";
+                case ULTRA -> "3 × (5 − 1) = 12 spaces on the shared track.";
+                case HOME_DICE -> "Red moves two squares, not four. Home-path movement ignores Boost.";
+                case EXACT -> "The exact roll of two reaches the finish. The earlier three could not move this piece.";
+                case RANKING -> "All four red pieces have reached home. Red ranks first and Blue second. This two-player match is complete.";
+                case SURPRISE_ULTRA -> "The immediate UltraBoost roll moves Red 2 × (4 − 1) = 6 shared-track spaces.";
+                default -> throw new IllegalStateException("Unexpected move: " + lesson);
+            });
+        }
+        return Optional.of(move);
+    }
+
+    /** Non-question effects are deliberately selected, not randomized, in training. */
+    public Optional<MoveResult> revealEffect() {
+        require(Phase.REVEAL_EFFECT);
+        SurpriseEventHandler handler = new SurpriseEventHandler(game);
+        MoveResult move;
+        switch (lesson) {
+            case BACKWARD_CAPTURE -> {
+                move = game.moveBackward(red(0), 3);
+                complete("Captures also happen on backward landings. Blue returns to its castle.");
+            }
+            case BACKWARD_BLOCK -> {
+                move = game.moveBackward(red(0), 3);
+                complete("Red moves backward one square and stops before the double block. The block remains intact.");
+            }
+            case SURPRISE_FINISH -> {
+                move = handler.applyDirectToFinish(red(0)); finishLanding();
+                complete("Direct to finish (10%): Red jumps directly home. No exact roll is needed.");
+            }
+            case SURPRISE_CASTLE -> {
+                move = handler.applyReturnToCastle(red(0)); finishLanding();
+                complete("Return to castle (10%): Red must roll a 6 to release this piece again.");
+            }
+            case SURPRISE_BACK -> {
+                move = handler.applyBackwardThree(red(0)); finishLanding();
+                complete("Move backward three (30%): the piece moves back up to three spaces, subject to blocks and its own start.");
+            }
+            case SURPRISE_OPPONENT -> {
+                guidedPieces = List.copyOf(handler.getMovableOpponentPieces(RED));
+                phase = Phase.SELECT_PIECE;
+                guidance = "Choose the highlighted blue piece.";
+                feedback = "Move opponent backward (10%): choose an eligible opponent, then roll one Steps die.";
+                return Optional.empty();
+            }
+            case SURPRISE_SKIP -> {
+                handler.applySkipNextTurn(RED); finishLanding();
+                feedback = "Skip next turn (30%): Red's next turn is marked to be skipped.";
+                prepare(1, 1, RollKind.NORMAL, "Roll Blue's turn to see the penalty take effect.");
+                return Optional.empty();
             }
             case SURPRISE_ULTRA -> {
-                requireOutcome(surprise.applyUltraBoostBonusTurn(RED, 2, 4), Outcome.MOVE_REQUIRED);
-                game.movePiece(RED, red(0));
-                explanation = "The immediate surprise roll uses UltraBoost, even on Medium: 2 × (4 − 1) = 6 squares.";
+                feedback = "UltraBoost bonus (10%): take an immediate roll with UltraBoost, even in Medium.";
+                prepare(2, 4, RollKind.ULTRA_SURPRISE, "Roll the bonus Steps and UltraBoost dice.");
+                return Optional.empty();
             }
-            default -> throw new IllegalStateException();
+            default -> throw new IllegalStateException("Not an effect lesson.");
         }
-        result = new Result(correct, explanation);
-        // A retry can improve mastery but never erases a previously correct answer.
-        completed.merge(lesson, correct, (oldValue, newValue) -> oldValue || newValue);
-        return result;
+        return Optional.of(move);
     }
 
-    private void set(String prompt, String dice, int correct, String... options) {
-        challenge = new Challenge(prompt, dice, List.of(options)); correctAnswer = correct;
+    /** Explicit demonstration choices — not a prediction quiz or a scored question. */
+    public MoveResult demonstrateQuestion(boolean correct) {
+        require(Phase.QUESTION);
+        QuestionDifficulty level = questionLevel();
+        int distance = QuestionEffect.calculateSteps(level, correct);
+        MoveResult move = game.applyQuestionEffect(red(0), distance);
+        finishLanding();
+        complete((correct ? "Correct answer: move " : "Incorrect answer: move ")
+                + Math.abs(distance) + (Math.abs(distance) == 1 ? " space " : " spaces ")
+                + (distance > 0 ? "forward." : "backward.")
+                + " The movement follows capture and double-block rules.");
+        return move;
+    }
+
+    public int questionDistance() {
+        if (!isQuestion()) throw new IllegalStateException("Not a question lesson");
+        return QuestionEffect.calculateSteps(questionLevel(), true);
+    }
+    private String rollDescription() {
+        if (roll.hasSpecial()) {
+            return "Rolled " + roll.steps() + " and " + roll.special()
+                    + (lesson == Lesson.HOME_DICE ? " — use Steps only on the home path."
+                    : lesson == Lesson.BOOST_RELEASE ? " — Steps 6 releases a castle piece."
+                    : " — shared-track movement: " + (roll.steps() * (roll.special() - 1)) + " spaces.");
+        }
+        return "Steps rolled: " + roll.steps() + ".";
+    }
+    private void finishLanding() { if (game.isResolvingLanding()) game.finishLanding(RED); }
+    private void complete(String message) {
+        feedback = message; guidance = "Lesson complete. Replay or continue to the next lesson.";
+        phase = Phase.COMPLETE; guidedPieces = List.of(); completed.add(lesson);
+    }
+    private void effect(String text) { phase = Phase.REVEAL_EFFECT; guidance = text; }
+    private void start(String intro, int steps, int special) {
+        introduction = intro; prepare(steps, special, RollKind.NORMAL, "Roll the dice to begin the demonstration.");
+    }
+    private void prepare(int steps, int special, RollKind rollKind, String instruction) {
+        kind = rollKind; roll = new Roll(steps, special,
+                special == 0 ? "" : rollKind == RollKind.ULTRA_SURPRISE || game.getDifficulty() == GameDifficulty.HARD ? "UltraBoost" : "Boost");
+        phase = Phase.ROLL; guidance = instruction;
+    }
+    private void require(Phase expected) {
+        if (phase != expected) throw new IllegalStateException("Expected " + expected + ", got " + phase);
+    }
+    private boolean isQuestion() { return lesson.group().equals("Questions"); }
+    private boolean isSpecialLanding() { return isQuestion() || lesson.group().equals("Surprises"); }
+    private QuestionDifficulty questionLevel() {
+        return switch (lesson) { case EASY_QUESTION -> QuestionDifficulty.EASY; case QUESTION -> QuestionDifficulty.MEDIUM; case HARD_QUESTION -> QuestionDifficulty.HARD; default -> throw new IllegalStateException(); };
+    }
+    private GameState fresh(GameDifficulty difficulty) {
+        return GameState.forDifficulty(List.of(RED, BLUE), new Random(0) {
+            @Override public int nextInt(int bound) { return 0; }
+        }, difficulty);
     }
     private Piece red(int id) { return game.getPieces(RED).get(id); }
     private Piece blue(int id) { return game.getPieces(BLUE).get(id); }
     private void place(Piece piece, int progress) {
-        State state = progress == game.getFinishSteps(piece.getColor()) ? State.FINISHED :
-                progress > game.getEntrySteps(piece.getColor()) ? State.HOME_PATH : State.TRACK;
+        State state = progress == game.getFinishSteps(piece.getColor()) ? State.FINISHED
+                : progress > game.getEntrySteps(piece.getColor()) ? State.HOME_PATH : State.TRACK;
         piece.moveTo(progress, state);
     }
     private void opponentAt(int id, int redProgress) {
         BoardCell cell = game.getBoardCellAt(PlayerColor.RED, redProgress).orElseThrow();
         int blueProgress = game.getBoardTopology().getPlayerPath(PlayerColor.BLUE).indexOf(cell);
-        if (blueProgress < 0 || blueProgress > game.getEntrySteps(PlayerColor.BLUE))
-            throw new IllegalStateException("Fixture cell must be shared.");
+        if (blueProgress < 0 || blueProgress > game.getEntrySteps(PlayerColor.BLUE)) throw new IllegalStateException("Not a shared cell");
         place(blue(id), blueProgress);
     }
-    private int captureTarget() { return sharedTarget(false); }
-    private int sharedTarget(boolean protection) {
-        for (int i = 3; i <= game.getEntrySteps(PlayerColor.RED); i++) {
-            BoardCell c = game.getBoardCellAt(PlayerColor.RED, i).orElseThrow();
-            int blueProgress = game.getBoardTopology().getPlayerPath(PlayerColor.BLUE).indexOf(c);
-            if (blueProgress >= 0 && blueProgress <= game.getEntrySteps(PlayerColor.BLUE)
-                    && game.isProtectedSquare(c) == protection) return i;
+    private int sharedTarget(boolean protectedSquare, int min, boolean preferStar) {
+        List<BoardCell> bluePath = game.getBoardTopology().getPlayerPath(PlayerColor.BLUE);
+        int fallback = -1;
+        for (int i = min; i <= game.getEntrySteps(PlayerColor.RED) - 3; i++) {
+            BoardCell cell = game.getBoardCellAt(PlayerColor.RED, i).orElseThrow();
+            int b = bluePath.indexOf(cell);
+            if (b < 0 || b > game.getEntrySteps(PlayerColor.BLUE) || game.isProtectedSquare(cell) != protectedSquare) continue;
+            if (!preferStar || game.getBoardTopology().getSafeSquares().contains(cell)) return i;
+            if (fallback < 0) fallback = i;
         }
-        throw new IllegalStateException("No suitable shared square.");
+        if (fallback >= 0) return fallback;
+        throw new IllegalStateException("No matching shared square");
     }
-    private int questionPosition(GameDifficulty level) {
-        // Choose a matching actual question square, preferably enough room for the effect.
-        return specialPosition(game.getBoardTopology().getQuestionSquares().entrySet().stream()
-                .filter(e -> e.getValue() == level).map(Map.Entry::getKey).toList(), 3);
+    private int ordinaryTrackStart(int distance) {
+        GameBoardTopology topology = game.getBoardTopology();
+        List<BoardCell> path = topology.getPlayerPath(PlayerColor.RED);
+        for (int start = 2; start + distance <= topology.getEntrySteps(PlayerColor.RED); start++) {
+            BoardCell dest = path.get(start + distance);
+            if (!topology.getQuestionSquares().containsKey(dest) && !topology.getSurpriseSquares().contains(dest)) return start;
+        }
+        throw new IllegalStateException("No ordinary destination");
     }
-    private int surprisePosition() {
-        return specialPosition(game.getBoardTopology().getSurpriseSquares(), 6);
+    private boolean isEffectSquare(BoardCell cell) {
+        GameBoardTopology topology = game.getBoardTopology();
+        return topology.getQuestionSquares().containsKey(cell) || topology.getSurpriseSquares().contains(cell);
     }
-    private List<BoardCell> specialCandidates() {
-        Collection<BoardCell> cells;
-        int margin;
-        if (lesson == Lesson.EASY_QUESTION || lesson == Lesson.QUESTION || lesson == Lesson.HARD_QUESTION) {
-            GameDifficulty level = lesson == Lesson.EASY_QUESTION ? GameDifficulty.EASY :
-                    lesson == Lesson.QUESTION ? GameDifficulty.MEDIUM : GameDifficulty.HARD;
-            cells = board().getQuestionSquares().entrySet().stream().filter(e -> e.getValue() == level)
-                    .map(Map.Entry::getKey).toList();
-            margin = 3;
-        } else if (lesson.group().equals("Surprises")) {
-            cells = board().getSurpriseSquares(); margin = 6;
-        } else return List.of(new BoardCell(0, 0));
-        List<BoardCell> route = board().getPlayerPath(PlayerColor.RED);
-        int entry = game.getEntrySteps(PlayerColor.RED);
-        return cells.stream().filter(c -> route.indexOf(c) >= margin && route.indexOf(c) <= entry - margin).toList();
+    private int opponentBackwardStart() {
+        List<BoardCell> path = game.getBoardTopology().getPlayerPath(PlayerColor.BLUE);
+        BoardCell gift = game.getBoardCellAt(PlayerColor.RED, specialProgress).orElseThrow();
+        for (int i = 6; i <= game.getEntrySteps(PlayerColor.BLUE); i++) {
+            if (!isEffectSquare(path.get(i-3)) && !path.get(i).equals(gift)) return i;
+        }
+        throw new IllegalStateException("No eligible opponent destination.");
     }
-    private int specialPosition(Collection<BoardCell> cells, int margin) {
-        List<BoardCell> route = game.getBoardTopology().getPlayerPath(PlayerColor.RED);
-        int entry = game.getEntrySteps(PlayerColor.RED);
-        int chosen = cells.stream().mapToInt(route::indexOf)
-                .filter(i -> i >= margin && i <= entry - margin).min().orElse(-1);
-        // Bounded regeneration fallback: an explicit practice-only effect trigger.
-        if (chosen < 0) { chosen = 10; practiceEffectCell = route.get(chosen); }
-        return chosen;
-    }
-    private void rollMove(int steps, int special, int id) {
-        Outcome outcome = special == 0 ? game.recordRoll(RED, steps) : game.recordAdvancedRoll(RED, steps, special);
-        requireOutcome(outcome, Outcome.MOVE_REQUIRED);
-        game.movePiece(RED, red(id));
-    }
-    private static void requireOutcome(Outcome actual, Outcome expected) {
-        if (actual != expected) throw new IllegalStateException("Expected " + expected + ", got " + actual);
+    private int locateSpecial() {
+        GameBoardTopology board = game.getBoardTopology();
+        List<BoardCell> path = board.getPlayerPath(PlayerColor.RED);
+        int entry = board.getEntrySteps(PlayerColor.RED);
+        int margin = isQuestion() ? 4 : 7;
+        for (int i = margin; i <= entry - margin; i++) {
+            BoardCell cell = path.get(i);
+            // Do not accidentally trigger a second special-square landing
+            // during a focused, single-effect demonstration.
+            if (lesson == Lesson.SURPRISE_ULTRA && isEffectSquare(path.get(i+6))) continue;
+            if (lesson == Lesson.SURPRISE_BACK && isEffectSquare(path.get(i-3))) continue;
+            if (isQuestion()) {
+                int distance = QuestionEffect.calculateSteps(questionLevel(), true);
+                if (isEffectSquare(path.get(i-distance)) || isEffectSquare(path.get(i+distance))) continue;
+            }
+            if (isQuestion() ?
+                    board.getQuestionSquares().get(cell) == GameDifficulty.valueOf(questionLevel().name())
+                    : board.getSurpriseSquares().contains(cell)) return i;
+        }
+        return -1;
     }
 }
