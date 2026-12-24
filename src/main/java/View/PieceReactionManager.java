@@ -133,17 +133,6 @@ public final class PieceReactionManager {
         play(piece, reaction);
     }
 
-    /**
-     * Requests a reaction that belongs to a move which the board is about to
-     * animate (the Model has already moved the piece). It always waits for
-     * {@link #settled()}, so it plays where the piece really ended up.
-     */
-    public void reactAfterMove(Piece piece, PieceReaction reaction) {
-        if (piece != null && reaction != null && enabled) {
-            pending.put(piece, reaction);
-        }
-    }
-
     /** The piece was captured: keep the sad face until it is back in the castle. */
     void captured(Piece piece) {
         hold(piece, PieceReaction.CAPTURED);
@@ -310,7 +299,7 @@ public final class PieceReactionManager {
                 lastLanded.put(mover, piece);
                 willLand(piece);
                 if (piece.isFinished()) {
-                    reactAfterMove(piece, PieceReaction.HOME_VICTORY);
+                    react(piece, PieceReaction.HOME_VICTORY);
                     return;
                 }
                 if (piece.isInCastle()) {
@@ -318,13 +307,24 @@ public final class PieceReactionManager {
                 }
                 BoardCell cell = state.getBoardCell(piece).orElse(null);
                 if (cell != null && state.isProtectedSquare(cell)) {
-                    reactAfterMove(piece, PieceReaction.SAFE_SQUARE_SPARKLE);
+                    react(piece, PieceReaction.SAFE_SQUARE_SPARKLE);
                 }
             }
 
             @Override
             public void onQuestionAnswered(PlayerEntry player, boolean correct) {
                 Piece piece = lastLanded.get(player);
+                if (piece == null) {
+                    // A question without a landing this session (resumed
+                    // game): use the player's furthest piece on the board.
+                    for (Piece candidate : state.getPieces(player)) {
+                        if (!candidate.isInCastle() && !candidate.isFinished()
+                                && (piece == null || candidate.getProgress()
+                                        > piece.getProgress())) {
+                            piece = candidate;
+                        }
+                    }
+                }
                 if (piece == null) {
                     return;
                 }
