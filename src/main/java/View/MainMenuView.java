@@ -102,9 +102,7 @@ public class MainMenuView {
         questionsButton = tile("Question Management", GameIcons.Kind.QUESTION,
                 "#A8456F", "#FCE4EE");
         questionsButton.setId("question-management-button");
-        settingsButton = tile("Settings", GameIcons.Kind.GEAR,
-                "#556379", "#E6ECF4");
-        settingsButton.setId("settings-button");
+        settingsButton = gearButton();
         howToPlayButton = tile("How to Play", GameIcons.Kind.FLAG,
                 "#2E8B63", "#DDF4E8");
         howToPlayButton.setId("how-to-play-button");
@@ -118,7 +116,6 @@ public class MainMenuView {
                 "Play with one extra goal: capture, quiz, blocks and more");
         tooltip(historyButton, "Review completed games");
         tooltip(questionsButton, "Add, edit or remove quiz questions (admin)");
-        tooltip(settingsButton, "Sound, volume and animation speed");
 
         GridPane grid = new GridPane();
         grid.setHgap(12);
@@ -128,12 +125,12 @@ public class MainMenuView {
             column.setPercentWidth(50);
             grid.getColumnConstraints().add(column);
         }
+        // Five destinations: two balanced pairs and one full-width row.
         grid.add(challengeButton, 0, 0);
         grid.add(historyButton, 1, 0);
-        grid.add(questionsButton, 0, 1);
-        grid.add(settingsButton, 1, 1);
-        grid.add(howToPlayButton, 0, 2);
-        grid.add(learningLabButton, 1, 2);
+        grid.add(howToPlayButton, 0, 1);
+        grid.add(learningLabButton, 1, 1);
+        grid.add(questionsButton, 0, 2, 2, 1);
 
         VBox nav = new VBox(12, newGameButton, continueButton, grid);
         nav.setMaxWidth(430);
@@ -179,7 +176,9 @@ public class MainMenuView {
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("pg-scroll");
 
-        root = new StackPane(scroll);
+        root = new StackPane(scroll, settingsButton);
+        StackPane.setAlignment(settingsButton, Pos.TOP_RIGHT);
+        StackPane.setMargin(settingsButton, new Insets(14, 18, 0, 0));
         root.getStyleClass().addAll("menu-root", "pg-bg");
         root.setStyle("-fx-background-color: linear-gradient(from 0% 0% to 100% 100%,"
                 + " #FFF0F7 0%, #F7EEFB 52%, #FFF7EC 100%);");
@@ -558,6 +557,45 @@ public class MainMenuView {
         button.setStyle("-fx-text-fill: #4B2542; -fx-font-size: 14px;"
                 + " -fx-font-weight: bold;");
         Theme.lift(button, 1.02);
+        return button;
+    }
+
+    /**
+     * The Settings entry: a small round gear in the top-right corner. The gear
+     * is drawn with JavaFX shapes, turns a little on hover and keeps a 44 px
+     * click target and normal keyboard focus.
+     */
+    private Button gearButton() {
+        Node gear = GameIcons.create(GameIcons.Kind.GEAR, 24, Color.web("#8A4B7A"));
+        Circle disc = new Circle(20, Color.web("#FFFFFF", 0.85));
+        disc.setStroke(Color.web("#EBC9DD"));
+        disc.setStrokeWidth(1.5);
+        StackPane face = new StackPane(disc, gear);
+        Button button = new Button();
+        button.setId("settings-button");
+        button.getStyleClass().add("pg-gear");
+        button.setGraphic(face);
+        button.setPrefSize(44, 44);
+        button.setMinSize(44, 44);
+        button.setMaxSize(44, 44);
+        button.setPadding(Insets.EMPTY);
+        button.setStyle("-fx-background-color: transparent; -fx-cursor: hand;"
+                + " -fx-background-radius: 22; -fx-focus-color: #C9A0DC;"
+                + " -fx-faint-focus-color: transparent;");
+        button.setAccessibleText("Settings");
+        button.setAccessibleHelp("Sound, volume, animation speed and turn timer");
+        button.setTooltip(new Tooltip("Settings"));
+        javafx.animation.RotateTransition turn = new javafx.animation.RotateTransition(
+                javafx.util.Duration.millis(420), gear);
+        button.hoverProperty().addListener((o, was, hover) -> {
+            turn.stop();
+            turn.setToAngle(hover ? 60 : 0);
+            turn.setDuration(Motion.ms(420));
+            turn.play();
+            disc.setFill(Color.web(hover ? "#FCE4EE" : "#FFFFFF", hover ? 1.0 : 0.85));
+            face.setScaleX(hover ? 1.08 : 1.0);
+            face.setScaleY(hover ? 1.08 : 1.0);
+        });
         return button;
     }
 
