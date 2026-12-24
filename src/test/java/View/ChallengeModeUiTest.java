@@ -258,8 +258,8 @@ public class ChallengeModeUiTest {
             assertEquals(GameDifficulty.MEDIUM, state(r).getDifficulty());
             assertFalse(state(r).getBoardTopology().getQuestionSquares()
                     .isEmpty());
-            assertEquals("Correct answers: 0 / 3",
-                    labelWithId(r, "challenge-progress-text").getText());
+            assertEquals("0 / 3",
+                    labelWithId(r, "challenge-progress-count-0").getText());
         });
     }
 

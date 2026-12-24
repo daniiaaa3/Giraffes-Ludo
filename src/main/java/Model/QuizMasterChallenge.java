@@ -60,6 +60,11 @@ public final class QuizMasterChallenge extends Challenge {
     }
 
     @Override
+    public String getStatusText() {
+        return "";   // the progress bar already shows the answers
+    }
+
+    @Override
     public String getProgressText() {
         return "Correct answers: " + correctAnswers + " / " + goal;
     }

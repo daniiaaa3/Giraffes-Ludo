@@ -70,6 +70,7 @@ public class ChallengePanelView {
                     ? lines.get(i).label() : "Progress");
             Label count = Theme.label("", "pg-caption");
             count.setStyle("-fx-font-weight: bold; -fx-text-fill: #8A3F65;");
+            count.setId("challenge-progress-count-" + i);
             counts.add(count);
             Region gap = new Region();
             HBox.setHgrow(gap, Priority.ALWAYS);
@@ -87,7 +88,9 @@ public class ChallengePanelView {
         restartButton.setId("restart-challenge-button");
         restartButton.setMaxWidth(Double.MAX_VALUE);
         restartButton.setStyle("-fx-font-size: 12px;");
-        HBox statusRow = new HBox(8, statusLabel, progressLabel);
+        statusLabel.setMinWidth(Region.USE_PREF_SIZE);
+        javafx.scene.layout.FlowPane statusRow =
+                new javafx.scene.layout.FlowPane(8, 4, statusLabel, progressLabel);
         statusRow.setAlignment(Pos.CENTER_LEFT);
         root.getChildren().addAll(statusRow, restartButton);
         root.setAlignment(Pos.TOP_LEFT);
