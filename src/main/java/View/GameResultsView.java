@@ -10,11 +10,9 @@ import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.shape.Circle;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
 
 /**
  * The final results screen: finishing order, elapsed game time and
@@ -70,8 +68,8 @@ public class GameResultsView {
     }
 
     private HBox row(int position, PlayerEntry player) {
-        Circle dot = new Circle(9,
-                Color.web(PlayerPalette.hex(player.color())));
+        StackPane avatar = AvatarImages.portrait(player.avatar(), position == 1 ? 50 : 42,
+                PlayerPalette.hex(player.color()));
 
         Label text = new Label(ordinal(position) + "  " + player.name()
                 + "  (" + PlayerPalette.displayName(player.color()) + ")");
@@ -79,8 +77,13 @@ public class GameResultsView {
         text.setWrapText(true);
         text.setMaxWidth(420);
 
-        HBox row = new HBox(12, dot, text);
+        HBox row = new HBox(12, avatar, text);
         row.setAlignment(Pos.CENTER);
+        if (position == 1) {
+            row.setPadding(new Insets(8, 15, 8, 15));
+            row.setStyle("-fx-background-color:#FFF5DF;-fx-background-radius:14;"
+                    + "-fx-border-color:#E8C77A;-fx-border-radius:14;");
+        }
         return row;
     }
 
