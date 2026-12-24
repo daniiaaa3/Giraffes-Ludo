@@ -15,7 +15,8 @@ public enum SoundEffect {
     WRONG_ANSWER("wrong"),
     SURPRISE("surprise"),
     VICTORY("victory"),
-    DEFEAT("defeat");
+    DEFEAT("defeat"),
+    TURN_TIMEOUT("turn-timeout");
 
     private final String fileName;
 

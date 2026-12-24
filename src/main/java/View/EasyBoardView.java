@@ -133,6 +133,15 @@ public class EasyBoardView extends StackPane {
 
     private final Pane movingLayer = new Pane();
 
+    private final PieceReactionManager reactions =
+            new PieceReactionManager(movingLayer, this::isAnimating);
+
+    /** @return the manager that gives the pieces their faces and reactions */
+    public PieceReactionManager getPieceReactions() {
+        return reactions;
+    }
+
+
 
 
     /** The piece currently being animated (drawn by the animation). */
@@ -919,6 +928,7 @@ public class EasyBoardView extends StackPane {
 
         if (path.size() < 2) {
             renderPieces(gameState);
+            reactions.settled();
             if (onFinished != null) onFinished.run();
             return;
         }
@@ -927,6 +937,7 @@ public class EasyBoardView extends StackPane {
         pendingCapturedPiece = captured;
         captureLanding = captured == null ? null : landing;
         animating = true;
+        reactions.willLand(piece);
 
         playPath(gameState, piece, path, Motion.STEP_MILLIS, () -> {
             if (captured == null) {
@@ -940,6 +951,7 @@ public class EasyBoardView extends StackPane {
             contact.setOnFinished(event -> {
                 pendingCapturedPiece = null;
                 captureLanding = null;
+                reactions.captured(captured);
                 playPath(lastState, captured, List.of(landing, getCastleCell(captured.getColor(), captured.getId())),
                         2 * Motion.STEP_MILLIS, () -> finishMove(onFinished));
             });
@@ -960,6 +972,7 @@ public class EasyBoardView extends StackPane {
         flyer.setEffect(new DropShadow(
                 9, 0, 4, Color.rgb(70, 35, 55, 0.45)));
         movingLayer.getChildren().add(flyer);
+        Runnable removeFace = reactions.attachFlyerFace(piece, flyer);
 
         Timeline timeline = new Timeline();
         for (int i = 1; i < path.size(); i++) {
@@ -981,6 +994,7 @@ public class EasyBoardView extends StackPane {
         timeline.setRate(Motion.speed());
         timeline.setOnFinished(event -> {
             movingLayer.getChildren().remove(flyer);
+            removeFace.run();
             hiddenPiece = null;
             afterPath.run();
         });
@@ -992,6 +1006,7 @@ public class EasyBoardView extends StackPane {
         captureLanding = null;
         renderPieces(lastState);
         animating = false;
+        reactions.settled();
         if (onFinished != null) onFinished.run();
     }
 
@@ -1159,6 +1174,7 @@ public class EasyBoardView extends StackPane {
 
 
 
+        reactions.beginRender();
         // Remove previous pieces, preserving arrows.
 
         for (StackPane[] row : cells) {
@@ -1367,15 +1383,7 @@ public class EasyBoardView extends StackPane {
 
 
 
-                pieceGroup.add(
-
-                        graphic,
-
-                        i % 2,
-
-                        i / 2
-
-                );
+                reactions.decorate(piece, graphic, pieceGroup, i % 2, i / 2);
 
             }
 

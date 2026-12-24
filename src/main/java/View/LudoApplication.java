@@ -200,6 +200,8 @@ public class LudoApplication extends Application {
             String challengerName) {
         var players = ChallengeType.players(challengerName);
         GameState state = type.createMatch(players, difficulty);
+        // Challenges use the default turn timer from Settings.
+        state.setTurnTimer(settings.getSettings().turnTimer(), 0);
         Challenge challenge = type.create(players.get(0), state);
 
         GameplayView view = new GameplayView(state);
@@ -451,6 +453,7 @@ public class LudoApplication extends Application {
      */
     private void showGameSetup(Scene scene) {
         GameSetupView view = new GameSetupView();
+        view.setSelectedTurnTimer(settings.getSettings().turnTimer());
         GameSetup model = new GameSetup();
         new GameSetupController(
                 view,
@@ -459,7 +462,8 @@ public class LudoApplication extends Application {
                 players -> showGameplay(
                         scene,
                         players,
-                        view.getSelectedDifficulty()));
+                        view.getSelectedDifficulty(),
+                        view.getSelectedTurnTimer()));
         scene.setRoot(view.getRoot());
     }
     /**
@@ -475,7 +479,8 @@ public class LudoApplication extends Application {
     private void showGameplay(
             Scene scene,
             List<PlayerEntry> players,
-            String selectedDifficulty) {
+            String selectedDifficulty,
+            Model.TurnTimerOption turnTimer) {
         GameDifficulty difficulty =
                 GameDifficulty.fromSelection(
                         selectedDifficulty);
@@ -484,6 +489,7 @@ public class LudoApplication extends Application {
                         players,
                         new Random(),
                         difficulty);
+        state.setTurnTimer(turnTimer, 0);
         startGameplay(scene, state, false, false);
     }
 

@@ -5,6 +5,7 @@ import java.util.List;
 
 import Model.GameSetup.PlayerColor;
 import Model.GameSetup.PlayerAvatar;
+import Model.TurnTimerOption;
 import javafx.animation.FadeTransition;
 import javafx.animation.ParallelTransition;
 import javafx.animation.ScaleTransition;
@@ -67,6 +68,7 @@ public class GameSetupView {
     };
 
     private final BorderPane root;
+    private final ComboBox<String> turnTimerBox;
     private final ComboBox<Integer> playerCountBox;
     private final ComboBox<String> difficultyBox;
     private final List<TextField> nameFields;
@@ -128,8 +130,23 @@ public class GameSetupView {
 
         difficultySection.setAlignment(Pos.CENTER_RIGHT);
 
+        // Assignment 7, Bonus 4: optional time limit for every turn.
+        Label timerLabel = new Label("Turn timer");
+        timerLabel.getStyleClass().add("setup-label");
+        turnTimerBox = new ComboBox<>();
+        for (TurnTimerOption option : TurnTimerOption.values()) {
+            turnTimerBox.getItems().add(option.getLabel());
+        }
+        turnTimerBox.setValue(TurnTimerOption.OFF.getLabel());
+        turnTimerBox.setId("turn-timer-choice");
+        turnTimerBox.setPrefWidth(130);
+        turnTimerBox.getStyleClass().add("setup-count");
+        turnTimerBox.setAccessibleText("Turn timer");
+        VBox timerSection = new VBox(6, timerLabel, turnTimerBox);
+        timerSection.setAlignment(Pos.CENTER_RIGHT);
+
         HBox setupSelectors =
-                new HBox(12, countSection, difficultySection);
+                new HBox(12, countSection, difficultySection, timerSection);
 
         setupSelectors.setAlignment(Pos.CENTER_RIGHT);
 
@@ -546,6 +563,16 @@ public class GameSetupView {
      */
     public String getSelectedDifficulty() {
         return difficultyBox.getValue();
+    }
+
+    /** @return the chosen time limit per turn (Off by default) */
+    public TurnTimerOption getSelectedTurnTimer() {
+        return TurnTimerOption.fromLabel(turnTimerBox.getValue());
+    }
+
+    /** Preselects the turn timer, for example the default from Settings. */
+    public void setSelectedTurnTimer(TurnTimerOption option) {
+        turnTimerBox.setValue(option.getLabel());
     }
 
     /**

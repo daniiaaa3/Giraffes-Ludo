@@ -2,6 +2,7 @@ package View;
 
 import Model.AnimationSpeed;
 import Model.GameSettings;
+import Model.TurnTimerOption;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -37,6 +38,9 @@ public class SettingsView {
     private final ToggleGroup speedGroup = new ToggleGroup();
     private final ToggleButton normalButton = new ToggleButton("Normal");
     private final ToggleButton fastButton = new ToggleButton("Fast");
+    private final ToggleGroup timerGroup = new ToggleGroup();
+    private final java.util.Map<TurnTimerOption, ToggleButton> timerButtons =
+            new java.util.EnumMap<>(TurnTimerOption.class);
     private final Button resetButton = Theme.secondary("Reset to Defaults");
     private final Button backButton = Theme.primary("Back to Main Menu");
     private final Label statusLabel = new Label();
@@ -95,6 +99,33 @@ public class SettingsView {
                 "How fast the dice, pieces and cards animate. "
                         + "Fast is twice as quick.", speedRow);
 
+        HBox timerRow = new HBox(8);
+        timerRow.setAlignment(Pos.CENTER_LEFT);
+        for (TurnTimerOption option : TurnTimerOption.values()) {
+            ToggleButton button = new ToggleButton(
+                    option.isOn() ? option.getSeconds() + " s" : "Off");
+            button.setToggleGroup(timerGroup);
+            button.setId("turn-timer-" + (option.isOn()
+                    ? Integer.toString(option.getSeconds()) : "off"));
+            button.setUserData(option);
+            button.setMinWidth(76);
+            button.setPrefHeight(40);
+            button.getStyleClass().add("pg-seg");
+            timerButtons.put(option, button);
+            timerRow.getChildren().add(button);
+        }
+        // One choice must always stay selected.
+        timerGroup.selectedToggleProperty().addListener(
+                (observable, previous, selected) -> {
+                    if (selected == null && previous != null) {
+                        previous.setSelected(true);
+                    }
+                });
+        VBox timerSection = section("Turn timer",
+                "The time limit new games start with. A turn that runs out "
+                        + "ends automatically; you can still change it for "
+                        + "each game in Player Setup.", timerRow);
+
         statusLabel.setId("settings-status");
         statusLabel.setStyle("-fx-text-fill: #1E8E5A; -fx-font-size: 12px;"
                 + " -fx-font-weight: bold;");
@@ -110,7 +141,7 @@ public class SettingsView {
         footer.setAlignment(Pos.CENTER_LEFT);
 
         VBox card = new VBox(12, eyebrow, title, hint, soundSection,
-                animationSection, footer);
+                animationSection, timerSection, footer);
         card.setPadding(new Insets(22, 34, 22, 34));
         card.setMaxWidth(680);
         card.getStyleClass().add("pg-card");
@@ -159,6 +190,7 @@ public class SettingsView {
         volumeValue.setOpacity(settings.soundEnabled() ? 1.0 : 0.5);
         (settings.animationSpeed() == AnimationSpeed.FAST
                 ? fastButton : normalButton).setSelected(true);
+        timerButtons.get(settings.turnTimer()).setSelected(true);
     }
 
     public void setStatus(String message, boolean error) {
@@ -193,6 +225,10 @@ public class SettingsView {
 
     public ToggleButton getFastSpeedButton() {
         return fastButton;
+    }
+
+    public ToggleButton getTurnTimerButton(TurnTimerOption option) {
+        return timerButtons.get(option);
     }
 
     public Button getResetButton() {

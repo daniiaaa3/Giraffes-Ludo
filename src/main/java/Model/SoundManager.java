@@ -54,4 +54,9 @@ public final class SoundManager implements GameEventListener {
     public void onSurpriseTriggered(PlayerEntry player) {
         play(SoundEffect.SURPRISE);
     }
+
+    @Override
+    public void onTurnTimedOut(PlayerEntry player) {
+        play(SoundEffect.TURN_TIMEOUT);
+    }
 }

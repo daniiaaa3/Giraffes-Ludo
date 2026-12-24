@@ -78,6 +78,9 @@ public final class GameSnapshotCodec {
             p.setProperty("player." + i + ".avatar",
                     s.players().get(i).avatar().name());
         }
+        p.setProperty("timer.seconds", Integer.toString(s.turnTimerSeconds()));
+        p.setProperty("timer.remainingMillis",
+                Long.toString(s.turnTimerRemainingMillis()));
         p.setProperty("activeIndex", Integer.toString(s.activeIndex()));
         p.setProperty("finished", indices(s.players(), s.finishedPlayers()));
         p.setProperty("skipped", indices(s.players(), s.skippedPlayers()));
@@ -184,7 +187,9 @@ public final class GameSnapshotCodec {
                     pieces,
                     parseCells(p.getProperty("board.safe", "")),
                     parseCells(p.getProperty("board.surprise", "")),
-                    questions);
+                    questions,
+                    Integer.parseInt(p.getProperty("timer.seconds", "0").trim()),
+                    Long.parseLong(p.getProperty("timer.remainingMillis", "0").trim()));
         } catch (RuntimeException e) {
             throw new CorruptSaveException(
                     "The saved game contains invalid data.", e);

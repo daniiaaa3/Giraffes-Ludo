@@ -63,6 +63,12 @@ public class GameplayView {
     private final GameDifficulty difficulty;
     private int elapsedSeconds = 0;
     private final Timeline timer;
+    // Smart Turn Timer (Assignment 7, Bonus 4): a fast ticker that only asks
+    // the controller to look at the clock; the panel exists only when on.
+    private final Timeline turnTicker;
+    private TurnTimerPanel turnTimerPanel;
+    private Runnable turnTick;
+    private Runnable turnSuspend;
     /** One player card in the roster. */
     private static final class RosterRow {
         final PlayerEntry player;
@@ -238,6 +244,22 @@ public class GameplayView {
         timer = new Timeline(new KeyFrame(
                 Duration.seconds(1), event -> updateTimer()));
         timer.setCycleCount(Timeline.INDEFINITE);
+        turnTicker = new Timeline(new KeyFrame(
+                Duration.millis(100), event -> {
+                    if (turnTick != null) {
+                        turnTick.run();
+                    }
+                }));
+        turnTicker.setCycleCount(Timeline.INDEFINITE);
+        // Never leave a ticker running once this screen has been replaced.
+        root.sceneProperty().addListener((o, was, now) -> {
+            if (now == null) {
+                turnTicker.stop();
+                if (turnTimerPanel != null) {
+                    turnTimerPanel.stop();
+                }
+            }
+        });
     }
     // ------------------------------------------------------ layout
     /**
@@ -269,20 +291,89 @@ public class GameplayView {
     /** Starts the game timer. */
     public void startTimer() {
         timer.play();
+        startTurnTicker();
     }
     /** Stops the game timer. */
     public void stopTimer() {
         timer.stop();
+        turnTicker.stop();
+        if (turnTimerPanel != null) {
+            turnTimerPanel.stop();
+        }
     }
     /** Pauses elapsed time during a leave-game confirmation. */
     public void pauseTimer() {
         timer.pause();
+        turnTicker.pause();
+        if (turnSuspend != null) {
+            turnSuspend.run();
+        }
     }
     /** Resumes elapsed time if the player stays in the game. */
     public void resumeTimer() {
         timer.play();
+        startTurnTicker();
+    }
+
+    private void startTurnTicker() {
+        if (turnTick != null) {
+            turnTicker.play();
+        }
+    }
+
+    // ------------------------------------------- Smart Turn Timer
+    /**
+     * Shows the countdown card and registers what the 100 ms ticker calls.
+     * Called once, only for matches that have a turn timer.
+     */
+    public void enableTurnTimer(Runnable tick, Runnable suspend) {
+        if (turnTimerPanel == null) {
+            turnTimerPanel = new TurnTimerPanel();
+            // Directly below the players, above any challenge card.
+            rosterPanel.getChildren().add(
+                    Math.min(2, rosterPanel.getChildren().size()),
+                    turnTimerPanel);
+        }
+        this.turnTick = tick;
+        this.turnSuspend = suspend;
+    }
+
+    /** Updates the countdown card (does nothing without a timer). */
+    public void showTurnTimer(Model.GameSetup.PlayerEntry player,
+            long remainingMs, double fraction, boolean warning, boolean paused) {
+        if (turnTimerPanel != null) {
+            turnTimerPanel.show(player.name(),
+                    PlayerPalette.hex(player.color()), remainingMs, fraction,
+                    warning, paused);
+        }
+    }
+
+    /** @return true if this match shows a turn timer */
+    public boolean hasTurnTimer() {
+        return turnTimerPanel != null;
+    }
+
+    /** True while the game window has a dialog or other window open on top. */
+    public boolean hasOtherWindowOpen() {
+        javafx.stage.Window mine = root.getScene() == null
+                ? null : root.getScene().getWindow();
+        for (javafx.stage.Window window : javafx.stage.Window.getWindows()) {
+            if (window != mine && window.isShowing()) {
+                return true;
+            }
+        }
+        return mine instanceof javafx.stage.Stage stage && stage.isIconified();
     }
     // -------------------------------------------- status and input
+    /**
+     * @return the reaction manager of the visible board (faces, reactions)
+     */
+    public PieceReactionManager getPieceReactions() {
+        return advancedBoardView == null
+                ? easyBoardView.getPieceReactions()
+                : advancedBoardView.getPieceReactions();
+    }
+
     /**
      * Reports whether a piece-movement animation is running.
      *

@@ -1,6 +1,7 @@
 package Controller;
 
 import Model.AnimationSpeed;
+import Model.TurnTimerOption;
 import Model.GameSettings;
 import Model.SettingsService;
 import Model.SoundEffect;
@@ -57,6 +58,10 @@ public class SettingsController {
                 event -> chooseSpeed(AnimationSpeed.NORMAL));
         view.getFastSpeedButton().setOnAction(
                 event -> chooseSpeed(AnimationSpeed.FAST));
+        for (TurnTimerOption option : TurnTimerOption.values()) {
+            view.getTurnTimerButton(option).setOnAction(
+                    event -> chooseTimer(option));
+        }
         view.getResetButton().setOnAction(event -> {
             service.resetToDefaults();
             reportSaved();
@@ -76,6 +81,13 @@ public class SettingsController {
         view.getBackButton().setOnAction(event -> onBack.run());
 
         service.addListener(this::show);
+    }
+
+    private void chooseTimer(TurnTimerOption option) {
+        if (!updatingView) {
+            service.setTurnTimer(option);
+            reportSaved();
+        }
     }
 
     private void chooseSpeed(AnimationSpeed speed) {
