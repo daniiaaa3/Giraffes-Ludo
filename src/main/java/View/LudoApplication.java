@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Random;
+import Controller.ChallengeSelectionController;
 import Controller.GameSetupController;
 import Controller.GameplayController;
 import Controller.MainMenuController;
@@ -16,7 +17,10 @@ import Controller.QuestionManagementController;
 import Controller.GameHistoryController;
 import Controller.GameHistorySaveController;
 import Model.AdminAuthenticationService;
+import Model.Challenge;
+import Model.ChallengeType;
 import Model.GameDifficulty;
+import Model.GameEventListener;
 import Model.GameSetup;
 import Model.GameSetup.PlayerEntry;
 import Model.GameResult;
@@ -46,6 +50,7 @@ import javafx.stage.Stage;
 public class LudoApplication extends Application {
     private GameplayView activeGameplayView;
     private GameState activeGameState;
+    private GameplayController activeController;
     // Persistent game history storage.
     private final GameHistoryRepository historyRepository =
             new GameHistoryRepository(
@@ -116,9 +121,100 @@ public class LudoApplication extends Application {
                 () -> showGameSetup(scene),
                 () -> showAdminLogin(scene),
                 () -> showGameHistory(scene),
-                () -> continueSavedGame(scene));
+                () -> continueSavedGame(scene),
+                () -> showChallengeSelection(scene));
         refreshContinueButton(view);
         scene.setRoot(view.getRoot());
+    }
+
+    // ------------------------------------------------------------------
+    // Assignment 7, Bonus 2: Challenge Mode
+    // ------------------------------------------------------------------
+
+    /** Displays the challenge cards. */
+    private void showChallengeSelection(Scene scene) {
+        ChallengeSelectionView view = new ChallengeSelectionView();
+        new ChallengeSelectionController(
+                view,
+                () -> showMainMenu(scene),
+                (type, difficulty, name) ->
+                        startChallenge(scene, type, difficulty, name));
+        scene.setRoot(view.getRoot());
+    }
+
+    /**
+     * Starts a challenge: an ordinary two-player match plus a
+     * {@link Challenge} that follows the real game events. Challenge matches
+     * are not added to the game history and cannot be saved.
+     */
+    private void startChallenge(
+            Scene scene,
+            ChallengeType type,
+            GameDifficulty difficulty,
+            String challengerName) {
+        var players = ChallengeType.players(challengerName);
+        GameState state = type.createMatch(players, difficulty);
+        Challenge challenge = type.create(players.get(0));
+
+        GameplayView view = new GameplayView(state);
+        GameplayController controller = new GameplayController(
+                view,
+                state,
+                new StepsDice(),
+                () -> confirmReturnToMenu(scene, view));
+        view.hideSaveGame();
+
+        ChallengePanelView panel = new ChallengePanelView(challenge);
+        panel.getRestartButton().setOnAction(event -> {
+            view.stopTimer();
+            startChallenge(scene, type, difficulty, challengerName);
+        });
+        view.addSidePanelCard(panel.getRoot());
+
+        Runnable showResult = () -> showChallengeResult(
+                scene, view, state, challenge, difficulty,
+                () -> startChallenge(scene, type, difficulty, challengerName));
+        controller.addEventListener(challenge);
+        controller.addEventListener(new GameEventListener() {
+            @Override
+            public void onEffectsSettled() {
+                if (challenge.isFinished()) {
+                    Platform.runLater(showResult);
+                }
+            }
+        });
+        // A match that ends first has already failed the challenge.
+        controller.setOnGameOver(result -> showResult.run());
+
+        activeGameWasResumed = false;
+        activeGameState = state;
+        activeController = controller;
+        activeGameplayView = view;
+        scene.setRoot(view.getRoot());
+        view.startTimer();
+    }
+
+    /** Shows the success or failure card, once, after play has settled. */
+    private void showChallengeResult(
+            Scene scene,
+            GameplayView view,
+            GameState state,
+            Challenge challenge,
+            GameDifficulty difficulty,
+            Runnable restart) {
+        if (activeGameplayView != view || !challenge.isFinished()) {
+            return;
+        }
+        view.stopTimer();
+        activeGameplayView = null;
+        activeGameState = null;
+
+        ChallengeResultView result = new ChallengeResultView(
+                challenge, difficulty, state.getElapsedTime());
+        result.getRestartButton().setOnAction(event -> restart.run());
+        result.getMenuButton().setOnAction(
+                event -> showMainMenu(scene));
+        scene.setRoot(result.getRoot());
     }
 
     /** Enables Continue Game only if a save exists. */
@@ -348,6 +444,7 @@ public class LudoApplication extends Application {
         }
 
         activeGameState = state;
+        activeController = controller;
         activeGameplayView = view;
         scene.setRoot(view.getRoot());
         view.startTimer();

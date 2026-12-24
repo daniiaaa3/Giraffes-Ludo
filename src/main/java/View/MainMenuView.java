@@ -25,6 +25,7 @@ public class MainMenuView {
     private final StackPane root;
     private final Button newGameButton;
     private final Button continueButton;
+    private final Button challengeButton;
     private final Button historyButton;
     private final Button questionsButton;
 
@@ -48,15 +49,20 @@ public class MainMenuView {
         continueButton = createButton("Continue Game", false);
         continueButton.setId("continue-game-button");
         setContinueAvailable(false, null);
+        challengeButton = createButton("Challenge Mode", false);
+        challengeButton.setId("challenge-mode-button");
         historyButton = createButton("Game History", false);
         questionsButton = createButton("Question Management", false);
-
-        VBox actions = new VBox(11, newGameButton, continueButton, historyButton, questionsButton);
+        // Two buttons per row keep the whole menu inside the smallest window.
+        HBox challengeRow = pair(challengeButton, historyButton);
+        HBox managementRow = pair(questionsButton);
+        VBox actions = new VBox(10, newGameButton, continueButton,
+                challengeRow, managementRow);
         actions.setAlignment(Pos.CENTER);
         actions.setFillWidth(true);
         actions.setMaxWidth(375);
 
-        VBox left = new VBox(17, eyebrow, title, tagline, description, features, actions);
+        VBox left = new VBox(14, eyebrow, title, tagline, description, features, actions);
         left.setAlignment(Pos.CENTER);
         left.setPadding(new Insets(34, 35, 34, 35));
         left.setPrefWidth(520);
@@ -107,6 +113,18 @@ public class MainMenuView {
         animateEntrance(menu);
     }
 
+    /** Places secondary buttons side by side with equal widths. */
+    private HBox pair(Button... buttons) {
+        HBox row = new HBox(10, buttons);
+        row.setAlignment(Pos.CENTER);
+        for (Button button : buttons) {
+            HBox.setHgrow(button, javafx.scene.layout.Priority.ALWAYS);
+            button.setMaxWidth(Double.MAX_VALUE);
+            button.setPrefHeight(46);
+        }
+        return row;
+    }
+
     private Label centeredLabel(String text, int fontSize, String color, boolean bold) {
         Label label = new Label(text);
         label.setTextAlignment(TextAlignment.CENTER);
@@ -138,7 +156,7 @@ public class MainMenuView {
 
     private Button createButton(String text, boolean primary) {
         Button button = new Button(text);
-        button.setPrefHeight(primary ? 59 : 50);
+        button.setPrefHeight(primary ? 56 : 46);
         button.setMaxWidth(Double.MAX_VALUE);
         button.setAlignment(Pos.CENTER);
 
@@ -209,6 +227,7 @@ public class MainMenuView {
     public Parent getRoot() { return root; }
     public Button getNewGameButton() { return newGameButton; }
     public Button getContinueButton() { return continueButton; }
+    public Button getChallengeButton() { return challengeButton; }
     public Button getHistoryButton() { return historyButton; }
     public Button getQuestionsButton() { return questionsButton; }
 }

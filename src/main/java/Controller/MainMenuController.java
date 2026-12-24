@@ -33,11 +33,21 @@ public class MainMenuController {
     public MainMenuController(MainMenuView view, Runnable onNewGame,
             Runnable onQuestionManagement, Runnable onGameHistory,
             Runnable onContinueGame) {
+        this(view, onNewGame, onQuestionManagement, onGameHistory,
+                onContinueGame, () -> { });
+    }
+
+    /** Adds Challenge Mode (Assignment 7, Bonus 2). */
+    public MainMenuController(MainMenuView view, Runnable onNewGame,
+            Runnable onQuestionManagement, Runnable onGameHistory,
+            Runnable onContinueGame, Runnable onChallengeMode) {
         if (view == null || onNewGame == null || onQuestionManagement == null
-                || onGameHistory == null || onContinueGame == null) {
+                || onGameHistory == null || onContinueGame == null
+                || onChallengeMode == null) {
             throw new IllegalArgumentException("Main menu dependencies cannot be null.");
         }
         view.getContinueButton().setOnAction(event -> onContinueGame.run());
+        view.getChallengeButton().setOnAction(event -> onChallengeMode.run());
         view.getNewGameButton().setOnAction(event -> onNewGame.run());
         view.getQuestionsButton().setOnAction(event -> onQuestionManagement.run());
         view.getHistoryButton().setOnAction(event -> onGameHistory.run());
