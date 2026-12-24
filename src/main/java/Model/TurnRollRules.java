@@ -276,6 +276,27 @@ public class TurnRollRules {
     }
    
  
+    /** @return true while an earned extra roll is waiting to be used */
+    boolean isBonusRollPending() {
+        return bonusRollPending;
+    }
+
+    /**
+     * Restores the turn state of a saved game. A save is only made while
+     * the game waits for a roll, so the phase is always AWAITING_ROLL.
+     */
+    void restoreAwaitingRoll(int savedConsecutiveSixes, boolean savedBonus) {
+        if (savedConsecutiveSixes < 0
+                || savedConsecutiveSixes >= MAX_CONSECUTIVE_SIXES) {
+            throw new IllegalArgumentException(
+                    "Saved count of sixes is out of range.");
+        }
+        this.phase = Phase.AWAITING_ROLL;
+        this.consecutiveSixes = savedConsecutiveSixes;
+        this.bonusAfterMove = false;
+        this.bonusRollPending = savedBonus;
+    }
+
     /**
      * Keeps the current player active while landing
      * effects are being resolved.
