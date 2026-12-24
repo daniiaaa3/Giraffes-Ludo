@@ -166,6 +166,14 @@ public class GameState {
         return turnManager.getPlayers();
     }
 
+    /**
+     * @return how many complete turns the player has finished. A turn that
+     *         is skipped by a surprise is not counted.
+     */
+    public int getCompletedTurns(PlayerEntry player) {
+        return turnManager.getCompletedTurns(requireKnown(player));
+    }
+
     public PlayerEntry getActivePlayer() {
         return rules.getActivePlayer();
     }
@@ -351,6 +359,157 @@ public class GameState {
     /** Continues counting time after {@link #pauseClock}. */
     public void resumeClock() {
         clock.resume();
+    }
+
+    // ------------------------------------------------------
+    // Assignment 7, Bonus 1: Smart Save and Resume
+    // ------------------------------------------------------
+
+    /**
+     * A match can only be saved at a stable checkpoint: nobody has rolled
+     * yet this step, no move is waiting for a piece choice, and no landing
+     * effect (question, surprise, capture) is still being resolved.
+     *
+     * @return true when {@link #createSnapshot()} is allowed
+     */
+    public boolean isSaveCheckpoint() {
+        return !isGameOver() && rules.isAwaitingRoll();
+    }
+
+    /**
+     * Captures the complete state of this match.
+     *
+     * @throws IllegalStateException if the match is not at a stable
+     *         checkpoint, so that no half-finished effect can be saved
+     */
+    public GameSnapshot createSnapshot() {
+        if (!isSaveCheckpoint()) {
+            throw new IllegalStateException(
+                    "The game can only be saved while it waits for a dice roll.");
+        }
+        Map<PlayerColor, List<GameSnapshot.PiecePosition>> positions =
+                new EnumMap<>(PlayerColor.class);
+        for (PlayerEntry player : turnManager.getPlayers()) {
+            List<GameSnapshot.PiecePosition> own = new ArrayList<>();
+            for (Piece piece : pieces.get(player.color())) {
+                own.add(new GameSnapshot.PiecePosition(
+                        piece.getState(), piece.getProgress()));
+            }
+            positions.put(player.color(), own);
+        }
+        return new GameSnapshot(
+                topology.getDifficulty(),
+                turnManager.getPlayers(),
+                turnManager.getActiveIndex(),
+                turnManager.getFinishedPlayers(),
+                turnManager.getSkippedPlayers(),
+                rules.getConsecutiveSixes(),
+                rules.isBonusRollPending(),
+                ranking.getRanking(),
+                clock.elapsed().toMillis(),
+                positions,
+                topology.getSafeSquares(),
+                topology.getSurpriseSquares(),
+                topology.getQuestionSquares(),
+                turnTimerSeconds,
+                turnTimerRemainingMillis);
+    }
+
+    /**
+     * Rebuilds a match from a snapshot. Everything is validated, so a
+     * damaged or inconsistent snapshot is rejected with an
+     * {@link IllegalArgumentException} instead of producing a broken game.
+     */
+    public static GameState restore(GameSnapshot snapshot) {
+        if (snapshot == null) {
+            throw new IllegalArgumentException("Saved game is missing.");
+        }
+        try {
+            return restoreChecked(snapshot);
+        } catch (IllegalStateException | NullPointerException
+                | IndexOutOfBoundsException error) {
+            throw new IllegalArgumentException(
+                    "The saved game is not consistent: "
+                    + error.getMessage(), error);
+        }
+    }
+
+    private static GameState restoreChecked(GameSnapshot s) {
+        Map<BoardCell, SpecialSquarePlacementStrategy.QuestionDifficulty>
+                questions = new java.util.HashMap<>();
+        s.questionSquares().forEach((cell, level) -> questions.put(cell,
+                SpecialSquarePlacementStrategy.QuestionDifficulty
+                        .valueOf(level.name())));
+        SpecialSquarePlacementStrategy.Placement placement =
+                new SpecialSquarePlacementStrategy.Placement(
+                        s.safeSquares(), questions, s.surpriseSquares());
+
+        EasyBoard easy = new EasyBoard();
+        GameBoardTopology topology = new GameBoardTopology(
+                s.difficulty(), easy,
+                new FixedSpecialSquarePlacementStrategy(placement));
+        TurnManager turns = new TurnManager(s.players(), new Random());
+        turns.restore(s.activeIndex(), s.finishedPlayers(),
+                s.skippedPlayers());
+
+        GameState game = new GameState(
+                easy, topology, turns, ProtectedSquares.none());
+        game.rules.restoreAwaitingRoll(
+                s.consecutiveSixes(), s.bonusRollPending());
+
+        for (PlayerEntry player : s.players()) {
+            List<GameSnapshot.PiecePosition> saved =
+                    s.pieces().get(player.color());
+            List<Piece> own = game.pieces.get(player.color());
+            if (saved == null || saved.size() != own.size()) {
+                throw new IllegalArgumentException(
+                        "Saved pieces are missing for " + player.color() + ".");
+            }
+            for (int i = 0; i < own.size(); i++) {
+                GameSnapshot.PiecePosition position = saved.get(i);
+                int progress = position.progress();
+                if (progress < Piece.CASTLE_PROGRESS
+                        || progress > game.getFinishSteps(player.color())) {
+                    throw new IllegalArgumentException(
+                            "A saved piece is outside the board.");
+                }
+                game.placeAt(own.get(i), progress);
+                if (own.get(i).getState() != position.state()) {
+                    throw new IllegalArgumentException(
+                            "A saved piece state does not match its position.");
+                }
+            }
+        }
+
+        for (PlayerEntry ranked : s.ranking()) {
+            if (!game.hasFinished(ranked) || !game.ranking.complete(ranked)) {
+                throw new IllegalArgumentException(
+                        "The saved ranking is not consistent.");
+            }
+        }
+        if (game.isGameOver()) {
+            throw new IllegalArgumentException(
+                    "The saved game was already finished.");
+        }
+        if (!new java.util.HashSet<>(game.ranking.getRanking())
+                .equals(s.finishedPlayers())) {
+            throw new IllegalArgumentException(
+                    "The saved finished players do not match the ranking.");
+        }
+        if (s.finishedPlayers().contains(turns.getActivePlayer())) {
+            throw new IllegalArgumentException(
+                    "A finished player cannot be the active player.");
+        }
+        if (s.elapsedMillis() < 0) {
+            throw new IllegalArgumentException(
+                    "The saved playing time is negative.");
+        }
+        game.clock = new GameClock(
+                game.timeSource, Duration.ofMillis(s.elapsedMillis()));
+        game.setTurnTimer(
+                TurnTimerOption.fromSeconds(s.turnTimerSeconds()),
+                s.turnTimerRemainingMillis());
+        return game;
     }
 
     /** Replaces the time source and restarts the clock (for tests). */
@@ -1073,6 +1232,57 @@ boolean isLegalWithDice(
                     "Die value must be between 1 and 6.");
         }
     }
+    /**
+     * Ends the active player's turn without a move (used when a turn time
+     * limit runs out). The pending roll, bonus roll and six streak are
+     * dropped and the turn passes through the normal turn rules, so turn
+     * counting, skipped players and finished players behave as usual.
+     *
+     * @return the player whose turn starts next
+     * @throws IllegalStateException if the game is over, it is not the
+     *         player's turn, or a landing is still being resolved
+     */
+    public PlayerEntry forfeitTurn(PlayerEntry player) {
+        requireGameInProgress();
+        turnManager.requireActivePlayer(player);
+        rules.forfeitActiveTurn(player);
+        pendingRoll = 0;
+        pendingSpecialDie = 0;
+        pendingUltraBoostSurprise = false;
+        return getActivePlayer();
+    }
+
+    /** @return true while the active player's extra roll is waiting */
+    public boolean isBonusRollPending() {
+        return rules.isBonusRollPending();
+    }
+
+    // ---- Assignment 7, Bonus 4: Smart Turn Timer settings of this match
+    private int turnTimerSeconds;
+    private long turnTimerRemainingMillis;
+
+    /** @return the per-turn limit in seconds; 0 means no timer */
+    public int getTurnTimerSeconds() {
+        return turnTimerSeconds;
+    }
+
+    /** @return the time left on the saved countdown; 0 if none was saved */
+    public long getTurnTimerRemainingMillis() {
+        return turnTimerRemainingMillis;
+    }
+
+    /**
+     * Chooses the per-turn limit of this match and the remaining time of the
+     * current countdown (used by Save and Resume).
+     */
+    public void setTurnTimer(TurnTimerOption option, long remainingMillis) {
+        this.turnTimerSeconds = option.getSeconds();
+        this.turnTimerRemainingMillis = option.isOn()
+                ? Math.max(0, Math.min(remainingMillis,
+                        option.getSeconds() * 1000L))
+                : 0;
+    }
+
     public void skipNextTurn(PlayerEntry player) {
         requireGameInProgress();
         rules.skipNextTurn(player);

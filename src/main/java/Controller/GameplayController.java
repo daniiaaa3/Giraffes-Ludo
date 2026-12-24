@@ -3,14 +3,18 @@ package Controller;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
 import Model.BoostDiceCreator;
 import Model.GameDifficulty;
+import Model.GameEventListener;
 import Model.GameResult;
 import Model.GameSetup.PlayerEntry;
+import Model.GameSnapshot;
 import Model.GameState;
 import Model.MoveResult;
 import Model.Piece;
@@ -33,6 +37,7 @@ import Model.UltraBoostDiceCreator;
 import Model.SmartMoveAdvisor;
 import Model.MoveRecommendation;
 
+import View.GameDialog;
 import View.GameplayView;
 import View.QuestionDialog;
 import View.SurpriseDialog;
@@ -60,6 +65,8 @@ public class GameplayController {
 
     private QuestionDialog questionDialog;
     private QuestionObserver learningObserver;
+    // Smart Turn Timer (Assignment 7, Bonus 4); null when the match has none.
+    private TurnTimerController turnTimer;
 
     /** Optional educational-history observer; attach before the first real question. */
     public void setLearningObserver(QuestionObserver observer) {
@@ -72,6 +79,16 @@ public class GameplayController {
 
     // US-09 / FR-8.4: told once, after the last move has been resolved.
     private Consumer<GameResult> onGameOver;
+    private SaveGameHandler saveHandler;
+    private boolean diceRolling;
+    private final List<GameEventListener> eventListeners = new ArrayList<>();
+    private final Map<PlayerEntry, Integer> reportedTurns = new HashMap<>();
+
+    /** Writes a snapshot somewhere durable (Bonus 1: Save and Resume). */
+    @FunctionalInterface
+    public interface SaveGameHandler {
+        void save(GameSnapshot snapshot) throws IOException;
+    }
 
     public GameplayController(
             GameplayView view,
@@ -141,6 +158,8 @@ public class GameplayController {
 
         view.setOnPieceSelected(
                 this::handlePieceSelection);
+        view.getSaveGameButton().setOnAction(
+                event -> handleSaveGame());
 
         if (onReturnToMenu != null) {
 
@@ -150,6 +169,12 @@ public class GameplayController {
                     event -> onReturnToMenu.run());
         }
 
+        for (PlayerEntry player : gameState.getPlayers()) {
+            reportedTurns.put(player, gameState.getCompletedTurns(player));
+        }
+        useTurnTimerClock(() -> System.nanoTime() / 1_000_000L);
+        // Expressive pieces: faces react to real game events only.
+        addEventListener(view.getPieceReactions().listenerFor(gameState));
         refreshView();
 
         view.showGameMessage(
@@ -190,8 +215,137 @@ private void handleSmartHint() {
 }
 
 
+    /**
+     * Registers an observer of real match events (captures, answers,
+     * completed turns, game over). Challenge Mode uses this; ordinary games
+     * simply have no listeners.
+     */
+    public void addEventListener(GameEventListener listener) {
+        eventListeners.add(java.util.Objects.requireNonNull(listener));
+    }
+
+    // A faulty observer must never break the game itself.
+    private void fire(java.util.function.Consumer<GameEventListener> event) {
+        for (GameEventListener listener : List.copyOf(eventListeners)) {
+            try {
+                event.accept(listener);
+            } catch (RuntimeException error) {
+                System.getLogger(GameplayController.class.getName()).log(
+                        System.Logger.Level.ERROR,
+                        "A game event listener failed", error);
+            }
+        }
+    }
+
+    /** Reports each newly completed turn exactly once. */
+    private void reportCompletedTurns() {
+        for (PlayerEntry player : gameState.getPlayers()) {
+            int done = gameState.getCompletedTurns(player);
+            int seen = reportedTurns.getOrDefault(player, 0);
+            reportedTurns.put(player, done);
+            for (int i = seen; i < done; i++) {
+                fire(listener -> listener.onTurnCompleted(player));
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Assignment 7, Bonus 4: Smart Turn Timer
+    // ------------------------------------------------------------------
+
+    /**
+     * (Re)builds the turn timer from the match's saved limit with the given
+     * millisecond clock. The application uses the real clock; tests pass a
+     * clock they move by hand. Does nothing when the match has no timer.
+     */
+    public void useTurnTimerClock(java.util.function.LongSupplier clock) {
+        turnTimer = new TurnTimerController(gameState, view, clock,
+                this::playerCanActNow, this::endTurnBecauseTimeRanOut);
+        if (!turnTimer.isEnabled()) {
+            turnTimer = null;
+        }
+    }
+
+    /** Looks at the clock once; the view's ticker calls this every 100 ms. */
+    public void tickTurnTimer() {
+        if (turnTimer != null) {
+            turnTimer.tick();
+        }
+    }
+
+    /** @return the time left on the turn countdown, or -1 without a timer */
+    public long getTurnTimerRemainingMillis() {
+        return turnTimer == null ? -1 : turnTimer.getRemainingMillis();
+    }
+
+    /**
+     * True only while the active player could really act: waiting for a roll
+     * or a piece choice, with no question, surprise, dice roll, animation or
+     * landing effect in progress.
+     */
+    private boolean playerCanActNow() {
+        return !gameState.isGameOver()
+                && !questionInProgress
+                && !diceRolling
+                && !view.isAnimating()
+                && !gameState.isResolvingLanding()
+                && (gameState.isAwaitingRoll() || gameState.isAwaitingMove());
+    }
+
+    /** The countdown ended: end this player's turn, once, safely. */
+    private void endTurnBecauseTimeRanOut() {
+        if (!playerCanActNow()) {
+            return;   // never skip a turn while something is in progress
+        }
+        PlayerEntry player = gameState.getActivePlayer();
+        PlayerEntry next = gameState.forfeitTurn(player);
+        pendingCaptureMessages.clear();
+        view.showExtraRoll(false);
+        view.showGameMessage("Time's up! " + player.name()
+                + "'s turn is over. It is " + next.name() + "'s turn");
+        fire(listener -> listener.onTurnTimedOut(player));
+        refreshView();
+        fire(GameEventListener::onEffectsSettled);
+    }
+
+    /** Registers where "Save Game" writes to; without it saving is off. */
+    public void setOnSaveGame(SaveGameHandler handler) {
+        this.saveHandler = handler;
+        refreshView();
+    }
+
+    /**
+     * Saves the game, but only at a stable checkpoint: no question,
+     * dice roll, piece movement or landing effect may be in progress.
+     */
+    private void handleSaveGame() {
+        if (saveHandler == null || !canSaveNow()) {
+            view.showGameMessage(
+                    "You can save while waiting for a dice roll");
+            return;
+        }
+        try {
+            if (turnTimer != null) {
+                turnTimer.rememberForSave();
+            }
+            saveHandler.save(gameState.createSnapshot());
+            view.showGameMessage(
+                    "Game saved. Choose Continue Game in the main menu "
+                    + "to resume it later");
+        } catch (IOException | RuntimeException error) {
+            GameDialog.showError(ownerWindow(), "Game Not Saved",
+                    "The game could not be saved: " + error.getMessage()
+                    + ". Your current game continues normally.");
+        }
+    }
+
+    private boolean canSaveNow() {
+        return !questionInProgress && !diceRolling && !view.isAnimating()
+                && gameState.isSaveCheckpoint();
+    }
+
     private void handleRoll() {
-        if (questionInProgress || view.isAnimating()) {
+        if (questionInProgress || diceRolling || view.isAnimating()) {
             return;
         }
         if (!gameState.isAwaitingRoll()) {
@@ -203,7 +357,11 @@ private void handleSmartHint() {
         GameDifficulty difficulty = gameState.getDifficulty();
         int special = specialDiceCreator == null ? 0 : specialDiceCreator.roll();
         view.showExtraRoll(false);
+        diceRolling = true;
+        view.setSaveEnabled(false);
+        fire(listener -> listener.onDiceRolled(player, steps));
         view.animateDiceRoll(steps, special, () -> {
+            diceRolling = false;
             boolean hasLegalMove;
             Outcome outcome;
             if (difficulty == GameDifficulty.EASY) {
@@ -217,6 +375,7 @@ private void handleSmartHint() {
             }
             handleRollOutcome(outcome, player, hasLegalMove, steps);
             refreshView();
+            fire(GameEventListener::onEffectsSettled);
         });
     }
 
@@ -247,6 +406,7 @@ private void handleSmartHint() {
         }
         Consumer<GameResult> handler = onGameOver;
         onGameOver = null;
+        fire(GameEventListener::onGameOver);
         view.setSelectablePieces(List.of());
         view.setRollEnabled(false);
         view.setSmartHintEnabled(false);
@@ -270,6 +430,7 @@ private void handleSmartHint() {
             view.updateBoard(gameState);
             afterMove.run();
         } else {
+            fire(listener -> listener.onPieceMoved(turnOwner));
             view.animatePieceMove(gameState, move, afterMove);
         }
     }
@@ -282,6 +443,7 @@ private void handleSmartHint() {
             finishLanding(turnOwner);
             return;
         }
+        fire(listener -> listener.onPieceLanded(turnOwner, piece));
         if (SurpriseSquareResolver.isSurpriseLanding(gameState, move)) {
             Platform.runLater(() -> resolveSurprise(piece, turnOwner));
             return;
@@ -313,6 +475,8 @@ private void handleSmartHint() {
                 finishLanding(turnOwner);
                 return;
             }
+            fire(listener -> listener.onQuestionAnswered(
+                    turnOwner, result.get().isCorrect()));
             MoveResult move = gameState.applyQuestionEffect(piece, result.get().getMovementSteps());
             animateLanding(move, turnOwner, false);
         } catch (IOException | RuntimeException error) {
@@ -327,6 +491,7 @@ private void handleSmartHint() {
         }
         try {
             SurpriseEvent event = surpriseSelector.selectEvent();
+            fire(listener -> listener.onSurpriseTriggered(turnOwner));
             String message = switch (event) {
                 case DIRECT_TO_FINISH -> "The piece goes directly to the finish!";
                 case MOVE_OPPONENT_BACKWARD -> "Choose an opponent and a piece. Roll Steps to move it backward.";
@@ -492,6 +657,7 @@ private void handleSmartHint() {
         } else {
             questionInProgress = false;
             refreshView();
+            fire(GameEventListener::onEffectsSettled);
             reportGameOver();
         }
         view.showGameMessage(message);
@@ -505,12 +671,15 @@ private void handleSmartHint() {
             view.showGameMessage(String.join(" | ", pendingCaptureMessages));
             pendingCaptureMessages.clear();
         }
+        fire(GameEventListener::onEffectsSettled);
         reportGameOver();
     }
 
     private void rememberCapture(MoveResult move, PlayerEntry mover) {
         if (move == null || !move.isCapture()) return;
         Piece victim = move.captured().orElseThrow();
+        PlayerEntry victimOwner = ownerOf(victim);
+        fire(listener -> listener.onPieceCaptured(mover, victimOwner));
         String victimName = gameState.getPlayers().stream()
                 .filter(player -> player.color() == victim.getColor())
                 .map(PlayerEntry::name).findFirst().orElse(victim.getColor().name());
@@ -569,6 +738,7 @@ private void handleSmartHint() {
 
 
 private void refreshView() {
+    reportCompletedTurns();
 
     view.setCurrentPlayer(
             gameState.getActivePlayer().name());
@@ -582,6 +752,7 @@ private void refreshView() {
             !questionInProgress
             && gameState.isAwaitingRoll());
 
+    view.setSaveEnabled(saveHandler != null && canSaveNow());
     view.setSmartHintEnabled(
             !questionInProgress
             && gameState.isAwaitingMove()

@@ -18,6 +18,9 @@ final class Motion {
     static final double STEP_MILLIS = 170;
 
     private static volatile double speed = 1.0;
+    // Player preference (Settings): 1.0 = Normal, 2.0 = Fast. It multiplies
+    // the base speed so the two never overwrite each other.
+    private static volatile double userFactor = 1.0;
 
     private Motion() {
     }
@@ -37,7 +40,20 @@ final class Motion {
 
     /** @return the current playback speed (1.0 is normal) */
     static double speed() {
-        return speed;
+        return speed * userFactor;
+    }
+
+    /** Sets the player's animation speed preference (see Settings). */
+    static void setUserFactor(double factor) {
+        if (factor <= 0) {
+            throw new IllegalArgumentException(
+                    "Animation speed factor must be positive");
+        }
+        userFactor = factor;
+    }
+
+    static double userFactor() {
+        return userFactor;
     }
 
     /**
@@ -47,6 +63,6 @@ final class Motion {
      * @return the duration to use now
      */
     static Duration ms(double millis) {
-        return Duration.millis(millis / speed);
+        return Duration.millis(millis / speed());
     }
 }

@@ -48,9 +48,22 @@ public final class GameBoardTopology {
      */
     public GameBoardTopology(
             GameDifficulty difficulty, EasyBoard easyBoard) {
+        this(difficulty, easyBoard,
+                new RandomSpecialSquarePlacementStrategy());
+    }
+
+    /**
+     * Builds the board with an explicit placement strategy. A random
+     * strategy gives a new match; a fixed one restores a saved match.
+     */
+    public GameBoardTopology(
+            GameDifficulty difficulty,
+            EasyBoard easyBoard,
+            SpecialSquarePlacementStrategy strategy) {
 
         this.difficulty = Objects.requireNonNull(difficulty);
         Objects.requireNonNull(easyBoard);
+        Objects.requireNonNull(strategy);
 
         Set<BoardCell> safes = Set.of();
         Set<BoardCell> surprises = Set.of();
@@ -77,7 +90,7 @@ case EASY -> {
     }
 
     // Place exactly 4 random Safe squares on the shared track.
-    safes = new RandomSpecialSquarePlacementStrategy()
+    safes = strategy
             .place(
                     easyBoard.getSharedTrackCells(),
                     fixedSquares,
@@ -90,7 +103,7 @@ case EASY -> {
 
 
             case MEDIUM -> {
-                MediumBoard board = new MediumBoard();
+                MediumBoard board = new MediumBoard(strategy);
 
                 for (PlayerColor color : PlayerColor.values()) {
                     paths.put(color, board.getPlayerPath(color));
@@ -108,7 +121,7 @@ case EASY -> {
             }
 
             case HARD -> {
-                HardBoard board = new HardBoard();
+                HardBoard board = new HardBoard(strategy);
 
                 for (PlayerColor color : PlayerColor.values()) {
                     paths.put(color, board.getPlayerPath(color));

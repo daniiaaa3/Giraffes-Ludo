@@ -37,6 +37,8 @@ public class TurnManager {
     private final Set<PlayerEntry> finishedPlayers = new HashSet<>();
     /** Players who must skip their next turn (FR-3.6). */
     private final Set<PlayerEntry> skippedPlayers = new HashSet<>();
+    private final java.util.Map<PlayerEntry, Integer> completedTurns =
+            new java.util.HashMap<>();
 
     /**
      * Creates a turn manager and randomly selects the
@@ -154,9 +156,48 @@ public class TurnManager {
      * @throws IllegalStateException if it is not that
      *         player's turn
      */
+    /**
+     * Restores the turn order of a saved game. Used only when a saved
+     * game is resumed; it validates everything before changing any field.
+     */
+    void restore(int savedActiveIndex,
+                 Set<PlayerEntry> finished,
+                 Set<PlayerEntry> skipped) {
+        if (savedActiveIndex < 0 || savedActiveIndex >= players.size()) {
+            throw new IllegalArgumentException(
+                    "Saved active player is out of range.");
+        }
+        if (!players.containsAll(finished)
+                || !players.containsAll(skipped)) {
+            throw new IllegalArgumentException(
+                    "Saved turn data names an unknown player.");
+        }
+        this.activeIndex = savedActiveIndex;
+        this.finishedPlayers.clear();
+        this.finishedPlayers.addAll(finished);
+        this.skippedPlayers.clear();
+        this.skippedPlayers.addAll(skipped);
+    }
+
+    /** @return the players who have finished, in no particular order */
+    Set<PlayerEntry> getFinishedPlayers() {
+        return Set.copyOf(finishedPlayers);
+    }
+
+    /** @return the players who will lose their next turn */
+    Set<PlayerEntry> getSkippedPlayers() {
+        return Set.copyOf(skippedPlayers);
+    }
+
+    /** @return how many full turns the player has completed so far */
+    public int getCompletedTurns(PlayerEntry player) {
+        return completedTurns.getOrDefault(player, 0);
+    }
+
     PlayerEntry endTurn(PlayerEntry player) {
 
         requireActivePlayer(player);
+        completedTurns.merge(player, 1, Integer::sum);
 
         do {
             activeIndex = (activeIndex + 1) % players.size();
