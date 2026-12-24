@@ -1,0 +1,287 @@
+/*
+ * Giraffes Ludo - shared premium theme (Assignment 7 UI polish).
+ * Palette: blush pink, lavender, cream and plum. Loaded after game.css so
+ * the pg-* classes below give every screen the same cards, buttons,
+ * fields and focus rings.
+ */
+
+.pg-bg {
+    -fx-background-color: linear-gradient(from 0% 0% to 100% 100%,
+        #FFF0F7 0%, #F7EEFB 52%, #FFF7EC 100%);
+    -fx-font-family: "Nunito", "Fredoka", "Segoe UI", "Avenir Next", "Helvetica Neue", sans-serif;
+}
+
+.pg-card {
+    -fx-background-color: rgba(255,255,255,0.94);
+    -fx-background-radius: 24;
+    -fx-border-color: #F1DCE8;
+    -fx-border-radius: 24;
+    -fx-effect: dropshadow(gaussian, rgba(94,51,106,0.13), 28, 0.12, 0, 9);
+}
+
+.pg-card-soft {
+    -fx-background-color: #FFF8FB;
+    -fx-background-radius: 18;
+    -fx-border-color: #F1DCE8;
+    -fx-border-radius: 18;
+}
+
+.pg-eyebrow {
+    -fx-text-fill: #A66C87;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.pg-title {
+    -fx-text-fill: #4B2542;
+    -fx-font-size: 34px;
+    -fx-font-weight: bold;
+}
+
+.pg-heading {
+    -fx-text-fill: #512B45;
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+
+.pg-body {
+    -fx-text-fill: #7A6272;
+    -fx-font-size: 13px;
+}
+
+.pg-caption {
+    -fx-text-fill: #9A8393;
+    -fx-font-size: 11px;
+}
+
+/* ---- buttons -------------------------------------------------------- */
+
+.pg-btn-primary,
+.pg-btn-secondary,
+.pg-btn-ghost {
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+    -fx-cursor: hand;
+    -fx-background-radius: 14;
+    -fx-border-radius: 14;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+
+.pg-btn-primary {
+    -fx-background-color: linear-gradient(to bottom, #F9B9D2, #E58AB0);
+    -fx-border-color: #C96491;
+    -fx-border-width: 1.4;
+    -fx-text-fill: #4A1F3B;
+    -fx-effect: dropshadow(gaussian, rgba(177,67,115,0.28), 14, 0.16, 0, 5);
+}
+
+.pg-btn-primary:hover {
+    -fx-background-color: linear-gradient(to bottom, #FFCFE2, #EE97BA);
+    -fx-effect: dropshadow(gaussian, rgba(177,67,115,0.40), 18, 0.2, 0, 7);
+}
+
+.pg-btn-primary:pressed {
+    -fx-background-color: linear-gradient(to bottom, #E58AB0, #D9739E);
+    -fx-effect: dropshadow(gaussian, rgba(177,67,115,0.2), 6, 0.1, 0, 2);
+}
+
+.pg-btn-secondary {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #E7C5D5;
+    -fx-border-width: 1.3;
+    -fx-text-fill: #5E334A;
+    -fx-effect: dropshadow(gaussian, rgba(133,68,97,0.10), 10, 0.1, 0, 3);
+}
+
+.pg-btn-secondary:hover {
+    -fx-background-color: #FFF1F7;
+    -fx-border-color: #D894B2;
+}
+
+.pg-btn-secondary:pressed {
+    -fx-background-color: #FBDDEA;
+}
+
+.pg-btn-ghost {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: #8A3F65;
+}
+
+.pg-btn-ghost:hover {
+    -fx-background-color: rgba(233,149,183,0.18);
+}
+
+.pg-btn-primary:focused,
+.pg-btn-secondary:focused,
+.pg-btn-ghost:focused,
+.pg-tile:focused {
+    -fx-border-color: #7B4FB8;
+    -fx-border-width: 2.2;
+}
+
+.pg-btn-primary:disabled,
+.pg-btn-secondary:disabled {
+    -fx-opacity: 0.55;
+    -fx-effect: none;
+}
+
+/* ---- menu tiles ------------------------------------------------------ */
+
+.pg-tile {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 18;
+    -fx-border-color: #EFD9E5;
+    -fx-border-radius: 18;
+    -fx-border-width: 1.3;
+    -fx-cursor: hand;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+    -fx-effect: dropshadow(gaussian, rgba(112,60,110,0.10), 12, 0.1, 0, 4);
+}
+
+.pg-tile:hover {
+    -fx-background-color: #FFF4F9;
+    -fx-border-color: #D894B2;
+    -fx-effect: dropshadow(gaussian, rgba(112,60,110,0.20), 18, 0.14, 0, 8);
+}
+
+.pg-tile:pressed {
+    -fx-background-color: #FBE3EE;
+}
+
+.pg-tile:disabled {
+    -fx-opacity: 0.55;
+}
+
+.pg-tile-title {
+    -fx-text-fill: #4B2542;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.pg-tile-sub {
+    -fx-text-fill: #8D7586;
+    -fx-font-size: 11.5px;
+}
+
+/* ---- chips and badges ------------------------------------------------- */
+
+.pg-chip {
+    -fx-background-radius: 20;
+    -fx-padding: 4 10 4 10;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.pg-chip-pink { -fx-background-color: #FCE4EE; -fx-text-fill: #9B4470; }
+.pg-chip-lilac { -fx-background-color: #EEE6FA; -fx-text-fill: #61439B; }
+.pg-chip-cream { -fx-background-color: #FFF1D6; -fx-text-fill: #8A5A12; }
+.pg-chip-mint { -fx-background-color: #DDF4E8; -fx-text-fill: #1F7A55; }
+
+/* ---- fields ----------------------------------------------------------- */
+
+.pg-field {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 12;
+    -fx-border-color: #E7C5D5;
+    -fx-border-radius: 12;
+    -fx-padding: 8 12 8 12;
+    -fx-font-size: 14px;
+    -fx-text-fill: #4B2542;
+}
+
+.pg-field:focused {
+    -fx-border-color: #7B4FB8;
+    -fx-border-width: 1.8;
+    -fx-effect: dropshadow(gaussian, rgba(123,79,184,0.25), 8, 0.1, 0, 0);
+}
+
+.pg-combo {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 10;
+    -fx-border-color: #E7C5D5;
+    -fx-border-radius: 10;
+    -fx-font-size: 13px;
+}
+
+.pg-combo:focused {
+    -fx-border-color: #7B4FB8;
+    -fx-border-width: 1.8;
+}
+
+/* ---- segmented toggle -------------------------------------------------- */
+
+.pg-seg {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 12;
+    -fx-border-color: #E7C5D5;
+    -fx-border-radius: 12;
+    -fx-text-fill: #5E334A;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+
+.pg-seg:hover {
+    -fx-background-color: #FFF1F7;
+}
+
+.pg-seg:selected {
+    -fx-background-color: linear-gradient(to bottom, #F9B9D2, #E58AB0);
+    -fx-border-color: #C96491;
+    -fx-text-fill: #4A1F3B;
+}
+
+.pg-seg:focused {
+    -fx-border-color: #7B4FB8;
+    -fx-border-width: 2;
+}
+
+/* ---- progress --------------------------------------------------------- */
+
+.pg-progress > .track {
+    -fx-background-color: #F3E3EC;
+    -fx-background-radius: 8;
+    -fx-background-insets: 0;
+}
+
+.pg-progress > .bar {
+    -fx-background-color: linear-gradient(to right, #F29BC0, #9E7BD8);
+    -fx-background-radius: 8;
+    -fx-background-insets: 0;
+    -fx-padding: 6;
+}
+
+.pg-progress-done > .bar {
+    -fx-background-color: linear-gradient(to right, #6DCB9C, #3FAE7C);
+}
+
+/* ---- scroll bars ------------------------------------------------------ */
+
+.pg-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.pg-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+}
+
+.pg-scroll .scroll-bar:vertical {
+    -fx-background-color: transparent;
+    -fx-pref-width: 10;
+}
+
+.pg-scroll .scroll-bar .thumb {
+    -fx-background-color: #E3BFD2;
+    -fx-background-radius: 6;
+}
+
+.pg-scroll .scroll-bar .increment-button,
+.pg-scroll .scroll-bar .decrement-button {
+    -fx-pref-height: 0;
+    -fx-padding: 0;
+}
