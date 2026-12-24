@@ -199,9 +199,56 @@ public class TurnTimerAppUiTest {
     @Test
     void aMatchWithTheTimerOffHasNoCountdown() throws Exception {
         Running r = launch();
-        startMatch(r, null);                          // default: Off
+        startMatch(r, "Off");
         assertEquals(0, state(r).getTurnTimerSeconds());
         assertFalse(hasPanel(r));
+    }
+
+    @Test
+    void aNewGameStartsWithThirtySecondsWithoutAnySetting() throws Exception {
+        Running r = launch();                         // no saved preferences
+        startMatch(r, null);                          // player changes nothing
+        assertEquals(30, state(r).getTurnTimerSeconds());
+        assertTrue(hasPanel(r), "the countdown shows as soon as play starts");
+        assertEquals("0:30", FxSupport.fx(() -> ((Label) r.scene.getRoot()
+                .lookup("#turn-timer-time")).getText()));
+    }
+
+    @Test
+    void challengeModeAlsoStartsWithThirtySecondsByDefault() throws Exception {
+        Running r = launch();                         // no saved preferences
+        FxSupport.click(r.scene.getRoot(), "Challenge Mode");
+        FxSupport.settle(r.scene);
+        FxSupport.fx(() -> ((Button) r.scene.getRoot()
+                .lookup("#start-quiz-master")).fire());
+        FxSupport.settle(r.scene);
+        assertEquals(30, state(r).getTurnTimerSeconds());
+        assertTrue(hasPanel(r));
+    }
+
+    @Test
+    void aSavedOffPreferenceIsRespected() throws Exception {
+        saveDefaultTimer(TurnTimerOption.OFF);
+        Running r = launch();
+        startMatch(r, null);
+        assertEquals(0, state(r).getTurnTimerSeconds());
+        assertFalse(hasPanel(r));
+    }
+
+    @Test
+    void theCountdownRestartsAtThirtySecondsForEachPlayersTurn() throws Exception {
+        Running r = launch();
+        startMatch(r, null);
+        GameplayController c = controller(r);
+        AtomicLong clock = new AtomicLong(7_000_000);
+        FxSupport.fx(() -> c.useTurnTimerClock(clock::get));
+        FxSupport.fx(c::tickTurnTimer);
+        PlayerEntry first = state(r).getActivePlayer();
+        advance(c, clock, 31_000);
+        assertTrue(!first.equals(state(r).getActivePlayer()), "timeout passed the turn");
+        FxSupport.fx(c::tickTurnTimer);
+        assertTrue(c.getTurnTimerRemainingMillis() >= 29_000,
+                "the next player starts again from 30 seconds");
     }
 
     @Test
