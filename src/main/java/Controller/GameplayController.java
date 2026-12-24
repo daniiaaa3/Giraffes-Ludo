@@ -173,6 +173,8 @@ public class GameplayController {
             reportedTurns.put(player, gameState.getCompletedTurns(player));
         }
         useTurnTimerClock(() -> System.nanoTime() / 1_000_000L);
+        // Expressive pieces: faces react to real game events only.
+        addEventListener(view.getPieceReactions().listenerFor(gameState));
         refreshView();
 
         view.showGameMessage(

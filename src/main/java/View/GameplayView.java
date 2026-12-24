@@ -366,6 +366,15 @@ public class GameplayView {
     }
     // -------------------------------------------- status and input
     /**
+     * @return the reaction manager of the visible board (faces, reactions)
+     */
+    public PieceReactionManager getPieceReactions() {
+        return advancedBoardView == null
+                ? easyBoardView.getPieceReactions()
+                : advancedBoardView.getPieceReactions();
+    }
+
+    /**
      * Reports whether a piece-movement animation is running.
      *
      * **@return** true while the board animates a piece
