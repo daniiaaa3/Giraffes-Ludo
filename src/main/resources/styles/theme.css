@@ -369,3 +369,29 @@
     -fx-background-color: transparent;
     -fx-background: transparent;
 }
+
+/* ---- Smart Turn Timer ------------------------------------------------- */
+
+.turn-timer-panel {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #E9D3F2;
+}
+
+.turn-timer-panel .pg-progress > .bar {
+    -fx-background-color: linear-gradient(to right, #B9A0E8, #8E6BD0);
+}
+
+.turn-timer-warning {
+    -fx-background-color: #FFF0F2;
+    -fx-border-color: #E9738C;
+    -fx-border-width: 1.6;
+    -fx-effect: dropshadow(gaussian, rgba(233,115,140,0.35), 14, 0.2, 0, 3);
+}
+
+.turn-timer-warning .pg-title {
+    -fx-text-fill: #C03A5B;
+}
+
+.turn-timer-warning .pg-progress > .bar {
+    -fx-background-color: linear-gradient(to right, #F3A0A8, #E9738C);
+}

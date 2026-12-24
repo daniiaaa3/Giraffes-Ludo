@@ -65,6 +65,8 @@ public class GameplayController {
 
     private QuestionDialog questionDialog;
     private QuestionObserver learningObserver;
+    // Smart Turn Timer (Assignment 7, Bonus 4); null when the match has none.
+    private TurnTimerController turnTimer;
 
     /** Optional educational-history observer; attach before the first real question. */
     public void setLearningObserver(QuestionObserver observer) {
@@ -170,6 +172,7 @@ public class GameplayController {
         for (PlayerEntry player : gameState.getPlayers()) {
             reportedTurns.put(player, gameState.getCompletedTurns(player));
         }
+        useTurnTimerClock(() -> System.nanoTime() / 1_000_000L);
         refreshView();
 
         view.showGameMessage(
@@ -244,6 +247,65 @@ private void handleSmartHint() {
         }
     }
 
+    // ------------------------------------------------------------------
+    // Assignment 7, Bonus 4: Smart Turn Timer
+    // ------------------------------------------------------------------
+
+    /**
+     * (Re)builds the turn timer from the match's saved limit with the given
+     * millisecond clock. The application uses the real clock; tests pass a
+     * clock they move by hand. Does nothing when the match has no timer.
+     */
+    public void useTurnTimerClock(java.util.function.LongSupplier clock) {
+        turnTimer = new TurnTimerController(gameState, view, clock,
+                this::playerCanActNow, this::endTurnBecauseTimeRanOut);
+        if (!turnTimer.isEnabled()) {
+            turnTimer = null;
+        }
+    }
+
+    /** Looks at the clock once; the view's ticker calls this every 100 ms. */
+    public void tickTurnTimer() {
+        if (turnTimer != null) {
+            turnTimer.tick();
+        }
+    }
+
+    /** @return the time left on the turn countdown, or -1 without a timer */
+    public long getTurnTimerRemainingMillis() {
+        return turnTimer == null ? -1 : turnTimer.getRemainingMillis();
+    }
+
+    /**
+     * True only while the active player could really act: waiting for a roll
+     * or a piece choice, with no question, surprise, dice roll, animation or
+     * landing effect in progress.
+     */
+    private boolean playerCanActNow() {
+        return !gameState.isGameOver()
+                && !questionInProgress
+                && !diceRolling
+                && !view.isAnimating()
+                && !gameState.isResolvingLanding()
+                && (gameState.isAwaitingRoll() || gameState.isAwaitingMove());
+    }
+
+    /** The countdown ended: end this player's turn, once, safely. */
+    private void endTurnBecauseTimeRanOut() {
+        if (!playerCanActNow()) {
+            return;   // never skip a turn while something is in progress
+        }
+        PlayerEntry player = gameState.getActivePlayer();
+        PlayerEntry next = gameState.forfeitTurn(player);
+        pendingCaptureMessages.clear();
+        view.showExtraRoll(false);
+        view.showGameMessage("Time's up! " + player.name()
+                + "'s turn is over. It is " + next.name() + "'s turn");
+        fire(listener -> listener.onTurnTimedOut(player));
+        refreshView();
+        fire(GameEventListener::onEffectsSettled);
+    }
+
     /** Registers where "Save Game" writes to; without it saving is off. */
     public void setOnSaveGame(SaveGameHandler handler) {
         this.saveHandler = handler;
@@ -261,6 +323,9 @@ private void handleSmartHint() {
             return;
         }
         try {
+            if (turnTimer != null) {
+                turnTimer.rememberForSave();
+            }
             saveHandler.save(gameState.createSnapshot());
             view.showGameMessage(
                     "Game saved. Choose Continue Game in the main menu "
