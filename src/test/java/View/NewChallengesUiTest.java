@@ -256,7 +256,9 @@ public class NewChallengesUiTest {
         FxSupport.settle(scene);
         List<javafx.scene.Node> bars = FxSupport.find(scene.getRoot(),
                 n -> n instanceof ProgressBar && n.getStyleClass()
-                        .contains("pg-progress"));
+                        .contains("pg-progress")
+                        // the turn timer (on by default) has its own bar
+                        && !"turn-timer-bar".equals(n.getId()));
         assertEquals(2, bars.size());
     }
 }
