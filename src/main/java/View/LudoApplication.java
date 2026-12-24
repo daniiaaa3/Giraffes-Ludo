@@ -14,11 +14,13 @@ import Controller.GameSetupController;
 import Controller.GameplayController;
 import Controller.MainMenuController;
 import Controller.QuestionManagementController;
+import Controller.SettingsController;
 import Controller.GameHistoryController;
 import Controller.GameHistorySaveController;
 import Model.AdminAuthenticationService;
 import Model.Challenge;
 import Model.ChallengeType;
+import Model.ClipSoundOutput;
 import Model.GameDifficulty;
 import Model.GameEventListener;
 import Model.GameSetup;
@@ -32,6 +34,10 @@ import Model.QuestionDatabaseInitializer;
 import Model.QuestionDatabaseStorage;
 import Model.QuestionManagementService;
 import Model.QuestionRepository;
+import Model.SettingsRepository;
+import Model.SettingsService;
+import Model.SoundEffect;
+import Model.SoundManager;
 import Model.StepsDice;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -65,11 +71,22 @@ public class LudoApplication extends Application {
                             System.getProperty("user.home"),
                             ".giraffes-ludo",
                             "saved-game.properties"));
+    // Assignment 7, Bonus 3: saved preferences and the sound system.
+    private final SettingsService settings = new SettingsService(
+            new SettingsRepository(
+                    Path.of(
+                            System.getProperty("user.home"),
+                            ".giraffes-ludo",
+                            "settings.properties")));
+    private final SoundManager sound =
+            new SoundManager(settings, new ClipSoundOutput());
     private boolean activeGameWasResumed;
 
     @Override
     public void start(Stage primaryStage) {
         loadOptionalFonts();
+        applyAnimationSpeed();
+        settings.addListener(current -> applyAnimationSpeed());
         Scene scene = new Scene(
                 new StackPane(), 1280, 720);
         URL stylesheet = LudoApplication.class
@@ -122,8 +139,25 @@ public class LudoApplication extends Application {
                 () -> showAdminLogin(scene),
                 () -> showGameHistory(scene),
                 () -> continueSavedGame(scene),
-                () -> showChallengeSelection(scene));
+                () -> showChallengeSelection(scene),
+                () -> showSettings(scene));
         refreshContinueButton(view);
+        scene.setRoot(view.getRoot());
+    }
+
+    // ------------------------------------------------------------------
+    // Assignment 7, Bonus 3: Game Settings
+
+    /** Applies the saved animation speed now and whenever it changes. */
+    private void applyAnimationSpeed() {
+        Motion.setUserFactor(settings.getSettings().animationSpeed().getFactor());
+    }
+
+    private void showSettings(Scene scene) {
+        SettingsView view = new SettingsView();
+        new SettingsController(view, settings, sound,
+                () -> showMainMenu(scene));
+        view.showSettings(settings.getSettings());
         scene.setRoot(view.getRoot());
     }
 
@@ -175,6 +209,7 @@ public class LudoApplication extends Application {
                 scene, view, state, challenge, difficulty,
                 () -> startChallenge(scene, type, difficulty, challengerName));
         controller.addEventListener(challenge);
+        controller.addEventListener(sound);
         controller.addEventListener(new GameEventListener() {
             @Override
             public void onEffectsSettled() {
@@ -209,6 +244,8 @@ public class LudoApplication extends Application {
         activeGameplayView = null;
         activeGameState = null;
 
+        sound.play(challenge.isSuccess()
+                ? SoundEffect.VICTORY : SoundEffect.DEFEAT);
         ChallengeResultView result = new ChallengeResultView(
                 challenge, difficulty, state.getElapsedTime());
         result.getRestartButton().setOnAction(event -> restart.run());
@@ -430,6 +467,8 @@ public class LudoApplication extends Application {
                 new StepsDice(),
                 () -> confirmReturnToMenu(scene, view));
 
+        controller.addEventListener(sound);
+
         // US-09 / FR-8.4: show the final results when the game ends.
         controller.setOnGameOver(
                 result -> showResults(scene, view, result));
@@ -510,6 +549,7 @@ public class LudoApplication extends Application {
         activeGameState = null;
         discardSaveOfFinishedGame();
 
+        sound.play(SoundEffect.VICTORY);
         GameResultsView results = new GameResultsView(result);
         results.getMainMenuButton().setOnAction(
                 event -> showMainMenu(scene));
