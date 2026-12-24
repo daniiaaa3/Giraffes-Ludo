@@ -25,6 +25,7 @@ public class MainMenuView {
     private final Button newGameButton;
     private final Button historyButton;
     private final Button questionsButton;
+    private final Button howToPlayButton;
 
     public MainMenuView() {
         // Left panel: keep the full introduction and all actions visually centered.
@@ -45,8 +46,9 @@ public class MainMenuView {
         newGameButton = createButton("New Game", true);
         historyButton = createButton("Game History", false);
         questionsButton = createButton("Question Management", false);
+        howToPlayButton = createButton("How to Play", false);
 
-        VBox actions = new VBox(11, newGameButton, historyButton, questionsButton);
+        VBox actions = new VBox(9, newGameButton, howToPlayButton, historyButton, questionsButton);
         actions.setAlignment(Pos.CENTER);
         actions.setFillWidth(true);
         actions.setMaxWidth(375);
@@ -191,4 +193,5 @@ public class MainMenuView {
     public Button getNewGameButton() { return newGameButton; }
     public Button getHistoryButton() { return historyButton; }
     public Button getQuestionsButton() { return questionsButton; }
+    public Button getHowToPlayButton() { return howToPlayButton; }
 }

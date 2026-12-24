@@ -102,8 +102,15 @@ public class LudoApplication extends Application {
                 () -> showGameSetup(scene),
                 () -> showAdminLogin(scene),
                 () -> showGameHistory(scene));
+        view.getHowToPlayButton().setOnAction(event -> showHowToPlay(scene));
         scene.setRoot(view.getRoot());
     }
+
+    private void showHowToPlay(Scene scene) {
+        HowToPlayView view = new HowToPlayView(() -> showMainMenu(scene));
+        scene.setRoot(view.getRoot());
+    }
+
     /**
      * Displays completed game history in the same window.
      *
