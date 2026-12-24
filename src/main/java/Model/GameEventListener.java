@@ -26,6 +26,18 @@ public interface GameEventListener {
     default void onTurnCompleted(PlayerEntry player) {
     }
 
+    /** {@code player} rolled the dice (reported as the roll starts). */
+    default void onDiceRolled(PlayerEntry player, int steps) {
+    }
+
+    /** A piece of {@code player} starts moving on the board. */
+    default void onPieceMoved(PlayerEntry player) {
+    }
+
+    /** {@code player} landed on a surprise square and its effect starts. */
+    default void onSurpriseTriggered(PlayerEntry player) {
+    }
+
     /** The match ended. */
     default void onGameOver() {
     }

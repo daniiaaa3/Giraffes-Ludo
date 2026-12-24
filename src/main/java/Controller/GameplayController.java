@@ -284,6 +284,7 @@ private void handleSmartHint() {
         view.showExtraRoll(false);
         diceRolling = true;
         view.setSaveEnabled(false);
+        fire(listener -> listener.onDiceRolled(player, steps));
         view.animateDiceRoll(steps, special, () -> {
             diceRolling = false;
             boolean hasLegalMove;
@@ -354,6 +355,7 @@ private void handleSmartHint() {
             view.updateBoard(gameState);
             afterMove.run();
         } else {
+            fire(listener -> listener.onPieceMoved(turnOwner));
             view.animatePieceMove(gameState, move, afterMove);
         }
     }
@@ -411,6 +413,7 @@ private void handleSmartHint() {
         }
         try {
             SurpriseEvent event = surpriseSelector.selectEvent();
+            fire(listener -> listener.onSurpriseTriggered(turnOwner));
             String message = switch (event) {
                 case DIRECT_TO_FINISH -> "The piece goes directly to the finish!";
                 case MOVE_OPPONENT_BACKWARD -> "Choose an opponent and a piece. Roll Steps to move it backward.";
