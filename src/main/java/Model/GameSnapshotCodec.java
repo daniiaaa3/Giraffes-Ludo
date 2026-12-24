@@ -75,6 +75,8 @@ public final class GameSnapshotCodec {
             p.setProperty("player." + i + ".name", s.players().get(i).name());
             p.setProperty("player." + i + ".color",
                     s.players().get(i).color().name());
+            p.setProperty("player." + i + ".avatar",
+                    s.players().get(i).avatar().name());
         }
         p.setProperty("activeIndex", Integer.toString(s.activeIndex()));
         p.setProperty("finished", indices(s.players(), s.finishedPlayers()));
@@ -136,10 +138,16 @@ public final class GameSnapshotCodec {
             int count = Integer.parseInt(require(p, "player.count"));
             List<PlayerEntry> players = new ArrayList<>();
             for (int i = 0; i < count; i++) {
+                PlayerColor color = PlayerColor.valueOf(
+                        require(p, "player." + i + ".color"));
+                // Saves written before avatars existed have no avatar key:
+                // such players get the default animal for their colour.
+                String avatar = p.getProperty("player." + i + ".avatar");
                 players.add(new PlayerEntry(
                         require(p, "player." + i + ".name"),
-                        PlayerColor.valueOf(
-                                require(p, "player." + i + ".color"))));
+                        color,
+                        avatar == null ? null
+                                : GameSetup.PlayerAvatar.valueOf(avatar)));
             }
             Map<PlayerColor, List<GameSnapshot.PiecePosition>> pieces =
                     new EnumMap<>(PlayerColor.class);
