@@ -97,6 +97,11 @@ public class LudoApplication extends Application {
         }
         scene.getStylesheets().add(
                 stylesheet.toExternalForm());
+        URL theme = LudoApplication.class
+                .getResource("/styles/theme.css");
+        if (theme != null) {
+            scene.getStylesheets().add(theme.toExternalForm());
+        }
         showMainMenu(scene);
         primaryStage.setTitle("Giraffes Ludo");
         primaryStage.setScene(scene);
