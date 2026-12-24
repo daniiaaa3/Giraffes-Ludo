@@ -1,13 +1,29 @@
 package View;
 
 import Model.*;
+import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
+import javafx.animation.ParallelTransition;
+import javafx.animation.TranslateTransition;
 import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.ClosePath;
+import javafx.scene.shape.CubicCurveTo;
+import javafx.scene.shape.MoveTo;
+import javafx.scene.shape.Path;
+import javafx.scene.shape.PathElement;
+import javafx.scene.shape.StrokeLineJoin;
 
+import java.net.URL;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalDouble;
 import java.util.function.Consumer;
@@ -101,12 +117,41 @@ public final class LearningLabView {
         title.setMaxWidth(Double.MAX_VALUE);
         title.setAlignment(Pos.CENTER);
         title.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
-        Label introduction=entryNote("Answer questions, review mistakes and track your progress. You do not need to play a match first.");
-        introduction.setAlignment(Pos.CENTER);
-        introduction.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
-        introduction.setMaxWidth(535);
-        VBox intro=new VBox(7,title,introduction);
+        // The welcoming giraffe stands beside the card, rather than occupying
+        // space inside the profile controls. Use the familiar open-palm
+        // giraffe from the main menu.
+        ImageView guide=feedbackMascot(false);
+        Image normal=mascotImage("/images/menu-mascots.png");
+        if(normal!=null){
+            guide.setImage(normal);
+            guide.setViewport(scaledCrop(new Rectangle2D(193,1,467,878),normal,1774,887));
+        }
+        guide.setFitWidth(190);
+        guide.setFitHeight(356);
+        guide.setAccessibleText("Giraffe welcoming you to the Learning Lab");
+        StackPane mascot=new StackPane(guide);
+        mascot.setAlignment(Pos.TOP_CENTER);
+        mascot.setMinSize(196,386);
+        mascot.setPrefSize(196,386);
+        mascot.setMaxSize(196,386);
+        mascot.setMouseTransparent(true);
+        mascot.setViewOrder(-1);
+        StackPane.setMargin(guide,new Insets(30,0,0,0));
+        boolean hasMascot=guide.getImage()!=null;
+        if(hasMascot)animateFeedback(guide,false);
+
+        Label main=label("You can practice before playing a match.",15,INK,true);
+        main.setWrapText(true);
+        main.setMaxWidth(Double.MAX_VALUE);
+        main.setAlignment(Pos.CENTER);
+        main.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+        Label detail=entryNote("Answer questions, review mistakes and track your progress.");
+        detail.setAlignment(Pos.CENTER);
+        detail.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+        detail.setMaxWidth(535);
+        VBox intro=new VBox(8,title,main,detail);
         intro.setAlignment(Pos.CENTER);
+        intro.setMaxWidth(Double.MAX_VALUE);
 
         // Start by entering any nickname, including a previously used one.
         TextField nickname=new TextField();
@@ -154,18 +199,28 @@ public final class LearningLabView {
         privacy.setMaxWidth(550);
 
         VBox welcome=panel(intro,choices,privacy);
-        welcome.setSpacing(21);
+        welcome.setSpacing(16);
         welcome.setAlignment(Pos.CENTER);
-        welcome.setPadding(new Insets(28,30,28,30));
-        welcome.setMaxWidth(names.isEmpty()?535:775);
+        welcome.setPadding(new Insets(22,26,22,26));
+        double cardWidth=names.isEmpty()?535:710;
+        welcome.setPrefWidth(cardWidth);
+        welcome.setMaxWidth(cardWidth);
         welcome.setMinWidth(0);
         if(!status.isBlank())welcome.getChildren().add(1,warning(status));
 
-        // Fill the available viewport so the compact entry card sits in the
-        // middle of the page, instead of stretching across the entire window.
-        VBox centered=new VBox(welcome);
+        // Center the complete mascot-and-card composition. On smaller
+        // windows the optional decoration yields space to the form.
+        HBox composition=new HBox(-7,mascot,welcome);
+        composition.setAlignment(Pos.TOP_CENTER);
+        composition.setMaxWidth(cardWidth+189);
+        HBox.setHgrow(welcome,Priority.ALWAYS);
+        VBox centered=new VBox(composition);
         centered.setAlignment(Pos.CENTER);
         centered.setPadding(new Insets(15,10,22,10));
+        mascot.visibleProperty().bind(Bindings.createBooleanBinding(
+                ()->hasMascot&&centered.getWidth()>=(names.isEmpty()?620:820),
+                centered.widthProperty()));
+        mascot.managedProperty().bind(mascot.visibleProperty());
         ScrollPane page=new ScrollPane(centered);
         page.setFitToWidth(true);
         page.setFitToHeight(true);
@@ -243,14 +298,149 @@ public final class LearningLabView {
             row.getChildren().addAll(letter,answer);
             card.getChildren().add(row);
         }
-        Label title=label(result.isCorrect()?"Correct answer":"Review this answer",16,result.isCorrect()?GREEN:RED,true);
-        Label info=label((result.isCorrect()?"You selected the correct answer.":"Correct answer: "+q.getAnswers().get(q.getCorrectAnswerIndex()))+
-                "\nSource: "+q.getSource(),13,MUTED,false);info.setWrapText(true);
-        VBox feedback=new VBox(5,title,info);feedback.setPadding(new Insets(13));feedback.setStyle("-fx-background-color:#F9EFF5;-fx-background-radius:10;");
-        card.getChildren().add(feedback);
+        boolean correct=result.isCorrect();
+        Label title=label(correct?"Great job! That's correct.":"Not quite — let's review it.",16,correct?GREEN:INK,true);
+        title.setWrapText(true);
+        Label info=label((correct?"":"Correct answer: "+q.getAnswers().get(q.getCorrectAnswerIndex())+"\n")
+                +"Source: "+q.getSource(),13,MUTED,false);
+        info.setWrapText(true);
+        card.getChildren().add(giraffeFeedback(correct,title,info));
         if(!status.isBlank())card.getChildren().add(warning(status));
         practiceBody(card);
         footer(button("Back to dashboard",false,dashboard),button(session.answered()==session.goal()?"Finish session":"Next question",true,next));
+    }
+
+    /** Friendly answer feedback from the same official Training Academy mascot. */
+    private HBox giraffeFeedback(boolean correct,Label title,Label explanation){
+        ImageView giraffe=feedbackMascot(correct);
+        boolean hasMascot=giraffe.getImage()!=null;
+        title.setMaxWidth(Double.MAX_VALUE);
+        explanation.setMaxWidth(Double.MAX_VALUE);
+
+        VBox words=new VBox(5,title,explanation);
+        words.setPadding(new Insets(19,23,19,23));
+        words.setAlignment(Pos.CENTER_LEFT);
+        words.setMinWidth(0);
+        words.setMaxWidth(Double.MAX_VALUE);
+
+        Path cloud=new Path();
+        cloud.setManaged(false);
+        cloud.setMouseTransparent(true);
+        cloud.setStrokeLineJoin(StrokeLineJoin.ROUND);
+        cloud.setStrokeWidth(1.4);
+        cloud.setFill(Color.web(correct?"#F1FAF4":"#FFF5FA"));
+        cloud.setStroke(Color.web(correct?"#B0D7BF":"#DDA9C5"));
+        StackPane dialogue=new StackPane(cloud,words);
+        dialogue.setMinWidth(0);
+        dialogue.setMinHeight(90);
+        dialogue.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(dialogue,Priority.ALWAYS);
+        Runnable redraw=()->drawFeedbackCloud(cloud,dialogue.getWidth(),dialogue.getHeight(),hasMascot);
+        dialogue.widthProperty().addListener((obs,oldValue,newValue)->redraw.run());
+        dialogue.heightProperty().addListener((obs,oldValue,newValue)->redraw.run());
+
+        HBox row=new HBox(9);
+        row.setAlignment(Pos.TOP_LEFT);
+        row.setPadding(new Insets(3,1,3,1));
+        if(hasMascot){
+            StackPane mascot=new StackPane(giraffe);
+            mascot.setMinSize(72,116);
+            mascot.setPrefSize(72,116);
+            mascot.setMaxSize(72,116);
+            mascot.setMouseTransparent(true);
+            row.getChildren().add(mascot);
+            animateFeedback(giraffe,correct);
+        }
+        row.getChildren().add(dialogue);
+        return row;
+    }
+
+    private static ImageView feedbackMascot(boolean correct){
+        ImageView view=new ImageView();
+        view.setPreserveRatio(true);
+        view.setSmooth(true);
+        view.setFitWidth(66);
+        view.setFitHeight(116);
+        view.setMouseTransparent(true);
+        view.setAccessibleText("Giraffe learning guide");
+        Image sheet=mascotImage("/images/menu-mascot-poses.png");
+        if(sheet!=null){
+            // Raised game piece on success, friendly wave on a mistake.
+            Rectangle2D crop=correct?new Rectangle2D(1128,2,272,498)
+                    :new Rectangle2D(615,4,269,497);
+            view.setImage(sheet);
+            view.setViewport(scaledCrop(crop,sheet,1536,1024));
+        }else{
+            Image normal=mascotImage("/images/menu-mascots.png");
+            if(normal!=null){
+                view.setImage(normal);
+                view.setViewport(scaledCrop(new Rectangle2D(193,1,467,878),normal,1774,887));
+            }
+        }
+        return view;
+    }
+
+    private static Image mascotImage(String resource){
+        try{
+            URL url=LearningLabView.class.getResource(resource);
+            if(url==null)return null;
+            Image image=new Image(url.toExternalForm());
+            return image.isError()||image.getWidth()<2||image.getHeight()<2?null:image;
+        }catch(RuntimeException unavailable){return null;}
+    }
+
+    private static Rectangle2D scaledCrop(Rectangle2D rect,Image image,double w,double h){
+        double sx=image.getWidth()/w,sy=image.getHeight()/h;
+        return new Rectangle2D(rect.getMinX()*sx,rect.getMinY()*sy,rect.getWidth()*sx,rect.getHeight()*sy);
+    }
+
+    /** Short one-shot animation; no running animation is retained after navigation. */
+    private static void animateFeedback(ImageView giraffe,boolean correct){
+        FadeTransition appear=new FadeTransition(Motion.ms(240),giraffe);
+        appear.setFromValue(.25);appear.setToValue(1);
+        TranslateTransition reaction=new TranslateTransition(Motion.ms(240),giraffe);
+        reaction.setFromY(0);reaction.setToY(correct?-5:-2);
+        reaction.setInterpolator(Interpolator.EASE_BOTH);
+        reaction.setAutoReverse(true);reaction.setCycleCount(2);
+        ParallelTransition animation=new ParallelTransition(appear,reaction);
+        giraffe.sceneProperty().addListener((obs,oldScene,newScene)->{
+            animation.stop();giraffe.setOpacity(1);giraffe.setTranslateY(0);
+            if(newScene!=null)animation.playFromStart();
+        });
+    }
+
+    /** Scalloped compact speech cloud, matching the Training Academy guide. */
+    private static void drawFeedbackCloud(Path path,double w,double h,boolean tail){
+        if(w<85||h<80)return;
+        double left=12,right=w-12,top=12,bottom=h-12,corner=26;
+        int lobes=w>=350?5:3;
+        double dx=(w-2*corner)/lobes;
+        List<PathElement> shape=new ArrayList<>();
+        shape.add(new MoveTo(corner,top));
+        for(int i=0;i<lobes;i++){
+            double x=corner+i*dx;
+            shape.add(new CubicCurveTo(x+dx*.16,0,x+dx*.84,0,x+dx,top));
+        }
+        shape.add(new CubicCurveTo(w-7,2,w-1,21,right,28));
+        shape.add(new CubicCurveTo(w+2,28+(h-56)*.22,w+2,h-28-(h-56)*.22,right,h-28));
+        shape.add(new CubicCurveTo(w-1,h-21,w-7,h-2,w-corner,bottom));
+        for(int i=0;i<lobes;i++){
+            double x=w-corner-i*dx;
+            shape.add(new CubicCurveTo(x-dx*.16,h,x-dx*.84,h,x-dx,bottom));
+        }
+        shape.add(new CubicCurveTo(7,h-2,1,h-21,left,h-28));
+        if(tail){
+            double y=35;
+            shape.add(new CubicCurveTo(1,h-35,1,y+14,left,y+10));
+            shape.add(new CubicCurveTo(8,y+5,-5,y+4,-17,y+1));
+            shape.add(new CubicCurveTo(-5,y-1,6,y-6,left,y-9));
+            shape.add(new CubicCurveTo(1,18,7,2,corner,top));
+        }else{
+            shape.add(new CubicCurveTo(0,h*.65,0,h*.35,left,28));
+            shape.add(new CubicCurveTo(1,21,7,2,corner,top));
+        }
+        shape.add(new ClosePath());
+        path.getElements().setAll(shape);
     }
 
     public void showSummary(PracticeSession session,int unsaved,Runnable dashboard,Runnable another,Runnable back){
