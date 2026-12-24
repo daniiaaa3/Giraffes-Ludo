@@ -7,182 +7,171 @@ import Model.ChallengeType;
 import Model.GameDifficulty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 /**
- * Challenge Mode screen: one attractive card per challenge, each with its
- * rules, a difficulty choice and a Start button.
+ * Challenge Mode screen: a responsive grid with one card per challenge. Each
+ * card has its own illustration, a short description, goal and turn-limit
+ * chips, a difficulty choice and a Start button. The full rules are in the
+ * card's tooltip so the cards stay easy to compare.
  *
  * MVC Component: View. Assignment 7 - Bonus 2 (Challenge Mode).
  */
 public class ChallengeSelectionView {
 
-    private static final String PLUM = "#512B45";
-    private static final String ROSE = "#A66C87";
-
     private final StackPane root = new StackPane();
     private final TextField nameField = new TextField();
     private final Label errorLabel = new Label();
-    private final Button backButton = new Button("Back to Main Menu");
+    private final Button backButton = Theme.secondary("Back to Main Menu");
     private final Map<ChallengeType, Button> startButtons =
             new EnumMap<>(ChallengeType.class);
     private final Map<ChallengeType, ComboBox<String>> difficultyBoxes =
             new EnumMap<>(ChallengeType.class);
 
     public ChallengeSelectionView() {
-        Label eyebrow = label("CHOOSE YOUR GOAL", 12, ROSE, true);
-        Label title = label("Challenge Mode", 36, PLUM, true);
-        Label subtitle = label(
-                "Play a normal game of Ludo with one extra goal. "
-                + "Progress is tracked automatically from real game events.",
-                14, "#806B79", false);
-        subtitle.setWrapText(true);
-        subtitle.setMaxWidth(620);
-        subtitle.setAlignment(Pos.CENTER);
-        subtitle.setStyle(subtitle.getStyle() + " -fx-text-alignment: center;");
+        backButton.setId("challenge-back-button");
+        backButton.setPrefHeight(40);
+        backButton.setMinWidth(170);
 
-        Label nameLabel = label("Your name", 12, ROSE, true);
+        Label eyebrow = Theme.label("CHOOSE YOUR GOAL", "pg-eyebrow");
+        Label title = Theme.label("Challenge Mode", "pg-title");
+        Label subtitle = Theme.label(
+                "A normal game of Ludo with one extra goal. Seven challenges, "
+                        + "tracked automatically from real game events.",
+                "pg-body");
+        subtitle.setWrapText(true);
+        subtitle.setMinHeight(Region.USE_PREF_SIZE);
+        VBox heading = new VBox(4, eyebrow, title, subtitle);
+        HBox.setHgrow(heading, Priority.ALWAYS);
+
+        Label nameLabel = Theme.label("YOUR NAME", "pg-eyebrow");
         nameField.setPromptText("Enter your name");
         nameField.setText("Challenger");
-        nameField.setMaxWidth(260);
+        nameField.setPrefWidth(220);
         nameField.setAccessibleText("Challenger name");
-        nameField.setStyle("-fx-background-radius: 12; -fx-border-radius: 12;"
-                + " -fx-border-color: #E7C5D5; -fx-background-color: white;"
-                + " -fx-padding: 8 12; -fx-font-size: 14px;");
+        nameField.getStyleClass().add("pg-field");
         VBox nameBox = new VBox(4, nameLabel, nameField);
-        nameBox.setAlignment(Pos.CENTER);
+        nameBox.setAlignment(Pos.BOTTOM_LEFT);
+
+        HBox header = new HBox(20, heading, nameBox);
+        header.setAlignment(Pos.BOTTOM_LEFT);
 
         errorLabel.setStyle("-fx-text-fill: #C0334F; -fx-font-size: 12px;"
                 + " -fx-font-weight: bold;");
         errorLabel.setManaged(false);
         errorLabel.setVisible(false);
 
-        HBox cards = new HBox(22);
-        cards.setAlignment(Pos.CENTER);
+        FlowPane cards = new FlowPane(18, 18);
+        cards.setAlignment(Pos.TOP_CENTER);
+        cards.setRowValignment(javafx.geometry.VPos.TOP);
         for (ChallengeType type : ChallengeType.values()) {
-            VBox card = createCard(type);
-            HBox.setHgrow(card, Priority.ALWAYS);
-            cards.getChildren().add(card);
+            cards.getChildren().add(createCard(type));
         }
 
-        backButton.setStyle(secondaryStyle());
-        backButton.setMinWidth(180);
-        backButton.setPrefHeight(42);
-        backButton.setId("challenge-back-button");
+        HBox top = new HBox(12, backButton);
+        VBox content = new VBox(16, top, header, errorLabel, cards);
+        content.setMaxWidth(1100);
+        content.setPadding(new Insets(24, 32, 30, 32));
 
-        VBox content = new VBox(14, eyebrow, title, subtitle, nameBox,
-                errorLabel, cards, backButton);
-        content.setAlignment(Pos.CENTER);
-        content.setMaxWidth(900);
-        content.setPadding(new Insets(26, 30, 26, 30));
-
-        ScrollPane scroll = new ScrollPane(content);
+        StackPane holder = new StackPane(content);
+        holder.setAlignment(Pos.TOP_CENTER);
+        ScrollPane scroll = new ScrollPane(holder);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scroll.setStyle("-fx-background: transparent;"
-                + " -fx-background-color: transparent;");
-        StackPane.setAlignment(content, Pos.TOP_CENTER);
+        scroll.getStyleClass().add("pg-scroll");
 
         root.getChildren().add(scroll);
-        root.getStyleClass().add("menu-root");
-        root.setStyle("-fx-background-color: #FDF3F8;");
+        root.getStyleClass().addAll("menu-root", "pg-bg");
+        root.setStyle("-fx-background-color: linear-gradient(from 0% 0% to 100% 100%,"
+                + " #FFF0F7 0%, #F7EEFB 52%, #FFF7EC 100%);");
     }
 
     private VBox createCard(ChallengeType type) {
-        Label badge = new Label(type == ChallengeType.CAPTURE ? "\u25CE" : "?");
-        badge.setMinSize(54, 54);
-        badge.setMaxSize(54, 54);
-        badge.setAlignment(Pos.CENTER);
-        badge.setStyle("-fx-background-radius: 27; -fx-font-size: 26px;"
-                + " -fx-font-weight: bold; -fx-text-fill: " + PLUM + ";"
-                + " -fx-background-color: " + (type == ChallengeType.CAPTURE
-                        ? "#FBC1D7" : "#FCE6A8") + ";");
+        ChallengeLook look = ChallengeLook.of(type);
+        Node badge = look.badgeNode(56);
 
-        Label name = label(type.getTitle(), 20, PLUM, true);
+        Label name = Theme.label(type.getTitle(), "pg-heading");
         name.setWrapText(true);
-        Label goal = label(type.getDescription(), 14, "#8A3F65", true);
-        goal.setWrapText(true);
+        name.setMinHeight(Region.USE_PREF_SIZE);
+        HBox nameRow = new HBox(12, badge, name);
+        nameRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(name, Priority.ALWAYS);
 
-        VBox rules = new VBox(6);
-        for (String rule : type.getRules()) {
-            Label line = label("\u2022  " + rule, 12, "#806B79", false);
-            line.setWrapText(true);
-            rules.getChildren().add(line);
-        }
+        Label description = Theme.label(type.getDescription(), "pg-body");
+        description.setWrapText(true);
+        description.setMinHeight(Region.USE_PREF_SIZE);
 
-        Label difficultyLabel = label("Difficulty", 11, ROSE, true);
+        FlowPane chips = new FlowPane(6, 6,
+                Theme.chip(type.getShortGoal(), "pg-chip-pink"),
+                Theme.chip(type.getLimitLabel(), "pg-chip-lilac"));
+
+        Label difficultyLabel = Theme.label("DIFFICULTY", "pg-eyebrow");
         ComboBox<String> box = new ComboBox<>();
         for (GameDifficulty difficulty : type.getDifficulties()) {
             box.getItems().add(display(difficulty));
         }
         box.setValue(display(type.getDefaultDifficulty()));
-        box.setPrefWidth(150);
+        box.setPrefWidth(130);
+        box.getStyleClass().add("pg-combo");
         box.setAccessibleText(type.getTitle() + " difficulty");
         difficultyBoxes.put(type, box);
 
-        Button start = new Button("Start Challenge");
+        Button start = Theme.primary("Start Challenge");
         start.setId("start-" + type.name().toLowerCase().replace('_', '-'));
         start.setMaxWidth(Double.MAX_VALUE);
-        start.setPrefHeight(46);
-        start.setStyle(primaryStyle());
+        start.setPrefHeight(44);
         startButtons.put(type, start);
 
-        VBox card = new VBox(10, badge, name, goal, rules, spacer(),
-                difficultyLabel, box, start);
-        card.setAlignment(Pos.TOP_LEFT);
-        card.setPadding(new Insets(22));
-        card.setMinWidth(300);
-        card.setPrefWidth(400);
-        card.setStyle("-fx-background-color: white; -fx-background-radius: 22;"
-                + " -fx-border-color: #F3E3EA; -fx-border-radius: 22;"
-                + " -fx-effect: dropshadow(gaussian, rgba(101,50,76,0.12),"
-                + " 22, 0.12, 0, 6);");
+        HBox pickRow = new HBox(10, box);
+        pickRow.setAlignment(Pos.CENTER_LEFT);
+        if (type.getDifficulties().size() < GameDifficulty.values().length) {
+            pickRow.getChildren().add(
+                    Theme.chip("Medium & Hard only", "pg-chip-cream"));
+        }
+        VBox difficultyRow = new VBox(4, difficultyLabel, pickRow);
+
+        Region spring = new Region();
+        VBox.setVgrow(spring, Priority.ALWAYS);
+        VBox card = new VBox(12, nameRow, description, chips, spring,
+                difficultyRow, start);
+        card.setPadding(new Insets(20));
+        card.setPrefWidth(330);
+        card.setMinWidth(280);
+        card.setMaxWidth(380);
+        card.setMinHeight(312);
+        card.setPrefHeight(312);
+        card.getStyleClass().add("pg-card");
+        card.setStyle("-fx-border-width: 1.2;");
+        Tooltip.install(card, new Tooltip(rulesText(type)));
+        card.hoverProperty().addListener((o, was, hovered) ->
+                card.setTranslateY(hovered ? -3 : 0));
         return card;
     }
 
-    private static Region spacer() {
-        Region region = new Region();
-        VBox.setVgrow(region, Priority.ALWAYS);
-        return region;
+    private static String rulesText(ChallengeType type) {
+        StringBuilder text = new StringBuilder(type.getTitle()).append("\n");
+        for (String rule : type.getRules()) {
+            text.append("\n\u2022 ").append(rule);
+        }
+        return text.toString();
     }
 
     private static String display(GameDifficulty difficulty) {
         String name = difficulty.name();
         return name.charAt(0) + name.substring(1).toLowerCase();
-    }
-
-    private static Label label(String text, int size, String color,
-            boolean bold) {
-        Label label = new Label(text);
-        label.setStyle("-fx-text-fill: " + color + "; -fx-font-size: "
-                + size + "px;" + (bold ? " -fx-font-weight: bold;" : ""));
-        return label;
-    }
-
-    static String primaryStyle() {
-        return "-fx-background-color: linear-gradient(to bottom, #FBC1D7,"
-                + " #E995B7); -fx-border-color: #C96491; -fx-border-width: 1.5;"
-                + " -fx-border-radius: 14; -fx-background-radius: 14;"
-                + " -fx-text-fill: #4E2340; -fx-font-weight: bold;"
-                + " -fx-font-size: 14px; -fx-cursor: hand;";
-    }
-
-    static String secondaryStyle() {
-        return "-fx-background-color: white; -fx-border-color: #E7C5D5;"
-                + " -fx-border-width: 1.3; -fx-border-radius: 12;"
-                + " -fx-background-radius: 12; -fx-text-fill: #5E334A;"
-                + " -fx-font-weight: bold; -fx-font-size: 14px;"
-                + " -fx-cursor: hand;";
     }
 
     // ------------------------------------------------------------ access

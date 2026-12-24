@@ -167,6 +167,12 @@ public class ChallengeModeUiTest {
     }
 
     @SuppressWarnings("unchecked")
+    private static List<String> difficultiesOf(List<Node> boxes, String title) {
+        return boxes.stream().map(b -> (ComboBox<String>) b)
+                .filter(b -> (title + " difficulty").equals(b.getAccessibleText()))
+                .findFirst().orElseThrow().getItems();
+    }
+
     @Test
     void quizMasterOffersOnlyDifficultiesWithQuestionSquares()
             throws Exception {
@@ -175,11 +181,18 @@ public class ChallengeModeUiTest {
         FxSupport.fx(() -> {
             List<Node> boxes = FxSupport.find(r.scene.getRoot(),
                     n -> n instanceof ComboBox);
-            assertEquals(2, boxes.size());
+            // One difficulty selector per challenge card.
+            assertEquals(Model.ChallengeType.values().length, boxes.size());
             assertEquals(List.of("Easy", "Medium", "Hard"),
-                    ((ComboBox<String>) boxes.get(0)).getItems());
+                    difficultiesOf(boxes, "Capture Challenge"));
             assertEquals(List.of("Medium", "Hard"),
-                    ((ComboBox<String>) boxes.get(1)).getItems());
+                    difficultiesOf(boxes, "Quiz Master Challenge"));
+            assertEquals(List.of("Medium", "Hard"),
+                    difficultiesOf(boxes, "Perfect Quiz Streak"));
+            assertEquals(List.of("Medium", "Hard"),
+                    difficultiesOf(boxes, "Combo Hero"));
+            assertEquals(List.of("Easy", "Medium", "Hard"),
+                    difficultiesOf(boxes, "Double Block Master"));
         });
     }
 
