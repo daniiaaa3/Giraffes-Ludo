@@ -28,16 +28,19 @@ public record GameSettings(
         }
     }
 
-    /** Settings with the turn timer off (the original three settings). */
+    /** The turn timer every new match starts with unless the player chooses otherwise. */
+    public static final TurnTimerOption DEFAULT_TURN_TIMER = TurnTimerOption.SECONDS_30;
+
+    /** The original three settings, with the default turn timer. */
     public GameSettings(boolean soundEnabled, int volume,
             AnimationSpeed animationSpeed) {
-        this(soundEnabled, volume, animationSpeed, TurnTimerOption.OFF);
+        this(soundEnabled, volume, animationSpeed, DEFAULT_TURN_TIMER);
     }
 
-    /** @return the original settings: sound on, volume 70, normal speed, no timer */
+    /** @return sound on, volume 70, normal speed, 30 second turn timer */
     public static GameSettings defaults() {
         return new GameSettings(true, DEFAULT_VOLUME, AnimationSpeed.NORMAL,
-                TurnTimerOption.OFF);
+                DEFAULT_TURN_TIMER);
     }
 
     public GameSettings withSoundEnabled(boolean enabled) {
