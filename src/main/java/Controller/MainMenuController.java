@@ -25,10 +25,19 @@ public class MainMenuController {
 
     public MainMenuController(MainMenuView view, Runnable onNewGame,
             Runnable onQuestionManagement, Runnable onGameHistory) {
+        this(view, onNewGame, onQuestionManagement, onGameHistory,
+                () -> { });
+    }
+
+    /** Adds Continue Game (Assignment 7, Bonus 1: Save and Resume). */
+    public MainMenuController(MainMenuView view, Runnable onNewGame,
+            Runnable onQuestionManagement, Runnable onGameHistory,
+            Runnable onContinueGame) {
         if (view == null || onNewGame == null || onQuestionManagement == null
-                || onGameHistory == null) {
+                || onGameHistory == null || onContinueGame == null) {
             throw new IllegalArgumentException("Main menu dependencies cannot be null.");
         }
+        view.getContinueButton().setOnAction(event -> onContinueGame.run());
         view.getNewGameButton().setOnAction(event -> onNewGame.run());
         view.getQuestionsButton().setOnAction(event -> onQuestionManagement.run());
         view.getHistoryButton().setOnAction(event -> onGameHistory.run());

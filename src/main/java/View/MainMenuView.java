@@ -9,6 +9,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -23,6 +24,7 @@ public class MainMenuView {
 
     private final StackPane root;
     private final Button newGameButton;
+    private final Button continueButton;
     private final Button historyButton;
     private final Button questionsButton;
 
@@ -43,10 +45,13 @@ public class MainMenuView {
         features.setAlignment(Pos.CENTER);
 
         newGameButton = createButton("New Game", true);
+        continueButton = createButton("Continue Game", false);
+        continueButton.setId("continue-game-button");
+        setContinueAvailable(false, null);
         historyButton = createButton("Game History", false);
         questionsButton = createButton("Question Management", false);
 
-        VBox actions = new VBox(11, newGameButton, historyButton, questionsButton);
+        VBox actions = new VBox(11, newGameButton, continueButton, historyButton, questionsButton);
         actions.setAlignment(Pos.CENTER);
         actions.setFillWidth(true);
         actions.setMaxWidth(375);
@@ -187,8 +192,23 @@ public class MainMenuView {
         new ParallelTransition(fade, slide).play();
     }
 
+    /**
+     * Enables Continue Game only when a saved game exists.
+     *
+     * @param available true if a save file is present
+     * @param summary short description shown as a tooltip, or null
+     */
+    public final void setContinueAvailable(boolean available, String summary) {
+        continueButton.setDisable(!available);
+        continueButton.setOpacity(available ? 1.0 : 0.55);
+        continueButton.setTooltip(new Tooltip(available
+                ? (summary == null ? "Resume your saved game" : summary)
+                : "No saved game yet. Use Save Game during a match."));
+    }
+
     public Parent getRoot() { return root; }
     public Button getNewGameButton() { return newGameButton; }
+    public Button getContinueButton() { return continueButton; }
     public Button getHistoryButton() { return historyButton; }
     public Button getQuestionsButton() { return questionsButton; }
 }
