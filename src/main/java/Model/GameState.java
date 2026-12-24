@@ -353,6 +353,152 @@ public class GameState {
         clock.resume();
     }
 
+    // ------------------------------------------------------
+    // Assignment 7, Bonus 1: Smart Save and Resume
+    // ------------------------------------------------------
+
+    /**
+     * A match can only be saved at a stable checkpoint: nobody has rolled
+     * yet this step, no move is waiting for a piece choice, and no landing
+     * effect (question, surprise, capture) is still being resolved.
+     *
+     * @return true when {@link #createSnapshot()} is allowed
+     */
+    public boolean isSaveCheckpoint() {
+        return !isGameOver() && rules.isAwaitingRoll();
+    }
+
+    /**
+     * Captures the complete state of this match.
+     *
+     * @throws IllegalStateException if the match is not at a stable
+     *         checkpoint, so that no half-finished effect can be saved
+     */
+    public GameSnapshot createSnapshot() {
+        if (!isSaveCheckpoint()) {
+            throw new IllegalStateException(
+                    "The game can only be saved while it waits for a dice roll.");
+        }
+        Map<PlayerColor, List<GameSnapshot.PiecePosition>> positions =
+                new EnumMap<>(PlayerColor.class);
+        for (PlayerEntry player : turnManager.getPlayers()) {
+            List<GameSnapshot.PiecePosition> own = new ArrayList<>();
+            for (Piece piece : pieces.get(player.color())) {
+                own.add(new GameSnapshot.PiecePosition(
+                        piece.getState(), piece.getProgress()));
+            }
+            positions.put(player.color(), own);
+        }
+        return new GameSnapshot(
+                topology.getDifficulty(),
+                turnManager.getPlayers(),
+                turnManager.getActiveIndex(),
+                turnManager.getFinishedPlayers(),
+                turnManager.getSkippedPlayers(),
+                rules.getConsecutiveSixes(),
+                rules.isBonusRollPending(),
+                ranking.getRanking(),
+                clock.elapsed().toMillis(),
+                positions,
+                topology.getSafeSquares(),
+                topology.getSurpriseSquares(),
+                topology.getQuestionSquares());
+    }
+
+    /**
+     * Rebuilds a match from a snapshot. Everything is validated, so a
+     * damaged or inconsistent snapshot is rejected with an
+     * {@link IllegalArgumentException} instead of producing a broken game.
+     */
+    public static GameState restore(GameSnapshot snapshot) {
+        if (snapshot == null) {
+            throw new IllegalArgumentException("Saved game is missing.");
+        }
+        try {
+            return restoreChecked(snapshot);
+        } catch (IllegalStateException | NullPointerException
+                | IndexOutOfBoundsException error) {
+            throw new IllegalArgumentException(
+                    "The saved game is not consistent: "
+                    + error.getMessage(), error);
+        }
+    }
+
+    private static GameState restoreChecked(GameSnapshot s) {
+        Map<BoardCell, SpecialSquarePlacementStrategy.QuestionDifficulty>
+                questions = new java.util.HashMap<>();
+        s.questionSquares().forEach((cell, level) -> questions.put(cell,
+                SpecialSquarePlacementStrategy.QuestionDifficulty
+                        .valueOf(level.name())));
+        SpecialSquarePlacementStrategy.Placement placement =
+                new SpecialSquarePlacementStrategy.Placement(
+                        s.safeSquares(), questions, s.surpriseSquares());
+
+        EasyBoard easy = new EasyBoard();
+        GameBoardTopology topology = new GameBoardTopology(
+                s.difficulty(), easy,
+                new FixedSpecialSquarePlacementStrategy(placement));
+        TurnManager turns = new TurnManager(s.players(), new Random());
+        turns.restore(s.activeIndex(), s.finishedPlayers(),
+                s.skippedPlayers());
+
+        GameState game = new GameState(
+                easy, topology, turns, ProtectedSquares.none());
+        game.rules.restoreAwaitingRoll(
+                s.consecutiveSixes(), s.bonusRollPending());
+
+        for (PlayerEntry player : s.players()) {
+            List<GameSnapshot.PiecePosition> saved =
+                    s.pieces().get(player.color());
+            List<Piece> own = game.pieces.get(player.color());
+            if (saved == null || saved.size() != own.size()) {
+                throw new IllegalArgumentException(
+                        "Saved pieces are missing for " + player.color() + ".");
+            }
+            for (int i = 0; i < own.size(); i++) {
+                GameSnapshot.PiecePosition position = saved.get(i);
+                int progress = position.progress();
+                if (progress < Piece.CASTLE_PROGRESS
+                        || progress > game.getFinishSteps(player.color())) {
+                    throw new IllegalArgumentException(
+                            "A saved piece is outside the board.");
+                }
+                game.placeAt(own.get(i), progress);
+                if (own.get(i).getState() != position.state()) {
+                    throw new IllegalArgumentException(
+                            "A saved piece state does not match its position.");
+                }
+            }
+        }
+
+        for (PlayerEntry ranked : s.ranking()) {
+            if (!game.hasFinished(ranked) || !game.ranking.complete(ranked)) {
+                throw new IllegalArgumentException(
+                        "The saved ranking is not consistent.");
+            }
+        }
+        if (game.isGameOver()) {
+            throw new IllegalArgumentException(
+                    "The saved game was already finished.");
+        }
+        if (!new java.util.HashSet<>(game.ranking.getRanking())
+                .equals(s.finishedPlayers())) {
+            throw new IllegalArgumentException(
+                    "The saved finished players do not match the ranking.");
+        }
+        if (s.finishedPlayers().contains(turns.getActivePlayer())) {
+            throw new IllegalArgumentException(
+                    "A finished player cannot be the active player.");
+        }
+        if (s.elapsedMillis() < 0) {
+            throw new IllegalArgumentException(
+                    "The saved playing time is negative.");
+        }
+        game.clock = new GameClock(
+                game.timeSource, Duration.ofMillis(s.elapsedMillis()));
+        return game;
+    }
+
     /** Replaces the time source and restarts the clock (for tests). */
     void useTimeSource(InstantSource source) {
         this.timeSource = source;
