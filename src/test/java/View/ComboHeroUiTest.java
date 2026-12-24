@@ -174,11 +174,11 @@ public class ComboHeroUiTest {
         FxSupport.waitUntil("dialog closed", () -> !dialog.isShowing(), 10_000);
     }
 
-    // -------------------------------------------------------------- test
+    private record Launched(LudoApplication app, Scene scene, Stage stage,
+            int q, int c) { }
 
-    @Test
-    void capturingAndAnsweringCorrectlyCompletesComboHeroThroughRealPlay()
-            throws Exception {
+    /** Opens Combo Hero; returns null (and closes it) on an unusable board. */
+    private static Launched tryLaunch() throws Exception {
         Scene[] sceneHolder = new Scene[1];
         Stage[] stageHolder = new Stage[1];
         LudoApplication app = new LudoApplication();
@@ -189,13 +189,71 @@ public class ComboHeroUiTest {
             sceneHolder[0] = stage.getScene();
         });
         Scene scene = sceneHolder[0];
-        Stage stage = stageHolder[0];
-
         FxSupport.click(scene.getRoot(), "Challenge Mode");
         FxSupport.settle(scene);
         FxSupport.fx(() -> ((Button) scene.getRoot()
                 .lookup("#start-combo-hero")).fire());
         FxSupport.settle(scene);
+        GameState state = (GameState) field0(app, "activeGameState");
+        PlayerEntry me = state.getPlayers().get(0);
+        PlayerEntry rival = state.getPlayers().get(1);
+        // ---- arrange a board position (pieces only) without special squares
+        GameBoardTopology top = state.getBoardTopology();
+        List<BoardCell> myPath = top.getPlayerPath(me.color());
+        List<BoardCell> rivalPath = top.getPlayerPath(rival.color());
+        int entry = state.getEntrySteps(me.color());
+        java.util.function.Predicate<BoardCell> plain = c ->
+                !top.getQuestionSquares().containsKey(c)
+                && !top.getSurpriseSquares().contains(c)
+                && !state.isProtectedSquare(c);
+        int questionStart = -1;
+        for (int p = 10; p < entry - 8 && questionStart < 0; p++) {
+            BoardCell q = myPath.get(p + 3);
+            if (top.getQuestionSquares().containsKey(q)
+                    && !top.getSurpriseSquares().contains(q)
+                    && plain.test(myPath.get(p + 4)) && plain.test(myPath.get(p + 5))
+                    && plain.test(myPath.get(p + 6))) {
+                questionStart = p;
+            }
+        }
+        
+
+        int captureStart = -1;
+        for (int p = 4; p < entry - 4 && captureStart < 0; p++) {
+            BoardCell landing = myPath.get(p + 3);
+            int rivalProgress = rivalPath.indexOf(landing);
+            if (plain.test(landing) && rivalProgress > 1
+                    && rivalProgress < state.getEntrySteps(rival.color())
+                    && Math.abs(p - questionStart) > 8) {
+                captureStart = p;
+            }
+        }
+        
+
+        if (questionStart < 0 || captureStart < 0) {
+            FxSupport.fx(() -> stageHolder[0].close());
+            return null;
+        }
+        return new Launched(app, scene, stageHolder[0], questionStart, captureStart);
+    }
+
+    // -------------------------------------------------------------- test
+
+    @Test
+    void capturingAndAnsweringCorrectlyCompletesComboHeroThroughRealPlay()
+            throws Exception {
+        // The board layout is random, so open Combo Hero until the layout
+        // offers a clean question square and a clean capture square.
+        Launched launched = null;
+        for (int attempt = 0; attempt < 40 && launched == null; attempt++) {
+            launched = tryLaunch();
+        }
+        assertNotNull(launched, "no usable board in 40 attempts");
+        LudoApplication app = launched.app();
+        Scene scene = launched.scene();
+        Stage stage = launched.stage();
+        final int qStart = launched.q();
+        final int cStart = launched.c();
 
         GameState state = (GameState) field0(app, "activeGameState");
         GameplayController controller =
@@ -233,40 +291,9 @@ public class ComboHeroUiTest {
             }
         }));
 
-        // ---- arrange a board position (pieces only) without special squares
         GameBoardTopology top = state.getBoardTopology();
         List<BoardCell> myPath = top.getPlayerPath(me.color());
         List<BoardCell> rivalPath = top.getPlayerPath(rival.color());
-        int entry = state.getEntrySteps(me.color());
-        java.util.function.Predicate<BoardCell> plain = c ->
-                !top.getQuestionSquares().containsKey(c)
-                && !top.getSurpriseSquares().contains(c)
-                && !state.isProtectedSquare(c);
-        int questionStart = -1;
-        for (int p = 10; p < entry - 8 && questionStart < 0; p++) {
-            BoardCell q = myPath.get(p + 3);
-            if (top.getQuestionSquares().containsKey(q)
-                    && !top.getSurpriseSquares().contains(q)
-                    && plain.test(myPath.get(p + 4)) && plain.test(myPath.get(p + 5))
-                    && plain.test(myPath.get(p + 6))) {
-                questionStart = p;
-            }
-        }
-        assertTrue(questionStart >= 0, "this random board has no usable question square");
-        final int qStart = questionStart;
-
-        int captureStart = -1;
-        for (int p = 4; p < entry - 4 && captureStart < 0; p++) {
-            BoardCell landing = myPath.get(p + 3);
-            int rivalProgress = rivalPath.indexOf(landing);
-            if (plain.test(landing) && rivalProgress > 1
-                    && rivalProgress < state.getEntrySteps(rival.color())
-                    && Math.abs(p - qStart) > 8) {
-                captureStart = p;
-            }
-        }
-        assertTrue(captureStart >= 0, "this random board has no usable capture square");
-        final int cStart = captureStart;
         final int rivalProgress = rivalPath.indexOf(myPath.get(cStart + 3));
 
         Piece answerer = state.getPieces(me).get(0);
