@@ -22,6 +22,7 @@ import Model.QuestionDatabaseInitializer;
 import Model.QuestionDatabaseStorage;
 import Model.QuestionDifficulty;
 import Model.QuestionEngine;
+import Model.QuestionObserver;
 import Model.QuestionRepository;
 import Model.QuestionResultEvent;
 import Model.QuestionSquareResolver;
@@ -63,6 +64,13 @@ public class GameplayController {
     private final SurpriseEventHandler surpriseHandler;
 
     private QuestionDialog questionDialog;
+    private QuestionObserver learningObserver;
+
+    /** Optional educational-history observer; attach before the first real question. */
+    public void setLearningObserver(QuestionObserver observer) {
+        if (questionDialog != null) throw new IllegalStateException("Attach learning observer before gameplay questions.");
+        learningObserver = observer;
+    }
     // Locks input during all special-square effects, including questions.
     private boolean questionInProgress;
     private final List<String> pendingCaptureMessages = new ArrayList<>();
@@ -391,7 +399,9 @@ private void handleSmartHint() {
                         dataFolder.resolve("questions.properties"));
                 QuestionRepository repository = new QuestionRepository(database);
                 QuestionEngine engine = new QuestionEngine(repository);
-                questionDialog = new QuestionDialog(new QuestionController(engine));
+                QuestionController questionController = new QuestionController(engine);
+                if (learningObserver != null) questionController.addObserver(learningObserver);
+                questionDialog = new QuestionDialog(questionController);
             }
             Optional<QuestionResultEvent> result = questionDialog.showQuestion(difficulty, ownerWindow());
             if (result.isEmpty()) {

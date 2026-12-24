@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import Model.GameSetup.PlayerColor;
+import Model.GameSetup.PlayerAvatar;
 import javafx.animation.FadeTransition;
 import javafx.animation.ParallelTransition;
 import javafx.animation.ScaleTransition;
@@ -17,6 +18,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.Toggle;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
@@ -69,6 +71,7 @@ public class GameSetupView {
     private final ComboBox<String> difficultyBox;
     private final List<TextField> nameFields;
     private final List<ToggleGroup> colorGroups;
+    private final List<PlayerAvatar> selectedAvatars = new ArrayList<>();
     private final List<VBox> playerRows;
     private final Button startButton;
     private final Button backButton;
@@ -88,7 +91,7 @@ public class GameSetupView {
         Label title = new Label("SET UP PLAYERS");
         title.getStyleClass().addAll("menu-title", "setup-title");
 
-        Label subtitle = new Label("Choose a name and color for each player");
+        Label subtitle = new Label("Choose a name, color and optional avatar");
         subtitle.getStyleClass().addAll("menu-subtitle", "setup-subtitle");
 
         VBox heading = new VBox(2, eyebrow, title, subtitle);
@@ -260,6 +263,33 @@ public class GameSetupView {
         nameField.setAccessibleText("Player " + (index + 1) + " name");
         nameFields.add(nameField);
 
+        // Each seat starts with its own default animal. No account is required.
+        PlayerAvatar defaultAvatar = PlayerAvatar.values()[index];
+        selectedAvatars.add(defaultAvatar);
+        Button avatarButton = new Button("Avatar");
+        avatarButton.setGraphic(AvatarImages.portrait(defaultAvatar, 38, "#E8C4D5"));
+        avatarButton.setStyle("-fx-background-color: white;-fx-border-color:#E9C8D7;"
+                + "-fx-border-radius:10;-fx-background-radius:10;-fx-padding:4 8;"
+                + "-fx-font-weight:bold;-fx-text-fill:#653B50;-fx-cursor:hand;");
+        avatarButton.setMinWidth(Region.USE_PREF_SIZE);
+        avatarButton.setTooltip(new Tooltip("Change animal avatar (" + defaultAvatar.displayName() + ")"));
+        avatarButton.setAccessibleText("Change avatar for Player " + (index + 1));
+        avatarButton.setOnAction(event -> AvatarImages.choose(
+                avatarButton.getScene().getWindow(), selectedAvatars.get(index))
+                .ifPresent(avatar -> {
+                    selectedAvatars.set(index, avatar);
+                    avatarButton.setGraphic(AvatarImages.portrait(avatar, 38, "#C36C91"));
+                    avatarButton.setTooltip(new Tooltip("Change animal avatar (" + avatar.displayName() + ")"));
+                    avatarButton.setAccessibleText("Change avatar for Player " + (index + 1)
+                            + ", currently " + avatar.displayName());
+                }));
+        UiEffects.interactive(avatarButton);
+
+        HBox identity = new HBox(8, avatarButton, nameField);
+        identity.setAlignment(Pos.CENTER_LEFT);
+        nameField.setMinWidth(0);
+        HBox.setHgrow(nameField, Priority.ALWAYS);
+
         Label chooseLabel = new Label("YOUR COLOR");
         chooseLabel.getStyleClass().add("setup-color-caption");
 
@@ -291,7 +321,7 @@ public class GameSetupView {
         }
 
         VBox playerCard = new VBox(
-                7, playerHeader, nameField, chooseLabel, colorGrid);
+                7, playerHeader, identity, chooseLabel, colorGrid);
         playerCard.getStyleClass().add("player-panel");
         playerCard.setMinWidth(290);
         playerCard.setMaxWidth(Double.MAX_VALUE);
@@ -535,6 +565,11 @@ public class GameSetupView {
         return selected == null
                 ? null
                 : (PlayerColor) selected.getUserData();
+    }
+
+    /** The selected animal, prefilled with a default for each player. */
+    public PlayerAvatar getSelectedAvatar(int index) {
+        return selectedAvatars.get(index);
     }
 
     /**
