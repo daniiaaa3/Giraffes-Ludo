@@ -49,6 +49,7 @@ public class GameplayView {
     private final Button rollButton;
     private final Button smartHintButton;
     private final Button saveGameButton;
+    private final VBox rosterPanel;
     private final Button mainMenuButton;
     private final VBox rosterBox;
     private final List<RosterRow> rosterRows = new ArrayList<>();
@@ -134,7 +135,7 @@ public class GameplayView {
         rosterTitle.getStyleClass().add("panel-title");
         rosterBox = new VBox(10);
         rosterBox.setAlignment(Pos.TOP_CENTER);
-        VBox rosterPanel = new VBox(14, rosterTitle, rosterBox);
+        rosterPanel = new VBox(14, rosterTitle, rosterBox);
         rosterPanel.setAlignment(Pos.TOP_CENTER);
         rosterPanel.getStyleClass().add("side-panel");
         rosterPanel.setMinWidth(210);
@@ -315,6 +316,17 @@ public class GameplayView {
     }
     public Button getSmartHintButton() {
         return smartHintButton;
+    }
+
+    /** Adds a card (such as the challenge progress) under the roster. */
+    public void addSidePanelCard(javafx.scene.Node card) {
+        rosterPanel.getChildren().add(card);
+    }
+
+    /** Hides Save Game in modes that cannot be saved (Challenge Mode). */
+    public void hideSaveGame() {
+        saveGameButton.setVisible(false);
+        saveGameButton.setManaged(false);
     }
 
     public Button getSaveGameButton() {
