@@ -51,6 +51,15 @@ public abstract class Challenge implements GameEventListener {
     /** @return a short summary of what happened, shown on the result card */
     public abstract String getSummary();
 
+    /**
+     * Text for the live status line of the progress panel. By default the
+     * full progress text; challenges whose goals already have their own
+     * progress bars only report what the bars do not show (turns left).
+     */
+    public String getStatusText() {
+        return getProgressText();
+    }
+
     /** One labelled progress indicator (for example "Captures 0/1"). */
     public record ProgressLine(String label, int current, int target) {
         public double fraction() {

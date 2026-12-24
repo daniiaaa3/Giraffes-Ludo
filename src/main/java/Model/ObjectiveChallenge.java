@@ -63,6 +63,14 @@ public final class ObjectiveChallenge extends Challenge {
     }
 
     @Override
+    public String getStatusText() {
+        if (budget == null || isFinished()) {
+            return "";
+        }
+        return "Turns left: " + budget.remaining() + " of " + budget.limit();
+    }
+
+    @Override
     public String getProgressText() {
         StringBuilder text = new StringBuilder();
         for (ChallengeObjective objective : objectives) {

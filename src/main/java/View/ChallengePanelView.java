@@ -48,7 +48,7 @@ public class ChallengePanelView {
         HBox.setHgrow(titles, Priority.ALWAYS);
         statusLabel.setId("challenge-status");
         statusLabel.getStyleClass().add("pg-chip");
-        HBox header = new HBox(10, look.badgeNode(40), titles, statusLabel);
+        HBox header = new HBox(10, look.badgeNode(40), titles);
         header.setAlignment(Pos.CENTER_LEFT);
 
         Label objective = Theme.label(challenge.getObjective(), "pg-body");
@@ -81,12 +81,15 @@ public class ChallengePanelView {
         progressLabel.setId("challenge-progress-text");
         progressLabel.setWrapText(true);
         progressLabel.setMinHeight(Region.USE_PREF_SIZE);
-        progressLabel.setStyle("-fx-text-fill: #512B45; -fx-font-size: 12px;"
+        progressLabel.setStyle("-fx-text-fill: #512B45; -fx-font-size: 11px;"
                 + " -fx-font-weight: bold;");
+        progressLabel.managedProperty().bind(progressLabel.visibleProperty());
         restartButton.setId("restart-challenge-button");
         restartButton.setMaxWidth(Double.MAX_VALUE);
         restartButton.setStyle("-fx-font-size: 12px;");
-        root.getChildren().addAll(progressLabel, restartButton);
+        HBox statusRow = new HBox(8, statusLabel, progressLabel);
+        statusRow.setAlignment(Pos.CENTER_LEFT);
+        root.getChildren().addAll(statusRow, restartButton);
         root.setAlignment(Pos.TOP_LEFT);
         root.setPadding(new Insets(14));
         root.getStyleClass().add("pg-card-soft");
@@ -121,7 +124,8 @@ public class ChallengePanelView {
                     ? Math.round(line.fraction() * 100) + "%"
                     : line.current() + " / " + line.target());
         }
-        progressLabel.setText(challenge.getProgressText());
+        progressLabel.setText(challenge.getStatusText());
+        progressLabel.setVisible(!challenge.getStatusText().isEmpty());
         statusLabel.getStyleClass().removeAll(
                 "pg-chip-lilac", "pg-chip-mint", "pg-chip-pink");
         statusLabel.setText(switch (challenge.getStatus()) {
