@@ -2,25 +2,38 @@ package View;
 
 import javafx.animation.FadeTransition;
 import javafx.animation.ParallelTransition;
-import javafx.animation.ScaleTransition;
 import javafx.animation.TranslateTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
+import javafx.scene.shape.Rectangle;
 import javafx.scene.text.TextAlignment;
-import javafx.util.Duration;
 
 /**
- * Light, centered main menu matching Giraffes Ludo's other screens.
- * No navigation or gameplay behavior is changed.
+ * The main menu: Giraffes Ludo branding, a clearly grouped set of
+ * destinations (play, continue, challenges, history, questions, settings)
+ * and a board illustration. On narrow windows the illustration is hidden and
+ * the page scrolls instead of clipping.
+ *
+ * MVC Component: View. Navigation and button behaviour are unchanged.
  */
 public class MainMenuView {
+
+    /** Width below which the illustration is dropped to give the menu room. */
+    private static final double COMPACT_WIDTH = 980;
 
     private final StackPane root;
     private final Button newGameButton;
@@ -31,184 +44,220 @@ public class MainMenuView {
     private final Button questionsButton;
 
     public MainMenuView() {
-        // Left panel: keep the full introduction and all actions visually centered.
-        Label eyebrow = centeredLabel("GIRAFFES GROUP PRESENTS", 12, "#A66C87", true);
-        Label title = centeredLabel("GIRAFFES LUDO", 39, "#512B45", true);
-        Label tagline = centeredLabel("Roll the dice. Learn as you play.", 21, "#A05277", true);
-        Label description = centeredLabel(
-                "Race your friends, answer quiz challenges,\nand be the first to reach home.",
-                14, "#806B79", false);
+        // ---- branding -------------------------------------------------
+        StackPane logo = logoMark();
+        Label eyebrow = Theme.label("GIRAFFES GROUP PRESENTS", "pg-eyebrow");
+        Label title = Theme.label("Giraffes Ludo", "pg-title");
+        title.setStyle("-fx-font-size: 44px;");
+        Label tagline = Theme.label("Roll the dice. Learn as you play.", "pg-heading");
+        tagline.setStyle("-fx-text-fill: #A05277; -fx-font-size: 19px;");
+        Label description = Theme.label(
+                "Race your friends, answer quiz questions and be the first "
+                        + "to bring every piece home.", "pg-body");
         description.setWrapText(true);
-        description.setMaxWidth(390);
-        description.setLineSpacing(4);
+        description.setMaxWidth(420);
+        description.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        HBox chips = new HBox(8,
+                Theme.chip("2-4 PLAYERS", "pg-chip-pink"),
+                Theme.chip("3 LEVELS", "pg-chip-lilac"),
+                Theme.chip("7 CHALLENGES", "pg-chip-cream"));
+        chips.setAlignment(Pos.CENTER_LEFT);
+        VBox brand = new VBox(8, logo, eyebrow, title, tagline, description, chips);
+        brand.setAlignment(Pos.TOP_LEFT);
+        VBox.setMargin(logo, new Insets(0, 0, 6, 0));
+        VBox.setMargin(chips, new Insets(4, 0, 0, 0));
 
-        HBox features = new HBox(8,
-                feature("2–4 PLAYERS"), feature("3 LEVELS"), feature("QUIZ CHALLENGES"));
-        features.setAlignment(Pos.CENTER);
-
-        newGameButton = createButton("New Game", true);
-        continueButton = createButton("Continue Game", false);
+        // ---- navigation -----------------------------------------------
+        newGameButton = hero("New Game", GameIcons.Kind.DICE);
+        newGameButton.setId("new-game-button");
+        continueButton = tile("Continue Game", GameIcons.Kind.PLAY,
+                "#2E8B63", "#DDF4E8");
         continueButton.setId("continue-game-button");
         setContinueAvailable(false, null);
-        challengeButton = createButton("Challenge Mode", false);
+        challengeButton = tile("Challenge Mode", GameIcons.Kind.TARGET,
+                "#B4701A", "#FFF1D6");
         challengeButton.setId("challenge-mode-button");
-        historyButton = createButton("Game History", false);
-        questionsButton = createButton("Question Management", false);
-        // Two buttons per row keep the whole menu inside the smallest window.
-        HBox challengeRow = pair(challengeButton, historyButton);
-        settingsButton = createButton("Settings", false);
+        historyButton = tile("Game History", GameIcons.Kind.CLOCK,
+                "#61439B", "#EEE6FA");
+        historyButton.setId("game-history-button");
+        questionsButton = tile("Question Management", GameIcons.Kind.QUESTION,
+                "#A8456F", "#FCE4EE");
+        questionsButton.setId("question-management-button");
+        settingsButton = tile("Settings", GameIcons.Kind.GEAR,
+                "#556379", "#E6ECF4");
         settingsButton.setId("settings-button");
-        HBox managementRow = pair(questionsButton, settingsButton);
-        VBox actions = new VBox(10, newGameButton, continueButton,
-                challengeRow, managementRow);
-        actions.setAlignment(Pos.CENTER);
-        actions.setFillWidth(true);
-        actions.setMaxWidth(375);
+        tooltip(newGameButton, "Set up players and start a new match");
+        tooltip(challengeButton,
+                "Play with one extra goal: capture, quiz, blocks and more");
+        tooltip(historyButton, "Review completed games");
+        tooltip(questionsButton, "Add, edit or remove quiz questions (admin)");
+        tooltip(settingsButton, "Sound, volume and animation speed");
 
-        VBox left = new VBox(14, eyebrow, title, tagline, description, features, actions);
-        left.setAlignment(Pos.CENTER);
-        left.setPadding(new Insets(34, 35, 34, 35));
-        left.setPrefWidth(520);
-        left.setMinWidth(480);
-        left.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 26 0 0 26;");
+        GridPane grid = new GridPane();
+        grid.setHgap(12);
+        grid.setVgap(12);
+        for (int i = 0; i < 2; i++) {
+            ColumnConstraints column = new ColumnConstraints();
+            column.setPercentWidth(50);
+            grid.getColumnConstraints().add(column);
+        }
+        grid.add(challengeButton, 0, 0);
+        grid.add(historyButton, 1, 0);
+        grid.add(questionsButton, 0, 1);
+        grid.add(settingsButton, 1, 1);
 
-        // Restore the preview heading and color legend, keeping the centered board and no dice.
-        Label previewLabel = centeredLabel("READY FOR YOUR NEXT MATCH?", 12, "#A66C87", true);
-        Label previewTitle = centeredLabel("Choose your colors", 23, "#512B45", true);
+        VBox nav = new VBox(12, newGameButton, continueButton, grid);
+        nav.setMaxWidth(430);
+        nav.setFillWidth(true);
 
+        VBox left = new VBox(26, brand, nav);
+        left.setAlignment(Pos.CENTER_LEFT);
+        left.setPadding(new Insets(36, 20, 36, 40));
+        left.setMinWidth(440);
+        left.setPrefWidth(500);
+        left.setMaxWidth(500);
+
+        // ---- illustration ---------------------------------------------
+        Label previewLabel = Theme.label("READY FOR YOUR NEXT MATCH?", "pg-eyebrow");
+        Label previewTitle = Theme.label("Choose your colours", "pg-heading");
+        previewTitle.setStyle("-fx-font-size: 22px;");
         LudoBoardPreview preview = new LudoBoardPreview();
         preview.setMinWidth(0);
-        preview.setMaxWidth(310);
-
-        Label caption = centeredLabel("Pick your players and let the fun begin.", 13, "#897482", false);
+        preview.setMaxWidth(320);
+        Label caption = Theme.label(
+                "Pick your players and let the fun begin.", "pg-body");
         HBox legend = new HBox(12,
-                legend("#49B77C", "GREEN"),
-                legend("#F0C541", "YELLOW"),
-                legend("#E85561", "RED"),
-                legend("#4A90E2", "BLUE"));
+                legend("#49B77C", "GREEN"), legend("#F0C541", "YELLOW"),
+                legend("#E85561", "RED"), legend("#4A90E2", "BLUE"));
         legend.setAlignment(Pos.CENTER);
+        VBox showcase = new VBox(12, previewLabel, previewTitle, preview,
+                caption, legend);
+        showcase.setAlignment(Pos.CENTER);
+        showcase.setPadding(new Insets(28, 30, 26, 30));
+        showcase.getStyleClass().add("pg-card");
+        showcase.setMaxSize(400, 560);
+        showcase.setMinWidth(360);
+        StackPane right = new StackPane(showcase);
+        right.setPadding(new Insets(24, 40, 24, 10));
+        right.setMinWidth(430);
 
-        VBox previewContent = new VBox(13, previewLabel, previewTitle, preview, caption, legend);
-        previewContent.setAlignment(Pos.CENTER);
-        previewContent.setFillWidth(false);
-        previewContent.setMaxWidth(345);
+        HBox page = new HBox(left, right);
+        page.setAlignment(Pos.CENTER);
+        page.setMaxWidth(1060);
 
-        // Keep the preview centered independently of the left-side menu.
-        StackPane right = new StackPane(previewContent);
-        right.setAlignment(Pos.CENTER);
-        right.setPadding(new Insets(20));
-        right.setPrefWidth(390);
-        right.setMinWidth(355);
-        right.setStyle("-fx-background-color: #FFF9FB; -fx-background-radius: 0 26 26 0;");
+        ScrollPane scroll = new ScrollPane(centered(page));
+        scroll.setFitToWidth(true);
+        scroll.setFitToHeight(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.getStyleClass().add("pg-scroll");
 
-        HBox menu = new HBox(0, left, right);
-        menu.setAlignment(Pos.CENTER);
-        menu.setMaxSize(910, 620);
-        menu.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 26;"
-                + " -fx-border-color: #F3E3EA; -fx-border-radius: 26;"
-                + " -fx-effect: dropshadow(gaussian, rgba(101,50,76,0.12), 26, 0.14, 0, 8);");
+        root = new StackPane(scroll);
+        root.getStyleClass().addAll("menu-root", "pg-bg");
+        root.setStyle("-fx-background-color: linear-gradient(from 0% 0% to 100% 100%,"
+                + " #FFF0F7 0%, #F7EEFB 52%, #FFF7EC 100%);");
 
-        root = new StackPane(menu);
-        root.setAlignment(Pos.CENTER);
-        root.setPadding(new Insets(26));
-        root.getStyleClass().add("menu-root");
-        root.setStyle("-fx-background-color: #FDF3F8;");
-        animateEntrance(menu);
+        // Compact windows: drop the illustration instead of clipping the menu.
+        java.util.function.BiConsumer<Number, Number> relayout = (was, width) -> {
+            boolean compact = width.doubleValue() < COMPACT_WIDTH;
+            right.setVisible(!compact);
+            right.setManaged(!compact);
+            // Short windows: keep the whole menu on screen without scrolling.
+            boolean shortWindow = root.getHeight() < 680;
+            description.setVisible(!shortWindow);
+            description.setManaged(!shortWindow);
+            logo.setVisible(!shortWindow);
+            logo.setManaged(!shortWindow);
+        };
+        root.widthProperty().addListener((o, was, width) ->
+                relayout.accept(was, width));
+        root.heightProperty().addListener((o, was, height) ->
+                relayout.accept(was, root.getWidth()));
+        animateEntrance(page);
     }
 
-    /** Places secondary buttons side by side with equal widths. */
-    private HBox pair(Button... buttons) {
-        HBox row = new HBox(10, buttons);
-        row.setAlignment(Pos.CENTER);
-        for (Button button : buttons) {
-            HBox.setHgrow(button, javafx.scene.layout.Priority.ALWAYS);
-            button.setMaxWidth(Double.MAX_VALUE);
-            button.setPrefHeight(46);
-        }
-        return row;
+    private static Node centered(Node content) {
+        StackPane holder = new StackPane(content);
+        holder.setAlignment(Pos.CENTER);
+        holder.setPadding(new Insets(10));
+        return holder;
     }
 
-    private Label centeredLabel(String text, int fontSize, String color, boolean bold) {
-        Label label = new Label(text);
-        label.setTextAlignment(TextAlignment.CENTER);
-        label.setAlignment(Pos.CENTER);
-        label.setMaxWidth(Double.MAX_VALUE);
-        label.setStyle("-fx-text-fill: " + color + "; -fx-font-size: " + fontSize
-                + "px;" + (bold ? " -fx-font-weight: bold;" : ""));
-        return label;
+    /** The brand mark: a rounded plum square with giraffe-spot circles. */
+    private StackPane logoMark() {
+        Rectangle plate = new Rectangle(64, 64);
+        plate.setArcWidth(22);
+        plate.setArcHeight(22);
+        plate.setFill(javafx.scene.paint.LinearGradient.valueOf(
+                "from 0% 0% to 100% 100%, #F6B8D2, #A98BE0"));
+        Circle spotA = new Circle(18, Color.web("#FFFFFF", 0.35));
+        spotA.setTranslateX(-9);
+        spotA.setTranslateY(-8);
+        Circle spotB = new Circle(11, Color.web("#FFFFFF", 0.28));
+        spotB.setTranslateX(15);
+        spotB.setTranslateY(14);
+        Node dice = GameIcons.create(GameIcons.Kind.DICE, 34, Color.web("#4B2542"));
+        StackPane mark = new StackPane(plate, spotA, spotB, dice);
+        mark.setMaxSize(64, 64);
+        mark.setMinSize(64, 64);
+        mark.setStyle("-fx-effect: dropshadow(gaussian, rgba(126,76,160,0.32), 16, 0.18, 0, 6);");
+        return mark;
     }
 
-    private Label feature(String text) {
-        Label label = new Label(text);
-        label.setStyle("-fx-text-fill: #92536F; -fx-font-size: 10px; -fx-font-weight: bold;"
-                + " -fx-padding: 8 11; -fx-background-color: #FCEAF1;"
-                + " -fx-background-radius: 20; -fx-border-color: #F3D6E2;"
-                + " -fx-border-radius: 20;");
-        return label;
+    /** The prominent primary action. */
+    private Button hero(String text, GameIcons.Kind icon) {
+        Button button = Theme.primary(text);
+        button.setGraphic(GameIcons.create(icon, 30, Color.web("#4A1F3B")));
+        button.setContentDisplay(ContentDisplay.LEFT);
+        button.setGraphicTextGap(14);
+        button.setAlignment(Pos.CENTER);
+        button.setPrefHeight(64);
+        button.setMaxWidth(Double.MAX_VALUE);
+        button.setStyle("-fx-font-size: 18px;");
+        return button;
+    }
+
+    /** A navigation tile: coloured icon badge and a title. */
+    private Button tile(String text, GameIcons.Kind icon, String ink, String badgeColour) {
+        Button button = new Button(text);
+        button.getStyleClass().add("pg-tile");
+        Circle badge = new Circle(21, Color.web(badgeColour));
+        Node art = GameIcons.create(icon, 24, Color.web(ink));
+        button.setGraphic(new StackPane(badge, art));
+        button.setContentDisplay(ContentDisplay.LEFT);
+        button.setGraphicTextGap(12);
+        button.setAlignment(Pos.CENTER_LEFT);
+        button.setWrapText(true);
+        button.setTextAlignment(TextAlignment.LEFT);
+        button.setPadding(new Insets(10, 14, 10, 14));
+        button.setPrefHeight(64);
+        button.setMinWidth(0);
+        button.setMaxWidth(Double.MAX_VALUE);
+        button.setStyle("-fx-text-fill: #4B2542; -fx-font-size: 14px;"
+                + " -fx-font-weight: bold;");
+        Theme.lift(button, 1.02);
+        return button;
+    }
+
+    private static void tooltip(Button button, String text) {
+        button.setTooltip(new Tooltip(text));
     }
 
     private HBox legend(String color, String name) {
-        Label dot = new Label("●");
+        Label dot = new Label("\u25CF");
         dot.setStyle("-fx-text-fill: " + color + "; -fx-font-size: 15px;");
-        Label text = new Label(name);
-        text.setStyle("-fx-text-fill: #876F7E; -fx-font-size: 10px; -fx-font-weight: bold;");
+        Label text = Theme.label(name, "pg-caption");
+        text.setStyle("-fx-font-weight: bold;");
         HBox item = new HBox(4, dot, text);
         item.setAlignment(Pos.CENTER);
         return item;
     }
 
-    private Button createButton(String text, boolean primary) {
-        Button button = new Button(text);
-        button.setPrefHeight(primary ? 56 : 46);
-        button.setMaxWidth(Double.MAX_VALUE);
-        button.setAlignment(Pos.CENTER);
-
-        // Moderately rounded corners (not pill-shaped) with a refined hover state.
-        final String normal = buttonStyle(primary, false);
-        final String hovered = buttonStyle(primary, true);
-        button.setStyle(normal);
-        button.setOnMouseEntered(e -> {
-            button.setStyle(hovered);
-            hover(button, 1.018);
-        });
-        button.setOnMouseExited(e -> {
-            button.setStyle(normal);
-            hover(button, 1.0);
-        });
-        return button;
-    }
-
-    private String buttonStyle(boolean primary, boolean hovered) {
-        if (primary) {
-            return "-fx-background-color: linear-gradient(to bottom, "
-                    + (hovered ? "#FFD1E2, #EB91B5" : "#FBC1D7, #E995B7") + ");"
-                    + " -fx-border-color: #C96491; -fx-border-width: 1.5;"
-                    + " -fx-border-radius: 14; -fx-background-radius: 14;"
-                    + " -fx-text-fill: #4E2340; -fx-font-weight: bold; -fx-font-size: 15px;"
-                    + " -fx-effect: dropshadow(gaussian, rgba(177,67,115,0.27), 14, 0.16, 0, 5);"
-                    + " -fx-cursor: hand;";
-        }
-        return "-fx-background-color: " + (hovered ? "#FFF0F6" : "#FFFFFF") + ";"
-                + " -fx-border-color: " + (hovered ? "#DDA1BB" : "#E7C5D5") + ";"
-                + " -fx-border-width: 1.3; -fx-border-radius: 12; -fx-background-radius: 12;"
-                + " -fx-text-fill: #5E334A; -fx-font-weight: bold; -fx-font-size: 14px;"
-                + " -fx-effect: dropshadow(gaussian, rgba(133,68,97,0.11), 10, 0.10, 0, 3);"
-                + " -fx-cursor: hand;";
-    }
-
-    private void hover(Button button, double scale) {
-        ScaleTransition transition = new ScaleTransition(Duration.millis(145), button);
-        transition.setToX(scale);
-        transition.setToY(scale);
-        transition.play();
-    }
-
-    private void animateEntrance(HBox menu) {
-        FadeTransition fade = new FadeTransition(Duration.millis(370), menu);
+    private void animateEntrance(Node content) {
+        FadeTransition fade = new FadeTransition(Motion.ms(420), content);
         fade.setFromValue(0);
         fade.setToValue(1);
-        TranslateTransition slide = new TranslateTransition(Duration.millis(370), menu);
-        slide.setFromY(10);
+        TranslateTransition slide = new TranslateTransition(Motion.ms(420), content);
+        slide.setFromY(12);
         slide.setToY(0);
         new ParallelTransition(fade, slide).play();
     }
@@ -221,7 +270,6 @@ public class MainMenuView {
      */
     public final void setContinueAvailable(boolean available, String summary) {
         continueButton.setDisable(!available);
-        continueButton.setOpacity(available ? 1.0 : 0.55);
         continueButton.setTooltip(new Tooltip(available
                 ? (summary == null ? "Resume your saved game" : summary)
                 : "No saved game yet. Use Save Game during a match."));
