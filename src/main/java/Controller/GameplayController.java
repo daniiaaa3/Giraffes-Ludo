@@ -11,6 +11,7 @@ import Model.BoostDiceCreator;
 import Model.GameDifficulty;
 import Model.GameResult;
 import Model.GameSetup.PlayerEntry;
+import Model.GameSnapshot;
 import Model.GameState;
 import Model.MoveResult;
 import Model.Piece;
@@ -32,6 +33,7 @@ import Model.UltraBoostDiceCreator;
 import Model.SmartMoveAdvisor;
 import Model.MoveRecommendation;
 
+import View.GameDialog;
 import View.GameplayView;
 import View.QuestionDialog;
 import View.SurpriseDialog;
@@ -64,6 +66,14 @@ public class GameplayController {
 
     // US-09 / FR-8.4: told once, after the last move has been resolved.
     private Consumer<GameResult> onGameOver;
+    private SaveGameHandler saveHandler;
+    private boolean diceRolling;
+
+    /** Writes a snapshot somewhere durable (Bonus 1: Save and Resume). */
+    @FunctionalInterface
+    public interface SaveGameHandler {
+        void save(GameSnapshot snapshot) throws IOException;
+    }
 
     public GameplayController(
             GameplayView view,
@@ -133,6 +143,8 @@ public class GameplayController {
 
         view.setOnPieceSelected(
                 this::handlePieceSelection);
+        view.getSaveGameButton().setOnAction(
+                event -> handleSaveGame());
 
         if (onReturnToMenu != null) {
 
@@ -182,8 +194,41 @@ private void handleSmartHint() {
 }
 
 
+    /** Registers where "Save Game" writes to; without it saving is off. */
+    public void setOnSaveGame(SaveGameHandler handler) {
+        this.saveHandler = handler;
+        refreshView();
+    }
+
+    /**
+     * Saves the game, but only at a stable checkpoint: no question,
+     * dice roll, piece movement or landing effect may be in progress.
+     */
+    private void handleSaveGame() {
+        if (saveHandler == null || !canSaveNow()) {
+            view.showGameMessage(
+                    "You can save while waiting for a dice roll");
+            return;
+        }
+        try {
+            saveHandler.save(gameState.createSnapshot());
+            view.showGameMessage(
+                    "Game saved. Choose Continue Game in the main menu "
+                    + "to resume it later");
+        } catch (IOException | RuntimeException error) {
+            GameDialog.showError(ownerWindow(), "Game Not Saved",
+                    "The game could not be saved: " + error.getMessage()
+                    + ". Your current game continues normally.");
+        }
+    }
+
+    private boolean canSaveNow() {
+        return !questionInProgress && !diceRolling && !view.isAnimating()
+                && gameState.isSaveCheckpoint();
+    }
+
     private void handleRoll() {
-        if (questionInProgress || view.isAnimating()) {
+        if (questionInProgress || diceRolling || view.isAnimating()) {
             return;
         }
         if (!gameState.isAwaitingRoll()) {
@@ -195,7 +240,10 @@ private void handleSmartHint() {
         GameDifficulty difficulty = gameState.getDifficulty();
         int special = specialDiceCreator == null ? 0 : specialDiceCreator.roll();
         view.showExtraRoll(false);
+        diceRolling = true;
+        view.setSaveEnabled(false);
         view.animateDiceRoll(steps, special, () -> {
+            diceRolling = false;
             boolean hasLegalMove;
             Outcome outcome;
             if (difficulty == GameDifficulty.EASY) {
@@ -572,6 +620,7 @@ private void refreshView() {
             !questionInProgress
             && gameState.isAwaitingRoll());
 
+    view.setSaveEnabled(saveHandler != null && canSaveNow());
     view.setSmartHintEnabled(
             !questionInProgress
             && gameState.isAwaitingMove()

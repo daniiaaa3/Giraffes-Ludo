@@ -14,6 +14,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -47,6 +48,7 @@ public class GameplayView {
     private final Label extraRollBadge;
     private final Button rollButton;
     private final Button smartHintButton;
+    private final Button saveGameButton;
     private final Button mainMenuButton;
     private final VBox rosterBox;
     private final List<RosterRow> rosterRows = new ArrayList<>();
@@ -110,12 +112,19 @@ public class GameplayView {
         smartHintButton.setDisable(true);
 
         UiEffects.interactive(smartHintButton);
+        // Assignment 7, Bonus 1: enabled only at a stable checkpoint.
+        saveGameButton = new Button("Save Game");
+        saveGameButton.setId("save-game-button");
+        saveGameButton.getStyleClass().add("gameplay-menu-button");
+        saveGameButton.setMinWidth(120);
+        saveGameButton.setDisable(true);
+        UiEffects.interactive(saveGameButton);
         Region navigationSpacer = new Region();
         HBox.setHgrow(navigationSpacer, Priority.ALWAYS);
         HBox topBar = new HBox(
                 14, turnChip, timerChip,
                 navigationSpacer, smartHintButton,
-                mainMenuButton);
+                saveGameButton, mainMenuButton);
         topBar.setAlignment(Pos.CENTER_LEFT);
         topBar.getStyleClass().add("gameplay-top-bar");
         root.setTop(topBar);
@@ -306,6 +315,33 @@ public class GameplayView {
     }
     public Button getSmartHintButton() {
         return smartHintButton;
+    }
+
+    public Button getSaveGameButton() {
+        return saveGameButton;
+    }
+
+    /**
+     * Enables Save Game only when the game is at a stable checkpoint.
+     * While disabled, the tooltip explains when saving is possible.
+     */
+    public void setSaveEnabled(boolean enabled) {
+        saveGameButton.setDisable(!enabled);
+        saveGameButton.setTooltip(new Tooltip(enabled
+                ? "Save this game and continue it later from the main menu"
+                : "You can save while waiting for a dice roll, "
+                  + "not during a move, question or animation"));
+    }
+
+    /** Sets the on-screen timer, for example when a saved game resumes. */
+    public void setElapsedSeconds(long seconds) {
+        elapsedSeconds = (int) Math.max(0, Math.min(seconds, Integer.MAX_VALUE));
+        timerLabel.setText(String.format("Time %02d:%02d",
+                elapsedSeconds / 60, elapsedSeconds % 60));
+    }
+
+    public int getElapsedSeconds() {
+        return elapsedSeconds;
     }
 
     public void setSmartHintEnabled(boolean enabled) {
