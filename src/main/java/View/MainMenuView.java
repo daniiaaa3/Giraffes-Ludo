@@ -26,6 +26,7 @@ public class MainMenuView {
     private final Button newGameButton;
     private final Button continueButton;
     private final Button challengeButton;
+    private final Button settingsButton;
     private final Button historyButton;
     private final Button questionsButton;
 
@@ -55,7 +56,9 @@ public class MainMenuView {
         questionsButton = createButton("Question Management", false);
         // Two buttons per row keep the whole menu inside the smallest window.
         HBox challengeRow = pair(challengeButton, historyButton);
-        HBox managementRow = pair(questionsButton);
+        settingsButton = createButton("Settings", false);
+        settingsButton.setId("settings-button");
+        HBox managementRow = pair(questionsButton, settingsButton);
         VBox actions = new VBox(10, newGameButton, continueButton,
                 challengeRow, managementRow);
         actions.setAlignment(Pos.CENTER);
@@ -228,6 +231,7 @@ public class MainMenuView {
     public Button getNewGameButton() { return newGameButton; }
     public Button getContinueButton() { return continueButton; }
     public Button getChallengeButton() { return challengeButton; }
+    public Button getSettingsButton() { return settingsButton; }
     public Button getHistoryButton() { return historyButton; }
     public Button getQuestionsButton() { return questionsButton; }
 }
