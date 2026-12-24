@@ -139,9 +139,9 @@ public class MainMenuView {
         nav.setMaxWidth(430);
         nav.setFillWidth(true);
 
-        VBox left = new VBox(26, brand, nav);
+        VBox left = new VBox(20, brand, nav);
         left.setAlignment(Pos.CENTER_LEFT);
-        left.setPadding(new Insets(36, 20, 36, 40));
+        left.setPadding(new Insets(24, 20, 24, 40));
         left.setMinWidth(440);
         left.setPrefWidth(500);
         left.setMaxWidth(500);
@@ -190,11 +190,14 @@ public class MainMenuView {
             right.setVisible(!compact);
             right.setManaged(!compact);
             // Short windows: keep the whole menu on screen without scrolling.
-            boolean shortWindow = root.getHeight() < 680;
+            boolean shortWindow = root.getHeight() < 760;
             description.setVisible(!shortWindow);
             description.setManaged(!shortWindow);
             logo.setVisible(!shortWindow);
             logo.setManaged(!shortWindow);
+            boolean tiny = root.getHeight() < 640;
+            chips.setVisible(!tiny);
+            chips.setManaged(!tiny);
         };
         root.widthProperty().addListener((o, was, width) ->
                 relayout.accept(was, width));
@@ -530,7 +533,7 @@ public class MainMenuView {
         button.setContentDisplay(ContentDisplay.LEFT);
         button.setGraphicTextGap(14);
         button.setAlignment(Pos.CENTER);
-        button.setPrefHeight(64);
+        button.setPrefHeight(58);
         button.setMaxWidth(Double.MAX_VALUE);
         button.setStyle("-fx-font-size: 18px;");
         return button;
@@ -549,7 +552,7 @@ public class MainMenuView {
         button.setWrapText(true);
         button.setTextAlignment(TextAlignment.LEFT);
         button.setPadding(new Insets(10, 14, 10, 14));
-        button.setPrefHeight(64);
+        button.setPrefHeight(56);
         button.setMinWidth(0);
         button.setMaxWidth(Double.MAX_VALUE);
         button.setStyle("-fx-text-fill: #4B2542; -fx-font-size: 14px;"
