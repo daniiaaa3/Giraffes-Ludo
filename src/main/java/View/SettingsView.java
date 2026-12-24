@@ -33,12 +33,12 @@ public class SettingsView {
             GameSettings.MIN_VOLUME, GameSettings.MAX_VOLUME,
             GameSettings.DEFAULT_VOLUME);
     private final Label volumeValue = new Label();
-    private final Button testSoundButton = new Button("Test sound");
+    private final Button testSoundButton = Theme.secondary("Test sound");
     private final ToggleGroup speedGroup = new ToggleGroup();
     private final ToggleButton normalButton = new ToggleButton("Normal");
     private final ToggleButton fastButton = new ToggleButton("Fast");
-    private final Button resetButton = new Button("Reset to Defaults");
-    private final Button backButton = new Button("Back to Main Menu");
+    private final Button resetButton = Theme.secondary("Reset to Defaults");
+    private final Button backButton = Theme.primary("Back to Main Menu");
     private final Label statusLabel = new Label();
 
     public SettingsView() {
@@ -63,8 +63,7 @@ public class SettingsView {
         volumeValue.setStyle("-fx-text-fill: #8A3F65; -fx-font-size: 14px;"
                 + " -fx-font-weight: bold;");
         testSoundButton.setId("test-sound-button");
-        testSoundButton.setStyle(ChallengeSelectionView.secondaryStyle()
-                .replace("14px", "12px"));
+        testSoundButton.setStyle("-fx-font-size: 12px;");
         HBox volumeRow = new HBox(12, text("Volume", 13, "#806B79", true),
                 volumeSlider, volumeValue, testSoundButton);
         volumeRow.setAlignment(Pos.CENTER_LEFT);
@@ -81,9 +80,7 @@ public class SettingsView {
         for (ToggleButton button : new ToggleButton[] {normalButton, fastButton}) {
             button.setMinWidth(130);
             button.setPrefHeight(40);
-            button.setStyle(speedStyle(false));
-            button.selectedProperty().addListener((observable, was, is) ->
-                    button.setStyle(speedStyle(is)));
+            button.getStyleClass().add("pg-seg");
         }
         // One choice must always stay selected.
         speedGroup.selectedToggleProperty().addListener(
@@ -104,11 +101,9 @@ public class SettingsView {
 
         resetButton.setId("reset-settings-button");
         resetButton.setPrefHeight(44);
-        resetButton.setStyle(ChallengeSelectionView.secondaryStyle());
         backButton.setId("settings-back-button");
         backButton.setPrefHeight(44);
         backButton.setMinWidth(180);
-        backButton.setStyle(ChallengeSelectionView.primaryStyle());
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         HBox footer = new HBox(12, statusLabel, spacer, resetButton, backButton);
@@ -118,21 +113,18 @@ public class SettingsView {
                 animationSection, footer);
         card.setPadding(new Insets(30, 36, 28, 36));
         card.setMaxWidth(680);
-        card.setStyle("-fx-background-color: white; -fx-background-radius: 26;"
-                + " -fx-border-color: #F3E3EA; -fx-border-radius: 26;"
-                + " -fx-effect: dropshadow(gaussian, rgba(101,50,76,0.12),"
-                + " 26, 0.14, 0, 8);");
+        card.getStyleClass().add("pg-card");
 
         StackPane holder = new StackPane(card);
         holder.setPadding(new Insets(26));
         ScrollPane scroll = new ScrollPane(holder);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scroll.setStyle("-fx-background: transparent;"
-                + " -fx-background-color: transparent;");
+        scroll.getStyleClass().add("pg-scroll");
         root.getChildren().add(scroll);
-        root.getStyleClass().add("menu-root");
-        root.setStyle("-fx-background-color: #FDF3F8;");
+        root.getStyleClass().addAll("menu-root", "pg-bg");
+        root.setStyle("-fx-background-color: linear-gradient(from 0% 0% to 100% 100%,"
+                + " #FFF0F7 0%, #F7EEFB 52%, #FFF7EC 100%);");
     }
 
     private static VBox section(String name, String description,
@@ -144,8 +136,7 @@ public class SettingsView {
         box.getChildren().addAll(heading, sub);
         box.getChildren().addAll(content);
         box.setPadding(new Insets(16));
-        box.setStyle("-fx-background-color: #FFF9FB; -fx-background-radius: 18;"
-                + " -fx-border-color: #F3E3EA; -fx-border-radius: 18;");
+        box.getStyleClass().add("pg-card-soft");
         return box;
     }
 
@@ -155,19 +146,6 @@ public class SettingsView {
         label.setStyle("-fx-text-fill: " + color + "; -fx-font-size: " + size
                 + "px;" + (bold ? " -fx-font-weight: bold;" : ""));
         return label;
-    }
-
-    private static String speedStyle(boolean selected) {
-        return selected
-                ? "-fx-background-color: linear-gradient(to bottom, #FBC1D7,"
-                        + " #E995B7); -fx-border-color: #C96491;"
-                        + " -fx-border-radius: 12; -fx-background-radius: 12;"
-                        + " -fx-text-fill: #4E2340; -fx-font-weight: bold;"
-                        + " -fx-cursor: hand;"
-                : "-fx-background-color: white; -fx-border-color: #E7C5D5;"
-                        + " -fx-border-radius: 12; -fx-background-radius: 12;"
-                        + " -fx-text-fill: #5E334A; -fx-font-weight: bold;"
-                        + " -fx-cursor: hand;";
     }
 
     // ----------------------------------------------------------- display
