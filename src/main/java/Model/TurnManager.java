@@ -37,6 +37,8 @@ public class TurnManager {
     private final Set<PlayerEntry> finishedPlayers = new HashSet<>();
     /** Players who must skip their next turn (FR-3.6). */
     private final Set<PlayerEntry> skippedPlayers = new HashSet<>();
+    private final java.util.Map<PlayerEntry, Integer> completedTurns =
+            new java.util.HashMap<>();
 
     /**
      * Creates a turn manager and randomly selects the
@@ -187,9 +189,15 @@ public class TurnManager {
         return Set.copyOf(skippedPlayers);
     }
 
+    /** @return how many full turns the player has completed so far */
+    public int getCompletedTurns(PlayerEntry player) {
+        return completedTurns.getOrDefault(player, 0);
+    }
+
     PlayerEntry endTurn(PlayerEntry player) {
 
         requireActivePlayer(player);
+        completedTurns.merge(player, 1, Integer::sum);
 
         do {
             activeIndex = (activeIndex + 1) % players.size();

@@ -166,6 +166,14 @@ public class GameState {
         return turnManager.getPlayers();
     }
 
+    /**
+     * @return how many complete turns the player has finished. A turn that
+     *         is skipped by a surprise is not counted.
+     */
+    public int getCompletedTurns(PlayerEntry player) {
+        return turnManager.getCompletedTurns(requireKnown(player));
+    }
+
     public PlayerEntry getActivePlayer() {
         return rules.getActivePlayer();
     }
