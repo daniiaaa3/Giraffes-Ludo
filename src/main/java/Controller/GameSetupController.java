@@ -65,7 +65,7 @@ public class GameSetupController {
         for (int i = 0; i < view.getPlayerCount(); i++) {
             String name = view.getNameField(i).getText();
             GameSetup.PlayerColor color = view.getSelectedColor(i);
-            players.add(new PlayerEntry(name, color));
+            players.add(new PlayerEntry(name, color, view.getSelectedAvatar(i)));
         }
 
         try {

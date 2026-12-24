@@ -3,12 +3,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import Model.GameSetup.PlayerEntry;
+import Model.GameSetup.PlayerAvatar;
 import Model.GameState;
 import Model.GameDifficulty;
 import Model.Piece;
 import Model.MoveResult;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
+import javafx.animation.ScaleTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -20,8 +22,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
-import javafx.scene.shape.Circle;
 import javafx.util.Duration;
 /**
  * Main gameplay screen for Educational Ludo.
@@ -40,7 +40,8 @@ public class GameplayView {
     private static final double MAX_BOARD_SCALE = 1.6;
     private final BorderPane root;
     private final Label currentPlayerLabel;
-    private final Circle currentPlayerDot;
+    private final StackPane currentPlayerPortrait;
+    private PlayerEntry displayedActivePlayer;
     private final Label timerLabel;
     private final Label messageLabel;
     private final Label diceLabel;
@@ -65,11 +66,13 @@ public class GameplayView {
         final HBox card;
         final Label turnTag;
         final String hex;
-        RosterRow(PlayerEntry player, HBox card, Label turnTag, String hex) {
+        final StackPane avatar;
+        RosterRow(PlayerEntry player, HBox card, Label turnTag, String hex, StackPane avatar) {
             this.player = player;
             this.card = card;
             this.turnTag = turnTag;
             this.hex = hex;
+            this.avatar = avatar;
         }
     }
     public GameplayView() {
@@ -83,12 +86,11 @@ public class GameplayView {
         root.getStyleClass().addAll("menu-root", "gameplay-root");
         root.setPadding(new Insets(14, 20, 14, 20));
         // ---------------------------------------------- top bar
-        currentPlayerDot = new Circle(11, Color.web("#E5A0BE"));
-        currentPlayerDot.setStroke(Color.WHITE);
-        currentPlayerDot.setStrokeWidth(2.5);
+        currentPlayerPortrait = new StackPane(
+                AvatarImages.portrait(PlayerAvatar.GIRAFFE, 34, "#E5A0BE"));
         currentPlayerLabel = new Label("Getting ready");
         currentPlayerLabel.getStyleClass().add("turn-label");
-        HBox turnChip = new HBox(10, currentPlayerDot, currentPlayerLabel);
+        HBox turnChip = new HBox(10, currentPlayerPortrait, currentPlayerLabel);
         turnChip.setAlignment(Pos.CENTER_LEFT);
         turnChip.getStyleClass().add("turn-chip");
         timerLabel = new Label("Time 00:00");
@@ -520,19 +522,27 @@ public void showRecommendedPiece(
                         "-fx-border-color: " + row.hex + "40;");
             }
         }
-        currentPlayerDot.setFill(Color.web(
-                PlayerPalette.hex(active.color())));
+        // Only animate on an actual turn change, not on every dice/move refresh.
+        if (!active.equals(displayedActivePlayer)) {
+            displayedActivePlayer = active;
+            currentPlayerPortrait.getChildren().setAll(
+                    AvatarImages.portrait(active.avatar(), 34, PlayerPalette.hex(active.color())));
+            for (RosterRow row : rosterRows) {
+                if (!row.player.equals(active)) continue;
+                ScaleTransition pulse = new ScaleTransition(Motion.ms(160), row.avatar);
+                pulse.setFromX(1); pulse.setFromY(1);
+                pulse.setToX(1.12); pulse.setToY(1.12);
+                pulse.setAutoReverse(true); pulse.setCycleCount(2);
+                pulse.play();
+            }
+        }
     }
     private void buildRoster(GameState gameState) {
         rosterBox.getChildren().clear();
         rosterRows.clear();
         for (PlayerEntry player : gameState.getPlayers()) {
             String hex = PlayerPalette.hex(player.color());
-            Circle colorDot = new Circle(11, Color.web(hex));
-            colorDot.setStroke(Color.WHITE);
-            colorDot.setStrokeWidth(2.5);
-            colorDot.setEffect(new javafx.scene.effect.DropShadow(
-                    4, 0, 1, Color.rgb(70, 35, 55, 0.25)));
+            StackPane avatar = AvatarImages.portrait(player.avatar(), 40, hex);
             Label name = new Label(player.name());
             name.getStyleClass().add("roster-name");
             name.setMaxWidth(Double.MAX_VALUE);
@@ -551,11 +561,11 @@ public void showRecommendedPiece(
             VBox text = new VBox(5, name, turnTag);
             text.setAlignment(Pos.CENTER_LEFT);
             HBox.setHgrow(text, Priority.ALWAYS);
-            HBox card = new HBox(12, colorDot, text);
+            HBox card = new HBox(9, avatar, text);
             card.setAlignment(Pos.CENTER_LEFT);
             card.getStyleClass().add("roster-card");
             card.setStyle("-fx-border-color: " + hex + "40;");
-            rosterRows.add(new RosterRow(player, card, turnTag, hex));
+            rosterRows.add(new RosterRow(player, card, turnTag, hex, avatar));
             rosterBox.getChildren().add(card);
         }
     }
