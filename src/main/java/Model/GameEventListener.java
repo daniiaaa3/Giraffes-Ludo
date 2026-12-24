@@ -46,6 +46,13 @@ public interface GameEventListener {
     default void onSurpriseTriggered(PlayerEntry player) {
     }
 
+    /**
+     * {@code player}'s turn time ran out and the turn was ended for them
+     * (Smart Turn Timer). Fired once per timeout.
+     */
+    default void onTurnTimedOut(PlayerEntry player) {
+    }
+
     /** The match ended. */
     default void onGameOver() {
     }

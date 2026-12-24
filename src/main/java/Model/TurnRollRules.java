@@ -176,6 +176,20 @@ public class TurnRollRules {
     }
 
     /**
+     * Ends the active player's turn without a move, for example because a
+     * turn time limit ran out. Any pending move, bonus roll or six streak is
+     * dropped. A landing that is still being resolved must finish first.
+     */
+    void forfeitActiveTurn(PlayerEntry player) {
+        turnManager.requireActivePlayer(player);
+        if (phase == Phase.RESOLVING_LANDING) {
+            throw new IllegalStateException(
+                    "A move is still being resolved.");
+        }
+        passTurn(player);
+    }
+
+    /**
      * Ends the turn of the active player because that player has just
      * completed all pieces, even if a bonus roll was waiting (FR-6.7).
      */

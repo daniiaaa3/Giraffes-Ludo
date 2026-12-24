@@ -79,7 +79,14 @@ public final class SettingsRepository {
         } catch (IllegalArgumentException ignored) {
             // keep the default speed
         }
-        return new GameSettings(sound, volume, speed);
+        TurnTimerOption timer = defaults.turnTimer();
+        try {
+            timer = TurnTimerOption.valueOf(
+                    p.getProperty("turn.timer", "").trim());
+        } catch (IllegalArgumentException ignored) {
+            // keep the default: no turn timer
+        }
+        return new GameSettings(sound, volume, speed, timer);
     }
 
     /** Writes the settings atomically, replacing the previous file. */
@@ -90,6 +97,7 @@ public final class SettingsRepository {
         p.setProperty("sound.enabled", Boolean.toString(settings.soundEnabled()));
         p.setProperty("sound.volume", Integer.toString(settings.volume()));
         p.setProperty("animation.speed", settings.animationSpeed().name());
+        p.setProperty("turn.timer", settings.turnTimer().name());
         StringWriter out = new StringWriter();
         p.store(out, "Giraffes Ludo settings");
         byte[] bytes = out.toString().getBytes(StandardCharsets.UTF_8);

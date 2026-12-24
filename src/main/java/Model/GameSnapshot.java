@@ -33,7 +33,30 @@ public record GameSnapshot(
         Map<PlayerColor, List<PiecePosition>> pieces,
         Set<BoardCell> safeSquares,
         Set<BoardCell> surpriseSquares,
-        Map<BoardCell, GameDifficulty> questionSquares) {
+        Map<BoardCell, GameDifficulty> questionSquares,
+        int turnTimerSeconds,
+        long turnTimerRemainingMillis) {
+
+    /** A snapshot of a match played without a turn timer. */
+    public GameSnapshot(
+            GameDifficulty difficulty,
+            List<PlayerEntry> players,
+            int activeIndex,
+            Set<PlayerEntry> finishedPlayers,
+            Set<PlayerEntry> skippedPlayers,
+            int consecutiveSixes,
+            boolean bonusRollPending,
+            List<PlayerEntry> ranking,
+            long elapsedMillis,
+            Map<PlayerColor, List<PiecePosition>> pieces,
+            Set<BoardCell> safeSquares,
+            Set<BoardCell> surpriseSquares,
+            Map<BoardCell, GameDifficulty> questionSquares) {
+        this(difficulty, players, activeIndex, finishedPlayers,
+                skippedPlayers, consecutiveSixes, bonusRollPending, ranking,
+                elapsedMillis, pieces, safeSquares, surpriseSquares,
+                questionSquares, 0, 0L);
+    }
 
     /** Where one piece stands. */
     public record PiecePosition(Piece.State state, int progress) {
@@ -55,5 +78,12 @@ public record GameSnapshot(
         safeSquares = Set.copyOf(safeSquares);
         surpriseSquares = Set.copyOf(surpriseSquares);
         questionSquares = Map.copyOf(questionSquares);
+        // Only the four real limits exist; anything else means "no timer".
+        TurnTimerOption option = TurnTimerOption.fromSeconds(turnTimerSeconds);
+        turnTimerSeconds = option.getSeconds();
+        turnTimerRemainingMillis = option.isOn()
+                ? Math.max(0, Math.min(turnTimerRemainingMillis,
+                        turnTimerSeconds * 1000L))
+                : 0L;
     }
 }

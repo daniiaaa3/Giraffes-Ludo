@@ -410,7 +410,9 @@ public class GameState {
                 positions,
                 topology.getSafeSquares(),
                 topology.getSurpriseSquares(),
-                topology.getQuestionSquares());
+                topology.getQuestionSquares(),
+                turnTimerSeconds,
+                turnTimerRemainingMillis);
     }
 
     /**
@@ -504,6 +506,9 @@ public class GameState {
         }
         game.clock = new GameClock(
                 game.timeSource, Duration.ofMillis(s.elapsedMillis()));
+        game.setTurnTimer(
+                TurnTimerOption.fromSeconds(s.turnTimerSeconds()),
+                s.turnTimerRemainingMillis());
         return game;
     }
 
@@ -1227,6 +1232,57 @@ boolean isLegalWithDice(
                     "Die value must be between 1 and 6.");
         }
     }
+    /**
+     * Ends the active player's turn without a move (used when a turn time
+     * limit runs out). The pending roll, bonus roll and six streak are
+     * dropped and the turn passes through the normal turn rules, so turn
+     * counting, skipped players and finished players behave as usual.
+     *
+     * @return the player whose turn starts next
+     * @throws IllegalStateException if the game is over, it is not the
+     *         player's turn, or a landing is still being resolved
+     */
+    public PlayerEntry forfeitTurn(PlayerEntry player) {
+        requireGameInProgress();
+        turnManager.requireActivePlayer(player);
+        rules.forfeitActiveTurn(player);
+        pendingRoll = 0;
+        pendingSpecialDie = 0;
+        pendingUltraBoostSurprise = false;
+        return getActivePlayer();
+    }
+
+    /** @return true while the active player's extra roll is waiting */
+    public boolean isBonusRollPending() {
+        return rules.isBonusRollPending();
+    }
+
+    // ---- Assignment 7, Bonus 4: Smart Turn Timer settings of this match
+    private int turnTimerSeconds;
+    private long turnTimerRemainingMillis;
+
+    /** @return the per-turn limit in seconds; 0 means no timer */
+    public int getTurnTimerSeconds() {
+        return turnTimerSeconds;
+    }
+
+    /** @return the time left on the saved countdown; 0 if none was saved */
+    public long getTurnTimerRemainingMillis() {
+        return turnTimerRemainingMillis;
+    }
+
+    /**
+     * Chooses the per-turn limit of this match and the remaining time of the
+     * current countdown (used by Save and Resume).
+     */
+    public void setTurnTimer(TurnTimerOption option, long remainingMillis) {
+        this.turnTimerSeconds = option.getSeconds();
+        this.turnTimerRemainingMillis = option.isOn()
+                ? Math.max(0, Math.min(remainingMillis,
+                        option.getSeconds() * 1000L))
+                : 0;
+    }
+
     public void skipNextTurn(PlayerEntry player) {
         requireGameInProgress();
         rules.skipNextTurn(player);

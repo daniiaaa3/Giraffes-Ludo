@@ -60,6 +60,11 @@ public final class SettingsService {
         change(current.withAnimationSpeed(speed), true);
     }
 
+    /** Chooses the turn timer that new matches start with. */
+    public void setTurnTimer(TurnTimerOption option) {
+        change(current.withTurnTimer(option), true);
+    }
+
     /** Restores the original settings and stores them. */
     public void resetToDefaults() {
         change(GameSettings.defaults(), true);

@@ -1,6 +1,6 @@
 Sound effects of Giraffes Ludo (Assignment 7, Bonus 3).
 
-All eight files are short mono 16-bit 22.05 kHz WAV clips synthesized for this
+All nine files are short mono 16-bit 22.05 kHz WAV clips synthesized for this
 project from plain sine, square and noise waveforms (clicks, blips and simple
 note sequences). They contain no third-party recordings and need no licence.
 
@@ -12,3 +12,4 @@ note sequences). They contain no third-party recordings and need no licence.
   surprise.wav     quick sparkle when a surprise square is triggered
   victory.wav      fanfare when a game or challenge is won
   defeat.wav       falling notes when a challenge is failed
+  turn-timeout.wav two soft falling notes when a turn timer runs out (Bonus 4)
