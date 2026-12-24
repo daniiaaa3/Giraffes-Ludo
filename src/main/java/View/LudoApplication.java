@@ -5,6 +5,9 @@ import java.io.UncheckedIOException;
 import java.net.URL;
 import java.nio.file.Path;
 import java.util.List;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Random;
 import Controller.GameSetupController;
 import Controller.GameplayController;
@@ -17,7 +20,9 @@ import Model.GameDifficulty;
 import Model.GameSetup;
 import Model.GameSetup.PlayerEntry;
 import Model.GameResult;
+import Model.GameSnapshot;
 import Model.GameState;
+import Model.SavedGameRepository;
 import Model.GameHistoryRepository;
 import Model.QuestionDatabaseInitializer;
 import Model.QuestionDatabaseStorage;
@@ -48,6 +53,15 @@ public class LudoApplication extends Application {
                             System.getProperty("user.home"),
                             ".giraffes-ludo",
                             "game-history.csv"));
+    // Assignment 7, Bonus 1: one resumable save, kept apart from history.
+    private final SavedGameRepository savedGames =
+            new SavedGameRepository(
+                    Path.of(
+                            System.getProperty("user.home"),
+                            ".giraffes-ludo",
+                            "saved-game.properties"));
+    private boolean activeGameWasResumed;
+
     @Override
     public void start(Stage primaryStage) {
         loadOptionalFonts();
@@ -101,8 +115,65 @@ public class LudoApplication extends Application {
                 view,
                 () -> showGameSetup(scene),
                 () -> showAdminLogin(scene),
-                () -> showGameHistory(scene));
+                () -> showGameHistory(scene),
+                () -> continueSavedGame(scene));
+        refreshContinueButton(view);
         scene.setRoot(view.getRoot());
+    }
+
+    /** Enables Continue Game only if a save exists. */
+    private void refreshContinueButton(MainMenuView view) {
+        if (!savedGames.exists()) {
+            view.setContinueAvailable(false, null);
+            return;
+        }
+        SavedGameRepository.LoadResult found = savedGames.load();
+        if (found.status() == SavedGameRepository.Status.VALID) {
+            GameSnapshot saved = found.snapshot();
+            view.setContinueAvailable(true,
+                    "Resume your " + saved.difficulty().name().toLowerCase()
+                    + " game with " + saved.players().size()
+                    + " players, saved "
+                    + DateTimeFormatter.ofPattern("d MMM, HH:mm")
+                            .withZone(ZoneId.systemDefault())
+                            .format(found.savedAt()));
+        } else {
+            view.setContinueAvailable(true,
+                    "The saved game cannot be opened. Click for details.");
+        }
+    }
+
+    /** Loads the save and starts it, or explains why it cannot. */
+    private void continueSavedGame(Scene scene) {
+        SavedGameRepository.LoadResult found = savedGames.load();
+        switch (found.status()) {
+            case VALID -> {
+                GameState state;
+                try {
+                    state = GameState.restore(found.snapshot());
+                } catch (RuntimeException error) {
+                    GameDialog.showError(scene.getWindow(),
+                            "Saved Game Damaged",
+                            "The saved game cannot be continued. "
+                            + "Its file was left unchanged.");
+                    return;
+                }
+                startGameplay(scene, state, true,
+                        found.snapshot().bonusRollPending());
+            }
+            case NONE -> {
+                GameDialog.showInfo(scene.getWindow(), "No Saved Game",
+                        "There is no saved game yet. Use Save Game "
+                        + "during a match to continue it later.");
+                showMainMenu(scene);
+            }
+            case INCOMPATIBLE -> GameDialog.showError(scene.getWindow(),
+                    "Saved Game Not Compatible",
+                    found.message() + " The file was left unchanged.");
+            case CORRUPT -> GameDialog.showError(scene.getWindow(),
+                    "Saved Game Damaged",
+                    found.message() + " The file was left unchanged.");
+        }
     }
     /**
      * Displays completed game history in the same window.
@@ -232,6 +303,18 @@ public class LudoApplication extends Application {
                         players,
                         new Random(),
                         difficulty);
+        startGameplay(scene, state, false, false);
+    }
+
+    /**
+     * Shows a match, either brand new or resumed from a save.
+     */
+    private void startGameplay(
+            Scene scene,
+            GameState state,
+            boolean resumed,
+            boolean extraRollPending) {
+        activeGameWasResumed = resumed;
         // Automatically save officially completed games.
         // FR-9.1, FR-9.7 | US-10
         GameHistorySaveController.register(
@@ -254,6 +337,15 @@ public class LudoApplication extends Application {
         // US-09 / FR-8.4: show the final results when the game ends.
         controller.setOnGameOver(
                 result -> showResults(scene, view, result));
+
+        controller.setOnSaveGame(
+                snapshot -> savedGames.save(snapshot, Instant.now()));
+        if (resumed) {
+            view.setElapsedSeconds(state.getElapsedTime().toSeconds());
+            view.showExtraRoll(extraRollPending);
+            view.showGameMessage("Game resumed. "
+                    + state.getActivePlayer().name() + "'s turn");
+        }
 
         activeGameState = state;
         activeGameplayView = view;
@@ -319,12 +411,30 @@ public class LudoApplication extends Application {
         view.stopTimer();
         activeGameplayView = null;
         activeGameState = null;
+        discardSaveOfFinishedGame();
 
         GameResultsView results = new GameResultsView(result);
         results.getMainMenuButton().setOnAction(
                 event -> showMainMenu(scene));
         scene.setRoot(results.getRoot());
     }
+    /**
+     * A finished match must not stay resumable. Only the save that this
+     * very match was resumed from is removed; the completed-game history is
+     * separate and untouched.
+     */
+    private void discardSaveOfFinishedGame() {
+        if (!activeGameWasResumed) {
+            return;
+        }
+        activeGameWasResumed = false;
+        try {
+            savedGames.delete();
+        } catch (IOException ignored) {
+            // A leftover save is harmless; it can be overwritten later.
+        }
+    }
+
     /**
      * Cleans up gameplay resources when closing.
      */
