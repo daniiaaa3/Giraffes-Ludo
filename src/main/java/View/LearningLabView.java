@@ -1,6 +1,7 @@
 package View;
 
 import Model.*;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -26,44 +27,19 @@ public final class LearningLabView {
                               Consumer<String> open,Consumer<PracticeSession.Mode> start,Runnable switchProfile,Runnable back){
         header("Learning Lab","Question practice and learning progress",back);
         root.setBottom(null);
-        VBox chooser;
-        if (player == null) {
-            Label nameLabel=label("Choose a learning profile",14,INK,true);
-            ComboBox<String> nickname=new ComboBox<>();
-            nickname.setEditable(true); nickname.getItems().setAll(names);
-            nickname.setPromptText("Enter or choose your nickname");
-            nickname.getEditor().setPromptText("Enter or choose your nickname");
-            nickname.setMaxWidth(Double.MAX_VALUE); nickname.setPrefWidth(315);
-            nickname.setMinHeight(44);
-            nickname.setStyle("-fx-font-size:14px;-fx-background-color:white;"
-                    +"-fx-background-radius:10;-fx-border-radius:10;-fx-border-color:#E7C5D5;"
-                    +"-fx-border-width:1;-fx-padding:2;");
-            nickname.getEditor().setStyle("-fx-font-size:14px;-fx-background-color:transparent;"
-                    +"-fx-text-fill:"+INK+";-fx-prompt-text-fill:"+MUTED+";");
-            Button load=button("Open profile",true,()->open.accept(nickname.getEditor().getText()));
-            nickname.getEditor().setOnAction(e->open.accept(nickname.getEditor().getText()));
-            HBox select=new HBox(9,nickname,load);select.setAlignment(Pos.CENTER_LEFT);
-            HBox.setHgrow(nickname,Priority.ALWAYS);
-            Label hint=label("New to the game? Enter any nickname to start practicing. Use your game nickname to combine match and practice progress.",12,MUTED,false);
-            hint.setWrapText(true);
-            chooser=new VBox(8,nameLabel,select,hint);
-        } else {
-            Label name=label(player,20,INK,true);
-            name.setWrapText(true);
-            VBox active=new VBox(3,label("Active learning profile",12,MUTED,true),name);
-            HBox select=new HBox(9,active,spring(),button("Switch profile",false,switchProfile));
-            select.setAlignment(Pos.CENTER_LEFT); HBox.setHgrow(active,Priority.ALWAYS);
-            chooser=new VBox(select);
+        if (player == null || profile == null) {
+            showProfileEntry(names,status,open);
+            return;
         }
+        Label name=label(player,20,INK,true);
+        name.setWrapText(true);
+        VBox active=new VBox(3,label("Active learning profile",12,MUTED,true),name);
+        HBox select=new HBox(9,active,spring(),button("Switch profile",false,switchProfile));
+        select.setAlignment(Pos.CENTER_LEFT); HBox.setHgrow(active,Priority.ALWAYS);
+        VBox chooser=new VBox(select);
         chooser.setMaxWidth(Double.MAX_VALUE);
         VBox body=new VBox(13,panel(chooser));body.setPadding(new Insets(1,3,6,3));
         if(!status.isBlank())body.getChildren().add(warning(status));
-        if(profile==null){
-            Label title=label("Start learning",22,INK,true);
-            Label desc=label("Choose a saved nickname or create your own to practice. You do not need to play a match first.",15,MUTED,false);desc.setWrapText(true);
-            VBox empty=panel(title,desc);empty.setPadding(new Insets(28));body.getChildren().add(empty);
-            scroll(body);return;
-        }
         VBox accuracy=metric("Overall accuracy",percent(profile.accuracy()),
                 answerCount(profile.totalAttempts())+" recorded",ACCENT);
         Label bySource=label("Gameplay: "+sourcePercent(profile.gameAccuracy())
@@ -112,6 +88,123 @@ public final class LearningLabView {
             body.getChildren().add(missed);
         }
         scroll(body);
+    }
+
+    /**
+     * Entry screen for both beginners and returning learners. No registration,
+     * match or persistent account is required. Both choices use the same
+     * existing nickname lookup and practice dashboard.
+     */
+    private void showProfileEntry(List<String> names,String status,Consumer<String> open){
+        Label title=label("Practice at your own pace",26,INK,true);
+        title.setWrapText(true);
+        title.setMaxWidth(Double.MAX_VALUE);
+        title.setAlignment(Pos.CENTER);
+        title.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+        Label introduction=entryNote("Answer questions, review mistakes and track your progress. You do not need to play a match first.");
+        introduction.setAlignment(Pos.CENTER);
+        introduction.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+        introduction.setMaxWidth(535);
+        VBox intro=new VBox(7,title,introduction);
+        intro.setAlignment(Pos.CENTER);
+
+        // Start by entering any nickname, including a previously used one.
+        TextField nickname=new TextField();
+        nickname.setPromptText("Enter your nickname");
+        nickname.setAccessibleText("Your learning nickname");
+        styleEntryField(nickname);
+        Button begin=button("Choose practice",true,()->open.accept(nickname.getText().trim()));
+        begin.setMaxWidth(Double.MAX_VALUE);
+        begin.disableProperty().bind(Bindings.createBooleanBinding(
+                ()->nickname.getText()==null||nickname.getText().isBlank(),nickname.textProperty()));
+        nickname.setOnAction(e->{if(!begin.isDisabled())begin.fire();});
+        VBox enter=entryOption("Start learning",
+                "Enter any nickname to begin.",nickname,begin);
+
+        Region choices=enter;
+        if(!names.isEmpty()){
+            // Returning learners have a distinct, non-editable saved picker.
+            ComboBox<String> saved=new ComboBox<>();
+            saved.getItems().setAll(names);
+            saved.setPromptText("Select a saved nickname");
+            saved.setAccessibleText("Saved learning nicknames");
+            saved.setVisibleRowCount(7);
+            styleEntryField(saved);
+            // A white base keeps the drop-down arrow in the same visual family.
+            saved.setStyle(saved.getStyle()+"-fx-base:#FFFFFF;");
+            Button resume=button("Open saved progress",false,()->open.accept(saved.getValue()));
+            resume.setMaxWidth(Double.MAX_VALUE);
+            resume.setMinHeight(44);
+            resume.disableProperty().bind(saved.valueProperty().isNull());
+            VBox returning=entryOption("Continue learning",
+                    "Choose a nickname you have used before.",saved,resume);
+            HBox twoChoices=new HBox(14,enter,returning);
+            twoChoices.setAlignment(Pos.CENTER);
+            enter.setPrefWidth(325);returning.setPrefWidth(325);
+            HBox.setHgrow(enter,Priority.ALWAYS);
+            HBox.setHgrow(returning,Priority.ALWAYS);
+            choices=twoChoices;
+        }else{
+            enter.setMaxWidth(410);
+        }
+
+        Label privacy=entryNote("Use your match nickname to combine gameplay and practice answers. Your progress is saved on this computer.");
+        privacy.setAlignment(Pos.CENTER);
+        privacy.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+        privacy.setMaxWidth(550);
+
+        VBox welcome=panel(intro,choices,privacy);
+        welcome.setSpacing(21);
+        welcome.setAlignment(Pos.CENTER);
+        welcome.setPadding(new Insets(28,30,28,30));
+        welcome.setMaxWidth(names.isEmpty()?535:775);
+        welcome.setMinWidth(0);
+        if(!status.isBlank())welcome.getChildren().add(1,warning(status));
+
+        // Fill the available viewport so the compact entry card sits in the
+        // middle of the page, instead of stretching across the entire window.
+        VBox centered=new VBox(welcome);
+        centered.setAlignment(Pos.CENTER);
+        centered.setPadding(new Insets(15,10,22,10));
+        ScrollPane page=new ScrollPane(centered);
+        page.setFitToWidth(true);
+        page.setFitToHeight(true);
+        page.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        page.setStyle("-fx-background:"+BG+";-fx-background-color:transparent;-fx-border-color:transparent;");
+        root.setCenter(page);
+    }
+
+    private static VBox entryOption(String heading,String description,Control field,Button action){
+        Label title=label(heading,19,INK,true);
+        title.setWrapText(true);
+        Label detail=entryNote(description);
+        // Equal-height option cards keep both fields and actions aligned.
+        Region space=new Region();
+        VBox.setVgrow(space,Priority.ALWAYS);
+        VBox option=new VBox(10,title,detail,space,field,action);
+        option.setMinWidth(0);
+        option.setMaxWidth(Double.MAX_VALUE);
+        option.setPadding(new Insets(19));
+        option.setStyle("-fx-background-color:#FFF8FB;-fx-background-radius:14;"
+                +"-fx-border-color:#EED8E3;-fx-border-radius:14;");
+        return option;
+    }
+
+    private static Label entryNote(String text){
+        Label note=label(text,13,MUTED,false);
+        note.setWrapText(true);
+        note.setMaxWidth(Double.MAX_VALUE);
+        return note;
+    }
+
+    private static void styleEntryField(Control field){
+        field.setMaxWidth(Double.MAX_VALUE);
+        field.setMinWidth(0);
+        field.setPrefHeight(44);
+        field.setMinHeight(44);
+        field.setStyle("-fx-font-size:14px;-fx-text-fill:"+INK+";-fx-prompt-text-fill:"+MUTED+";"
+                +"-fx-background-color:#FFFFFF;-fx-background-radius:10;-fx-border-radius:10;"
+                +"-fx-border-color:#E7C5D5;-fx-border-width:1;-fx-padding:5 10;");
     }
 
     public void showQuestion(PracticeSession session,Consumer<Integer> submit,Runnable dashboard,Runnable back){
