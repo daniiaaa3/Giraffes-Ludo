@@ -51,6 +51,22 @@ public abstract class Challenge implements GameEventListener {
     /** @return a short summary of what happened, shown on the result card */
     public abstract String getSummary();
 
+    /** One labelled progress indicator (for example "Captures 0/1"). */
+    public record ProgressLine(String label, int current, int target) {
+        public double fraction() {
+            return target <= 0 ? 0 : Math.min(1.0, (double) current / target);
+        }
+    }
+
+    /**
+     * The independent progress indicators of this challenge. Most have one;
+     * a challenge with two goals (Combo Hero) reports both.
+     */
+    public List<ProgressLine> getProgressLines() {
+        return List.of(new ProgressLine(
+                getProgressText(), (int) Math.round(getProgress() * 100), 100));
+    }
+
     public final Status getStatus() {
         return status;
     }
