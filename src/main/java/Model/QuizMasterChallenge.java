@@ -54,6 +54,12 @@ public final class QuizMasterChallenge extends Challenge {
     }
 
     @Override
+    public java.util.List<ProgressLine> getProgressLines() {
+        return java.util.List.of(new ProgressLine(
+                "Correct answers", Math.min(correctAnswers, goal), goal));
+    }
+
+    @Override
     public String getProgressText() {
         return "Correct answers: " + correctAnswers + " / " + goal;
     }

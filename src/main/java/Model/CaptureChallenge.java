@@ -55,6 +55,14 @@ public final class CaptureChallenge extends Challenge {
     }
 
     @Override
+    public java.util.List<ProgressLine> getProgressLines() {
+        return java.util.List.of(
+                new ProgressLine("Capture", isSuccess() ? 1 : 0, 1),
+                new ProgressLine("Turns used",
+                        Math.min(turnsCompleted, turnLimit), turnLimit));
+    }
+
+    @Override
     public String getProgressText() {
         if (isSuccess()) {
             return "Captured on turn " + capturedOnTurn + " of " + turnLimit;
