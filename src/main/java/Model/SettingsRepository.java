@@ -84,7 +84,7 @@ public final class SettingsRepository {
             timer = TurnTimerOption.valueOf(
                     p.getProperty("turn.timer", "").trim());
         } catch (IllegalArgumentException ignored) {
-            // keep the default: no turn timer
+            // missing or damaged: keep the default (30 seconds); a saved "OFF" is a choice and is kept
         }
         return new GameSettings(sound, volume, speed, timer);
     }

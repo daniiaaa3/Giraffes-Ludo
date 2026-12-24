@@ -175,10 +175,15 @@ class TurnTimerGameStateTest {
         java.nio.file.Files.writeString(dir.resolve("settings.properties"),
                 "settings.version=1\nsound.enabled=false\nsound.volume=10\n"
                 + "animation.speed=FAST\n");
-        assertEquals(TurnTimerOption.OFF, repository.load().turnTimer());
+        assertEquals(TurnTimerOption.SECONDS_30, repository.load().turnTimer(),
+                "no saved choice: the 30 second default applies");
         java.nio.file.Files.writeString(dir.resolve("settings.properties"),
                 "settings.version=1\nturn.timer=SECONDS_1000\n");
+        assertEquals(TurnTimerOption.SECONDS_30, repository.load().turnTimer());
+        // An intentional Off is a saved choice and is never replaced.
+        repository.save(GameSettings.defaults().withTurnTimer(TurnTimerOption.OFF));
         assertEquals(TurnTimerOption.OFF, repository.load().turnTimer());
+        assertEquals(TurnTimerOption.SECONDS_30, GameSettings.defaults().turnTimer());
     }
 
     @Test

@@ -137,7 +137,7 @@ public class GameSetupView {
         for (TurnTimerOption option : TurnTimerOption.values()) {
             turnTimerBox.getItems().add(option.getLabel());
         }
-        turnTimerBox.setValue(TurnTimerOption.OFF.getLabel());
+        turnTimerBox.setValue(Model.GameSettings.DEFAULT_TURN_TIMER.getLabel());
         turnTimerBox.setId("turn-timer-choice");
         turnTimerBox.setPrefWidth(130);
         turnTimerBox.getStyleClass().add("setup-count");
