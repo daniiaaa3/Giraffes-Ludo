@@ -81,7 +81,7 @@ public class GameResultsView {
         content.getChildren().add(rows);
         HBox.setHgrow(rows, Priority.ALWAYS);
 
-        Label congratulations = new Label("Congratulations!");
+        Label congratulations = new Label("Congratulations from Gigi!");
         congratulations.setStyle("-fx-font-size:18px;-fx-font-weight:bold;"
                 + "-fx-text-fill:#A54876;");
 
@@ -144,7 +144,7 @@ public class GameResultsView {
         giraffe.setSmooth(true);
         giraffe.setFitWidth(175);
         giraffe.setFitHeight(224);
-        giraffe.setAccessibleText("Giraffe celebrating the winner");
+        giraffe.setAccessibleText("Gigi celebrating the winner");
         giraffe.setMouseTransparent(true);
 
         StackPane stage = new StackPane(giraffe);

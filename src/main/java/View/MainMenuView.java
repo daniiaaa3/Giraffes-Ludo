@@ -83,7 +83,7 @@ public class MainMenuView {
         left.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 26 0 0 26;");
 
         // Preserve the actual preview; the safari mascots frame it without covering it.
-        Label previewLabel = centeredLabel("READY FOR YOUR NEXT MATCH?", 12, "#A66C87", true);
+        Label previewLabel = centeredLabel("MEET GIGI, YOUR GIRAFFE GUIDE", 12, "#A66C87", true);
         Label previewTitle = centeredLabel("Choose your colors", 23, "#512B45", true);
 
         LudoBoardPreview preview = new LudoBoardPreview();
@@ -216,7 +216,7 @@ public class MainMenuView {
         actor.maxHeightProperty().bind(height);
         actor.visibleProperty().bind(slot.widthProperty().greaterThan(22));
         actor.setMouseTransparent(true);
-        actor.setAccessibleText(giraffe ? "Giraffe game mascot" : "Lion game mascot");
+        actor.setAccessibleText(giraffe ? "Gigi, the giraffe game mascot" : "Lion game mascot");
         StackPane.setAlignment(actor, Pos.BOTTOM_CENTER);
         StackPane.setMargin(actor, new Insets(0, 0, 12, 0));
         slot.getChildren().add(actor);

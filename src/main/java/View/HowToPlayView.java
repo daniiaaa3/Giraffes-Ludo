@@ -92,7 +92,7 @@ public final class HowToPlayView {
         root.setPadding(new Insets(15, 20, 15, 20));
 
         Label title = text("How to play", 26, INK, true);
-        Label subtitle = text("Learn by playing the real board", 12, MUTED, false);
+        Label subtitle = text("Learn with Gigi on the real board", 12, MUTED, false);
         VBox identity = new VBox(2, title, subtitle);
         progress.setStyle("-fx-accent:#B95E88;");
         progress.setMaxWidth(Double.MAX_VALUE);
@@ -246,7 +246,7 @@ public final class HowToPlayView {
         instructor.setFitWidth(97);
         instructor.setFitHeight(182);
         instructor.setMouseTransparent(true);
-        instructor.setAccessibleText("Giraffe lesson instructor");
+        instructor.setAccessibleText("Gigi, your lesson guide");
         StackPane portrait = new StackPane(instructor);
         portrait.setAlignment(Pos.TOP_CENTER);
         portrait.setMinSize(102, 182);
@@ -455,7 +455,8 @@ public final class HowToPlayView {
         GameState state = academy.practiceState();
         category.setText(academy.lesson().group().toUpperCase() + "  /  " + (academy.lesson().ordinal()+1) + " OF " + Lesson.values().length);
         heading.setText(academy.lesson().title());
-        intro.setText(academy.introduction());
+        intro.setText((academy.lesson() == Lesson.RELEASE && academy.phase() == Phase.ROLL
+                ? "Hi, I'm Gigi! " : "") + academy.introduction());
         difficulty.setText(switch (state.getDifficulty()) {
             case EASY -> "Easy board"; case MEDIUM -> "Medium board"; case HARD -> "Hard board";
         });

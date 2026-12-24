@@ -128,7 +128,7 @@ public final class LearningLabView {
         }
         guide.setFitWidth(190);
         guide.setFitHeight(356);
-        guide.setAccessibleText("Giraffe welcoming you to the Learning Lab");
+        guide.setAccessibleText("Gigi welcoming you to the Learning Lab");
         StackPane mascot=new StackPane(guide);
         mascot.setAlignment(Pos.TOP_CENTER);
         mascot.setMinSize(196,386);
@@ -140,7 +140,7 @@ public final class LearningLabView {
         boolean hasMascot=guide.getImage()!=null;
         if(hasMascot)animateFeedback(guide,false);
 
-        Label main=label("You can practice before playing a match.",15,INK,true);
+        Label main=label("Hi, I'm Gigi! You can practice before playing a match.",15,INK,true);
         main.setWrapText(true);
         main.setMaxWidth(Double.MAX_VALUE);
         main.setAlignment(Pos.CENTER);
@@ -362,7 +362,7 @@ public final class LearningLabView {
         view.setFitWidth(66);
         view.setFitHeight(116);
         view.setMouseTransparent(true);
-        view.setAccessibleText("Giraffe learning guide");
+        view.setAccessibleText("Gigi, your learning guide");
         Image sheet=mascotImage("/images/menu-mascot-poses.png");
         if(sheet!=null){
             // Raised game piece on success, friendly wave on a mistake.
