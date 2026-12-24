@@ -114,7 +114,7 @@ public class ChallengeSelectionView {
         goal.setWrapText(true);
 
         VBox rules = new VBox(6);
-        for (String rule : rulesFor(type)) {
+        for (String rule : type.getRules()) {
             Label line = label("\u2022  " + rule, 12, "#806B79", false);
             line.setWrapText(true);
             rules.getChildren().add(line);
@@ -148,22 +148,6 @@ public class ChallengeSelectionView {
                 + " -fx-effect: dropshadow(gaussian, rgba(101,50,76,0.12),"
                 + " 22, 0.12, 0, 6);");
         return card;
-    }
-
-    private static String[] rulesFor(ChallengeType type) {
-        return switch (type) {
-            case CAPTURE -> new String[] {
-                "You play Red and go first against the Rival.",
-                "A turn counts when you finish it, extra rolls included.",
-                "A capture on your last allowed turn still counts.",
-                "Normal Ludo rules: you need a 6 to leave the castle."};
-            case QUIZ_MASTER -> new String[] {
-                "Land on question squares to get questions from the "
-                        + "question bank.",
-                "Only your answers count; wrong answers do not end it.",
-                "You fail only if the match ends first.",
-                "Needs Medium or Hard: Easy has no question squares."};
-        };
     }
 
     private static Region spacer() {

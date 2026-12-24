@@ -188,7 +188,7 @@ public class LudoApplication extends Application {
             String challengerName) {
         var players = ChallengeType.players(challengerName);
         GameState state = type.createMatch(players, difficulty);
-        Challenge challenge = type.create(players.get(0));
+        Challenge challenge = type.create(players.get(0), state);
 
         GameplayView view = new GameplayView(state);
         GameplayController controller = new GameplayController(
