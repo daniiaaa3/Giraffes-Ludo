@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Random;
 import Controller.GameSetupController;
+import Controller.LearningLabController;
 import Controller.GameplayController;
 import Controller.MainMenuController;
 import Controller.QuestionManagementController;
@@ -14,6 +15,7 @@ import Controller.GameHistoryController;
 import Controller.GameHistorySaveController;
 import Model.AdminAuthenticationService;
 import Model.GameDifficulty;
+import Model.LearningRepository;
 import Model.GameSetup;
 import Model.GameSetup.PlayerEntry;
 import Model.GameResult;
@@ -41,6 +43,9 @@ import javafx.stage.Stage;
 public class LudoApplication extends Application {
     private GameplayView activeGameplayView;
     private GameState activeGameState;
+    // Independent, lazily opened local educational history.
+    private final LearningRepository learningRepository = new LearningRepository(
+            Path.of(System.getProperty("user.home"), ".giraffes-ludo", "learning.db"));
     // Persistent game history storage.
     private final GameHistoryRepository historyRepository =
             new GameHistoryRepository(
@@ -103,7 +108,23 @@ public class LudoApplication extends Application {
                 () -> showAdminLogin(scene),
                 () -> showGameHistory(scene));
         view.getHowToPlayButton().setOnAction(event -> showHowToPlay(scene));
+        view.getLearningLabButton().setOnAction(event -> showLearningLab(scene));
         scene.setRoot(view.getRoot());
+    }
+
+    private void showLearningLab(Scene scene) {
+        try {
+            Path folder = Path.of(System.getProperty("user.home"), ".giraffes-ludo");
+            QuestionDatabaseStorage database = QuestionDatabaseInitializer.initializeForApplication(
+                    folder.resolve("questions.db"), folder.resolve("questions.properties"));
+            QuestionRepository questions = new QuestionRepository(database);
+            LearningLabView view = new LearningLabView();
+            new LearningLabController(view, learningRepository, questions.getAllQuestions(), () -> showMainMenu(scene));
+            scene.setRoot(view.getRoot());
+        } catch (IOException | RuntimeException e) {
+            GameDialog.showError(scene.getWindow(), "Learning Lab unavailable",
+                    "The Learning Lab could not be opened. Your existing data was not reset.");
+        }
     }
 
     private void showHowToPlay(Scene scene) {
@@ -258,6 +279,13 @@ public class LudoApplication extends Application {
                 new StepsDice(),
                 () -> confirmReturnToMenu(scene, view));
 
+        controller.setLearningObserver(learningRepository.gameObserver(
+                () -> state.getActivePlayer().name(), failure -> {
+                    System.getLogger(LudoApplication.class.getName()).log(
+                            System.Logger.Level.WARNING, "Could not record educational progress", failure);
+                    Platform.runLater(() -> view.showGameMessage(
+                            "Learning progress could not be saved. Your match continues."));
+                }));
         // US-09 / FR-8.4: show the final results when the game ends.
         controller.setOnGameOver(
                 result -> showResults(scene, view, result));

@@ -26,6 +26,7 @@ public class MainMenuView {
     private final Button historyButton;
     private final Button questionsButton;
     private final Button howToPlayButton;
+    private final Button learningLabButton;
 
     public MainMenuView() {
         // Left panel: keep the full introduction and all actions visually centered.
@@ -47,8 +48,13 @@ public class MainMenuView {
         historyButton = createButton("Game History", false);
         questionsButton = createButton("Question Management", false);
         howToPlayButton = createButton("How to Play", false);
+        learningLabButton = createButton("Learning Lab", false);
 
-        VBox actions = new VBox(9, newGameButton, howToPlayButton, historyButton, questionsButton);
+        HBox learnActions = new HBox(9, howToPlayButton, learningLabButton);
+        javafx.scene.layout.HBox.setHgrow(howToPlayButton, javafx.scene.layout.Priority.ALWAYS);
+        javafx.scene.layout.HBox.setHgrow(learningLabButton, javafx.scene.layout.Priority.ALWAYS);
+        howToPlayButton.setPrefWidth(180); learningLabButton.setPrefWidth(180);
+        VBox actions = new VBox(9, newGameButton, learnActions, historyButton, questionsButton);
         actions.setAlignment(Pos.CENTER);
         actions.setFillWidth(true);
         actions.setMaxWidth(375);
@@ -194,4 +200,5 @@ public class MainMenuView {
     public Button getHistoryButton() { return historyButton; }
     public Button getQuestionsButton() { return questionsButton; }
     public Button getHowToPlayButton() { return howToPlayButton; }
+    public Button getLearningLabButton() { return learningLabButton; }
 }
