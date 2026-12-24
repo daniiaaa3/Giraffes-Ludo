@@ -167,6 +167,8 @@ final class GameplayFixture {
     // ---------------------------------------------------- user actions
     /** Presses Roll Dice and waits for the animation + rule handling. */
     int roll() throws Exception {
+        // Rolling is only accepted once the previous move has fully settled.
+        FxSupport.waitUntil("roll button enabled", () -> !rollButton().isDisable(), 8000);
         FxSupport.fx(() -> rollButton().fire());
         FxSupport.waitUntil("dice animation", () -> !diceView().isRolling(), 8000);
         waitIdle();
@@ -189,6 +191,47 @@ final class GameplayFixture {
             Event.fireEvent(c, mouseClick(c));
             return cell;
         });
+    }
+
+    /**
+     * Clicks the highlighted piece standing on {@code cell}. The piece is
+     * looked up and clicked in ONE JavaFX task: a separate index lookup
+     * followed by a later click can pick a different piece when the board
+     * is redrawn in between (the cause of an intermittent failure).
+     */
+    void clickHighlightedAt(BoardCell cell) throws Exception {
+        FxSupport.fx(() -> {
+            List<Circle> here = new ArrayList<>();
+            for (Circle c : highlightedCircles()) {
+                if (cellOf(c).equals(cell)) {
+                    here.add(c);
+                }
+            }
+            if (here.size() != 1) {
+                // Two selectable pieces on one square cannot be told apart
+                // by position; a test must not depend on their draw order.
+                throw new AssertionError(here.size()
+                        + " selectable pieces on " + cell + ", expected 1");
+            }
+            Event.fireEvent(here.get(0), mouseClick(here.get(0)));
+            return null;
+        });
+    }
+
+    /** Waits until a piece standing on {@code cell} is selectable. */
+    void awaitHighlightedAt(BoardCell cell) throws Exception {
+        FxSupport.waitUntil("a selectable piece on " + cell,
+                () -> highlightedIndexAtNow(cell) >= 0, 8000);
+    }
+
+    private int highlightedIndexAtNow(BoardCell cell) {
+        List<Circle> gold = highlightedCircles();
+        for (int i = 0; i < gold.size(); i++) {
+            if (cellOf(gold.get(i)).equals(cell)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /** Index of the highlighted piece standing on the given cell, or -1. */

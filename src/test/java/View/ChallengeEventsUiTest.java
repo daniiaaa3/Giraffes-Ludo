@@ -161,10 +161,8 @@ public class ChallengeEventsUiTest {
 
             assertFalse(challenge.isFinished());
             fixture.roll();
-            int highlighted = fixture.highlightedIndexAt(
-                    attackerPath.get(target - 3));
-            assertTrue(highlighted >= 0);
-            FxSupport.fx(() -> fixture.clickHighlighted(highlighted));
+            fixture.awaitHighlightedAt(attackerPath.get(target - 3));
+            fixture.clickHighlightedAt(attackerPath.get(target - 3));
             fixture.waitIdle();
 
             assertTrue(challenge.isSuccess(),

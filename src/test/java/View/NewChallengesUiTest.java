@@ -84,9 +84,8 @@ public class NewChallengesUiTest {
             int progress) throws Exception {
         BoardCell cell = f.state.getBoardCellAt(color, progress).orElseThrow();
         int rolled = f.roll();
-        int highlighted = f.highlightedIndexAt(cell);
-        assertTrue(highlighted >= 0, "the piece must be selectable");
-        FxSupport.fx(() -> f.clickHighlighted(highlighted));
+        f.awaitHighlightedAt(cell);
+        f.clickHighlightedAt(cell);
         f.waitIdle();
         return rolled;
     }
@@ -105,7 +104,7 @@ public class NewChallengesUiTest {
     @Test
     void realMovesLandingOnTwoProtectedSquaresCompleteSafeZoneMission()
             throws Exception {
-        GameplayFixture f = fixture(6, 3);
+        GameplayFixture f = fixture(6, 2);
         try {
             PlayerEntry me = GameplayFixture.PLAYERS.get(0);
             Challenge challenge = ChallengeType.SAFE_ZONE.create(me, f.state);
@@ -113,13 +112,31 @@ public class NewChallengesUiTest {
 
             List<Integer> safe = protectedProgresses(f, me.color());
             assertTrue(safe.size() >= 2, "the board must offer safe squares");
-            int first = safe.get(0);
-            int second = safe.get(1);
+            // The protected squares differ from board to board, so choose
+            // two whose start squares never coincide: "the piece on that
+            // square" would otherwise be ambiguous.
+            int first = -1;
+            int second = -1;
+            for (int i = 0; i < safe.size() && second < 0; i++) {
+                for (int j = 0; j < safe.size(); j++) {
+                    int x = safe.get(i);
+                    int y = safe.get(j);
+                    if (i != j && x - 6 >= 0 && y - 2 >= 0
+                            && x - 6 != y - 2 && x != y - 2) {
+                        first = x;
+                        second = y;
+                        break;
+                    }
+                }
+            }
+            assertTrue(second >= 0, "a collision-free pair of safe squares");
+            final int firstSq = first;
+            final int secondSq = second;
             Piece a = f.state.getPieces(me).get(0);
             Piece b = f.state.getPieces(me).get(1);
             FxSupport.fx(() -> {
-                place(a, first - 6);
-                place(b, second - 3);
+                place(a, firstSq - 6);
+                place(b, secondSq - 2);
                 f.view.updateBoard(f.state);
                 return null;
             });
@@ -130,8 +147,8 @@ public class NewChallengesUiTest {
             assertEquals(1, challenge.getProgressLines().get(0).current());
             assertFalse(challenge.isFinished());
 
-            int rolled = moveFrom(f, me.color(), second - 3);  // bonus roll
-            assertEquals(3, rolled, "scripted bonus roll");
+            int rolled = moveFrom(f, me.color(), second - 2);  // bonus roll
+            assertEquals(2, rolled, "scripted bonus roll");
             FxSupport.waitUntil("second safe landing",
                     challenge::isFinished, 5000);
             assertTrue(challenge.isSuccess(), challenge.getProgressText()
