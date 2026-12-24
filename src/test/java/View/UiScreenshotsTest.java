@@ -164,5 +164,34 @@ public class UiScreenshotsTest {
                 }
             }
         });
+    
+    }
+    @Test
+    void captureWinningScreen() throws Exception {
+        Scene scene = launch(1280, 720);
+
+        FxSupport.fx(() -> {
+            Model.GameResult result = new Model.GameResult(
+                List.of(
+                    new Model.GameSetup.PlayerEntry("Dania",
+                        Model.GameSetup.PlayerColor.RED),
+                    new Model.GameSetup.PlayerEntry("Marwa",
+                        Model.GameSetup.PlayerColor.BLUE),
+                    new Model.GameSetup.PlayerEntry("Nay",
+                        Model.GameSetup.PlayerColor.GREEN),
+                    new Model.GameSetup.PlayerEntry("Yara",
+                        Model.GameSetup.PlayerColor.YELLOW)
+                ),
+                Model.GameDifficulty.EASY,
+                java.time.Duration.ofMinutes(12),
+                java.time.Instant.now()
+            );
+
+            scene.setRoot(new GameResultsView(result).getRoot());
+        });
+
+        Thread.sleep(900);
+        shot(scene, "6-winning-screen");
+        FxSupport.closeAllWindows();
     }
 }
