@@ -321,7 +321,8 @@ public class TurnTimerAppUiTest {
     void theSettingsScreenSavesTheDefaultTimerForTheNextStart()
             throws Exception {
         Running r = launch();
-        FxSupport.click(r.scene.getRoot(), "Settings");
+        FxSupport.fx(() -> ((javafx.scene.control.Button) r.scene.getRoot()
+                .lookup("#settings-button")).fire());
         FxSupport.settle(r.scene);
         FxSupport.fx(() -> ((ToggleButton) r.scene.getRoot()
                 .lookup("#turn-timer-90")).fire());
@@ -333,7 +334,8 @@ public class TurnTimerAppUiTest {
         // After a restart the choice is still selected, and Player Setup
         // starts on it.
         Running again = launch();
-        FxSupport.click(again.scene.getRoot(), "Settings");
+        FxSupport.fx(() -> ((javafx.scene.control.Button) again.scene.getRoot()
+                .lookup("#settings-button")).fire());
         FxSupport.settle(again.scene);
         assertTrue(FxSupport.fx(() -> ((ToggleButton) again.scene.getRoot()
                 .lookup("#turn-timer-90")).isSelected()));

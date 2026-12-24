@@ -81,7 +81,8 @@ public class SettingsUiTest {
 
     private Scene openSettings() throws Exception {
         Scene scene = launch();
-        FxSupport.click(scene.getRoot(), "Settings");
+        FxSupport.fx(() -> ((javafx.scene.control.Button) scene.getRoot()
+                .lookup("#settings-button")).fire());
         FxSupport.settle(scene);
         return scene;
     }
