@@ -6,8 +6,6 @@ import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
-import javafx.scene.paint.Color;
-import javafx.scene.shape.Circle;
 
 import java.util.List;
 import java.util.OptionalDouble;
@@ -25,38 +23,62 @@ public final class LearningLabView {
     public Parent getRoot(){return root;}
 
     public void showDashboard(List<String> names,String player,LearningProfile profile,String status,
-                              Consumer<String> open,Consumer<PracticeSession.Mode> start,Runnable back){
+                              Consumer<String> open,Consumer<PracticeSession.Mode> start,Runnable switchProfile,Runnable back){
         header("Learning Lab","Question practice and learning progress",back);
         root.setBottom(null);
-        Label nameLabel=label("Player nickname",12,MUTED,true);
-        ComboBox<String> nickname=new ComboBox<>();
-        nickname.setEditable(true);nickname.getItems().setAll(names);
-        nickname.setPromptText("Enter the nickname you use in matches");
-        nickname.setMaxWidth(Double.MAX_VALUE);nickname.setPrefWidth(315);
-        if(player!=null){nickname.setValue(player);nickname.getEditor().setText(player);}
-        Button load=button("Open profile",true,()->open.accept(nickname.getEditor().getText()));
-        nickname.getEditor().setOnAction(e->open.accept(nickname.getEditor().getText()));
-        HBox select=new HBox(9,nickname,load);select.setAlignment(Pos.CENTER_LEFT);HBox.setHgrow(nickname,Priority.ALWAYS);
-        VBox chooser=new VBox(6,nameLabel,select,label("Use the same nickname as your game to combine match and practice answers.",12,MUTED,false));
+        VBox chooser;
+        if (player == null) {
+            Label nameLabel=label("Choose a learning profile",14,INK,true);
+            ComboBox<String> nickname=new ComboBox<>();
+            nickname.setEditable(true); nickname.getItems().setAll(names);
+            nickname.setPromptText("Enter or choose your nickname");
+            nickname.getEditor().setPromptText("Enter or choose your nickname");
+            nickname.setMaxWidth(Double.MAX_VALUE); nickname.setPrefWidth(315);
+            nickname.setMinHeight(44);
+            nickname.setStyle("-fx-font-size:14px;-fx-background-color:white;"
+                    +"-fx-background-radius:10;-fx-border-radius:10;-fx-border-color:#E7C5D5;"
+                    +"-fx-border-width:1;-fx-padding:2;");
+            nickname.getEditor().setStyle("-fx-font-size:14px;-fx-background-color:transparent;"
+                    +"-fx-text-fill:"+INK+";-fx-prompt-text-fill:"+MUTED+";");
+            Button load=button("Open profile",true,()->open.accept(nickname.getEditor().getText()));
+            nickname.getEditor().setOnAction(e->open.accept(nickname.getEditor().getText()));
+            HBox select=new HBox(9,nickname,load);select.setAlignment(Pos.CENTER_LEFT);
+            HBox.setHgrow(nickname,Priority.ALWAYS);
+            Label hint=label("New to the game? Enter any nickname to start practicing. Use your game nickname to combine match and practice progress.",12,MUTED,false);
+            hint.setWrapText(true);
+            chooser=new VBox(8,nameLabel,select,hint);
+        } else {
+            Label name=label(player,20,INK,true);
+            name.setWrapText(true);
+            VBox active=new VBox(3,label("Active learning profile",12,MUTED,true),name);
+            HBox select=new HBox(9,active,spring(),button("Switch profile",false,switchProfile));
+            select.setAlignment(Pos.CENTER_LEFT); HBox.setHgrow(active,Priority.ALWAYS);
+            chooser=new VBox(select);
+        }
         chooser.setMaxWidth(Double.MAX_VALUE);
         VBox body=new VBox(13,panel(chooser));body.setPadding(new Insets(1,3,6,3));
         if(!status.isBlank())body.getChildren().add(warning(status));
         if(profile==null){
             Label title=label("Start learning",22,INK,true);
-            Label desc=label("Open a nickname to see your question accuracy, review mistakes, and practice using the current game question bank.",15,MUTED,false);desc.setWrapText(true);
+            Label desc=label("Choose a saved nickname or create your own to practice. You do not need to play a match first.",15,MUTED,false);desc.setWrapText(true);
             VBox empty=panel(title,desc);empty.setPadding(new Insets(28));body.getChildren().add(empty);
             scroll(body);return;
         }
-        HBox metrics=new HBox(11,
-                metric("Answer accuracy",percent(profile.accuracy()),profile.totalAttempts()+" recorded answers",ACCENT),
+        VBox accuracy=metric("Overall accuracy",percent(profile.accuracy()),
+                answerCount(profile.totalAttempts())+" recorded",ACCENT);
+        Label bySource=label("Gameplay: "+sourcePercent(profile.gameAccuracy())
+                +"  •  Practice: "+sourcePercent(profile.practiceAccuracy()),12,MUTED,true);
+        bySource.setWrapText(true);
+        accuracy.getChildren().add(bySource);
+        HBox metrics=new HBox(11,accuracy,
                 metric("Questions covered",profile.covered()+" / "+profile.bank().size(),"Current question bank","#397AAE"),
-                metric("Needs review",String.valueOf(profile.needsReview()),"Latest answer was incorrect","#AD7240"));
+                metric("Needs review",String.valueOf(profile.needsReview()),"Questions last answered incorrectly","#AD7240"));
         metrics.setAlignment(Pos.CENTER);for(var n:metrics.getChildren())HBox.setHgrow(n,Priority.ALWAYS);
         body.getChildren().add(metrics);
 
         VBox breakdown=panel(label("Accuracy by difficulty",18,INK,true));
         for(QuestionDifficulty level:QuestionDifficulty.values())breakdown.getChildren().add(levelRow(level,profile.level(level)));
-        Label source=label(profile.gameAttempts()+" match answers  •  "+profile.practiceAttempts()+" practice answers",12,MUTED,false);
+        Label source=label(profile.gameAttempts()+" gameplay · "+profile.practiceAttempts()+" practice attempts",12,MUTED,false);
         source.setWrapText(true);breakdown.getChildren().add(source);
         Label scope=label("Only answers to current question versions are counted.",12,MUTED,false);scope.setWrapText(true);breakdown.getChildren().add(scope);
 
@@ -68,7 +90,7 @@ public final class LearningLabView {
         Label detail=label(recommendation,13,MUTED,false);detail.setWrapText(true);
         Button adaptive=button("Start adaptive practice",true,()->start.accept(PracticeSession.Mode.ADAPTIVE));
         adaptive.setMaxWidth(Double.MAX_VALUE);adaptive.setDisable(profile.bank().isEmpty());
-        Button review=button("Review "+profile.needsReview()+" missed",false,()->start.accept(PracticeSession.Mode.REVIEW));
+        Button review=button(profile.needsReview()==0?"No mistakes to review":"Review "+profile.needsReview()+" missed",false,()->start.accept(PracticeSession.Mode.REVIEW));
         review.setMaxWidth(Double.MAX_VALUE);review.setDisable(profile.needsReview()==0);
         HBox levels=new HBox(7);
         for(PracticeSession.Mode mode:List.of(PracticeSession.Mode.EASY,PracticeSession.Mode.MEDIUM,PracticeSession.Mode.HARD)){
@@ -207,12 +229,19 @@ public final class LearningLabView {
         Label value=label(percent(stats.accuracy()),14,INK,true);
         HBox row=new HBox(9,name,spring(),value);row.setAlignment(Pos.CENTER_LEFT);
         ProgressBar bar=progress(stats.accuracy().orElse(0)/100,levelColor(level));bar.setMaxWidth(Double.MAX_VALUE);
-        Label detail=label(stats.attempts()+" answers  •  "+stats.covered()+" / "+stats.available()+" covered",12,MUTED,false);
+        Label detail=label(answerCount(stats.attempts())+"  •  "+stats.covered()+" / "+stats.available()+" covered",12,MUTED,false);
         VBox box=new VBox(4,row,bar,detail);box.setPadding(new Insets(2,0,2,0));return box;
     }
     private static VBox panel(javafx.scene.Node... nodes){VBox v=new VBox(10,nodes);v.setPadding(new Insets(15));v.setStyle(CARD);return v;}
     private static String percent(OptionalDouble value){return value.isPresent()?Math.round(value.getAsDouble())+"%":"—";}
-    private static ProgressBar progress(double value,String color){ProgressBar p=new ProgressBar(value);p.setStyle("-fx-accent:"+color+";");p.setPrefHeight(8);return p;}
+    private static String sourcePercent(OptionalDouble value){return value.isPresent()?percent(value):"No answers";}
+    private static String answerCount(int count){return count+" "+(count==1?"answer":"answers");}
+    private static ProgressBar progress(double value,String color){
+        ProgressBar p=new ProgressBar(value);
+        p.setStyle("-fx-accent:"+color+";");
+        p.setMinHeight(14);p.setPrefHeight(14);p.setMaxHeight(14);
+        return p;
+    }
     private static Label warning(String message){Label l=label(message,13,"#945B2D",true);l.setWrapText(true);l.setMaxWidth(Double.MAX_VALUE);l.setPadding(new Insets(10));l.setStyle(l.getStyle()+"-fx-background-color:#FFF1D9;-fx-background-radius:9;");return l;}
     private static String levelColor(QuestionDifficulty d){return switch(d){case EASY->"#287D53";case MEDIUM->"#9D691D";case HARD->"#A23F4B";};}
     private static String levelBackground(QuestionDifficulty d){return switch(d){case EASY->"#E6F4E9";case MEDIUM->"#FFF1D2";case HARD->"#FBE3E8";};}

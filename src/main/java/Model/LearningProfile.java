@@ -18,13 +18,14 @@ public final class LearningProfile {
     private final Map<String, QuestionStats> byRevision;
     private final Map<QuestionDifficulty, LevelStats> levels;
     private final int totalAttempts, correctAttempts, covered, needsReview, gameAttempts, practiceAttempts;
+    private final int gameCorrect, practiceCorrect;
 
     public LearningProfile(List<Question> bank, List<LearningAttempt> attempts) {
         this.bank = List.copyOf(Objects.requireNonNull(bank));
         Map<String, Question> live = new HashMap<>();
         for (Question q : bank) live.put(LearningAttempt.revisionOf(q), q);
         Map<String, QuestionStats> current = new HashMap<>();
-        int total = 0, correct = 0, game = 0, practice = 0, index = 0;
+        int total = 0, correct = 0, game = 0, practice = 0, gameRight = 0, practiceRight = 0, index = 0;
         for (LearningAttempt attempt : Objects.requireNonNull(attempts)) {
             index++;
             Question q = live.get(attempt.revision());
@@ -33,10 +34,17 @@ public final class LearningProfile {
             current.put(attempt.revision(), new QuestionStats(old.attempts()+1,
                     old.correct()+(attempt.correct()?1:0), attempt.correct(), index));
             total++; if (attempt.correct()) correct++;
-            if (attempt.origin() == LearningAttempt.Origin.GAME) game++; else practice++;
+            if (attempt.origin() == LearningAttempt.Origin.GAME) {
+                game++;
+                if (attempt.correct()) gameRight++;
+            } else {
+                practice++;
+                if (attempt.correct()) practiceRight++;
+            }
         }
         byRevision = Map.copyOf(current);
         totalAttempts = total; correctAttempts = correct; gameAttempts = game; practiceAttempts = practice;
+        gameCorrect = gameRight; practiceCorrect = practiceRight;
         covered = current.size(); needsReview = (int) current.values().stream().filter(QuestionStats::needsReview).count();
         EnumMap<QuestionDifficulty,LevelStats> summary = new EnumMap<>(QuestionDifficulty.class);
         for (QuestionDifficulty level : QuestionDifficulty.values()) {
@@ -65,7 +73,13 @@ public final class LearningProfile {
     public int needsReview() { return needsReview; }
     public int gameAttempts() { return gameAttempts; }
     public int practiceAttempts() { return practiceAttempts; }
-    public OptionalDouble accuracy() { return totalAttempts == 0 ? OptionalDouble.empty() : OptionalDouble.of(100.0 * correctAttempts / totalAttempts); }
+    public OptionalDouble accuracy() { return percentage(correctAttempts, totalAttempts); }
+    public OptionalDouble gameAccuracy() { return percentage(gameCorrect, gameAttempts); }
+    public OptionalDouble practiceAccuracy() { return percentage(practiceCorrect, practiceAttempts); }
+
+    private static OptionalDouble percentage(int correct, int attempts) {
+        return attempts == 0 ? OptionalDouble.empty() : OptionalDouble.of(100.0 * correct / attempts);
+    }
     public List<Question> missedQuestions() {
         return bank.stream().filter(q -> stats(q).needsReview())
                 .sorted(Comparator.comparingInt(q -> stats(q).lastPosition())).toList();

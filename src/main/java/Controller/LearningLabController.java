@@ -29,7 +29,6 @@ public final class LearningLabController {
         this.bank=List.copyOf(bank); this.back=Objects.requireNonNull(back);
         try {
             names=repository.playerNames();
-            if (!names.isEmpty()) { openProfile(names.get(0)); return; }
             dashboard("");
         } catch (IOException e) { dashboard("Learning storage is unavailable. Check the local data folder and try opening a profile."); }
     }
@@ -40,6 +39,7 @@ public final class LearningLabController {
             List<LearningAttempt> loaded=repository.loadForPlayer(candidate);
             List<String> loadedNames=repository.playerNames();
             player=candidate; history=loaded; profile=new LearningProfile(bank,history);
+            unsaved=0;
             names=include(loadedNames,player);
             dashboard("");
         } catch (IllegalArgumentException e) { dashboard("Enter your game nickname to open a learning profile."); }
@@ -65,9 +65,20 @@ public final class LearningLabController {
         }
     }
 
+    /** Require a deliberate nickname selection when entering or switching profiles. */
+    private void switchProfile() {
+        session=null; player=null; profile=null; history=List.of(); unsaved=0;
+        try {
+            names=repository.playerNames();
+            dashboard("");
+        } catch(IOException e) {
+            dashboard("Could not refresh saved nicknames. Enter your nickname to try again.");
+        }
+    }
+
     private void dashboard(String status) {
         session=null;
-        view.showDashboard(names,player,profile,status,this::openProfile,this::start,back);
+        view.showDashboard(names,player,profile,status,this::openProfile,this::start,this::switchProfile,back);
     }
 
     private void start(PracticeSession.Mode mode) {

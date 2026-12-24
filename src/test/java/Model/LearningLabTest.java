@@ -35,6 +35,31 @@ class LearningLabTest {
         assertEquals(2,p.gameAttempts());assertEquals(1,p.practiceAttempts());
         assertEquals(50.0,p.level(QuestionDifficulty.EASY).accuracy().orElseThrow(),0.001);
     }
+    @Test void gameplayAndPracticeAccuracyAreSeparateAndCombinedIsWeighted() {
+        Question q=q("1",QuestionDifficulty.EASY,"Question");
+        LearningProfile p=new LearningProfile(List.of(q),List.of(
+                a(q,false,LearningAttempt.Origin.GAME),a(q,true,LearningAttempt.Origin.GAME),
+                a(q,true,LearningAttempt.Origin.PRACTICE)));
+        assertEquals(50.0,p.gameAccuracy().orElseThrow(),0.001);
+        assertEquals(100.0,p.practiceAccuracy().orElseThrow(),0.001);
+        assertEquals(200.0/3,p.accuracy().orElseThrow(),0.001);
+        assertEquals(1,p.covered());
+    }
+
+    @Test void practiceOnlyAndEmptyProfilesHaveNoGameplayAccuracy() {
+        Question q=q("1",QuestionDifficulty.HARD,"Question");
+        LearningProfile p=new LearningProfile(List.of(q),List.of(
+                a(q,true,LearningAttempt.Origin.PRACTICE)));
+        assertTrue(p.gameAccuracy().isEmpty());
+        assertEquals(100.0,p.practiceAccuracy().orElseThrow(),0.001);
+        LearningProfile empty=new LearningProfile(List.of(q),List.of());
+        assertTrue(empty.gameAccuracy().isEmpty());
+        assertTrue(empty.practiceAccuracy().isEmpty());
+        LearningProfile edited=new LearningProfile(List.of(q("1",QuestionDifficulty.HARD,"Updated")),
+                List.of(a(q,true,LearningAttempt.Origin.PRACTICE)));
+        assertTrue(edited.practiceAccuracy().isEmpty());
+    }
+
     @Test void adminChangedOrDeletedQuestionsDoNotPolluteCurrentAnalytics() {
         Question original=q("1",QuestionDifficulty.EASY,"Original"), edited=q("1",QuestionDifficulty.EASY,"Edited");
         LearningProfile p=new LearningProfile(List.of(edited),List.of(a(original,false,LearningAttempt.Origin.GAME)));
