@@ -60,6 +60,9 @@ public class GameState {
     private InstantSource timeSource = InstantSource.system();
     private GameClock clock;
     private GameResult result;
+    private TeamBattleRules.Team winningTeam;
+    // Snapshot of control at the start of a deferred landing.
+    private boolean landingWasAssist;
 
     /** Existing Iteration 1 constructor: an ordinary Easy match. */
     public GameState(List<PlayerEntry> players, Random random) {
@@ -103,10 +106,10 @@ public class GameState {
     }
 
     /**
-     * Internal Team Battle factory. Not exposed by the UI until team turn
-     * rotation and team victory are integrated in the following stages.
+     * Team Battle factory. The UI must opt in explicitly; ordinary factories
+     * retain the standard individual turn and ranking rules.
      */
-    static GameState forTeamBattle(TeamBattleRules teams,
+    public static GameState forTeamBattle(TeamBattleRules teams,
             Random random, GameDifficulty difficulty) {
         if (teams == null || difficulty == null) {
             throw new IllegalArgumentException("Teams and difficulty are required.");
@@ -117,6 +120,35 @@ public class GameState {
         return new GameState(board, topology,
                 new TurnManager(teams.getTurnOrder(), random),
                 ProtectedSquares.none(), teams);
+    }
+
+    public Optional<TeamBattleRules> getTeamBattleRules() {
+        return Optional.ofNullable(teamBattleRules);
+    }
+
+    public Optional<TeamBattleRules.Team> getWinningTeam() {
+        return Optional.ofNullable(winningTeam);
+    }
+
+    public int getFinishedPieceCount(PlayerEntry player) {
+        return (int) getPieces(player).stream().filter(Piece::isFinished).count();
+    }
+
+    /** Piece owner for this actor; TurnManager still authorizes the turn. */
+    public Optional<PlayerEntry> getControlledPlayer(PlayerEntry actor) {
+        requireKnown(actor);
+        if (teamBattleRules == null) return Optional.of(actor);
+        return teamBattleRules.controlledPlayer(actor, this::getFinishedPieceCount);
+    }
+
+    public boolean isAssisting(PlayerEntry actor) {
+        return teamBattleRules != null && getControlledPlayer(actor)
+                .map(owner -> !owner.equals(actor)).orElse(false);
+    }
+
+    public boolean canControlPiece(PlayerEntry actor, Piece piece) {
+        return piece != null && getControlledPlayer(actor)
+                .map(owner -> getPieces(owner).contains(piece)).orElse(false);
     }
 
     /** True when the colors belong to different sides of this match. */
@@ -336,17 +368,25 @@ public class GameState {
      *         it is not decided
      */
     public OptionalInt getFinishingPosition(PlayerEntry player) {
-        return ranking.positionOf(requireKnown(player));
+        requireKnown(player);
+        if (teamBattleRules != null) {
+            if (winningTeam == null) return OptionalInt.empty();
+            return OptionalInt.of(winningTeam.members().contains(player) ? 1 : 2);
+        }
+        return ranking.positionOf(player);
     }
 
     /** @return the players ranked so far, first place first */
     public List<PlayerEntry> getRanking() {
+        if (teamBattleRules != null) {
+            return result == null ? List.of() : result.ranking();
+        }
         return ranking.getRanking();
     }
 
     /** @return true once all players but one have finished (FR-8.3) */
     public boolean isGameOver() {
-        return ranking.isGameOver();
+        return teamBattleRules == null ? ranking.isGameOver() : winningTeam != null;
     }
 
     /** @return the final results, or empty while the game is running */
@@ -660,8 +700,11 @@ public class GameState {
     	        PlayerEntry player, int steps,
     	        int specialDieValue, boolean ultraBoostSurprise) {
 
-    	    PlayerColor color = requireKnown(player).color();
-    	    requireDieValue(steps);
+            requireKnown(player);
+            requireDieValue(steps);
+            Optional<PlayerEntry> controlled = getControlledPlayer(player);
+            if (controlled.isEmpty()) return List.of();
+            PlayerColor color = controlled.orElseThrow().color();
 
     	    List<Piece> fullMoves = new ArrayList<>();
     	    List<Piece> partialMoves = new ArrayList<>();
@@ -864,6 +907,12 @@ public List<Piece> getLegalPieces(
     }
 
     public Outcome movePiece(PlayerEntry player, Piece piece) {
+        // Team moves use the deferred path so personal completion ends the
+        // current turn consistently, regardless of the API used.
+        if (teamBattleRules != null) {
+            movePieceForLanding(player, piece);
+            return finishLanding(player);
+        }
         requireGameInProgress();
         turnManager.requireActivePlayer(player);
 
@@ -1118,6 +1167,10 @@ boolean isLegalWithDice(
         if (isGameOver() || !moved.isFinished()) {
             return;
         }
+        if (teamBattleRules != null) {
+            updateTeamCompletion(moved);
+            return;
+        }
 
         PlayerEntry owner = turnManager.getPlayers().stream()
                 .filter(p -> p.color() == moved.getColor())
@@ -1150,6 +1203,42 @@ boolean isLegalWithDice(
 
             rules.endFinishedPlayersTurn();
 
+            pendingRoll = 0;
+            pendingSpecialDie = 0;
+            pendingUltraBoostSurprise = false;
+        }
+    }
+
+    /**
+     * Individual completion does not remove a team player from rotation.
+     * The same four actors keep taking turns until a team wins.
+     */
+    private void updateTeamCompletion(Piece moved) {
+        Optional<TeamBattleRules.Team> winner =
+                teamBattleRules.winningTeam(this::getFinishedPieceCount);
+        if (winner.isPresent()) {
+            winningTeam = winner.orElseThrow();
+            pendingRoll = 0;
+            pendingSpecialDie = 0;
+            pendingUltraBoostSurprise = false;
+            // Compatibility ordering for existing completion listeners.
+            // Both winners share first place; this is not an individual ranking.
+            List<PlayerEntry> order = new ArrayList<>(winningTeam.members());
+            for (TeamBattleRules.Team team : teamBattleRules.getTeams()) {
+                if (team.id() != winningTeam.id()) order.addAll(team.members());
+            }
+            Instant completedAt = clock.stop();
+            result = new GameResult(order, getDifficulty(), clock.elapsed(), completedAt);
+            notifyGameOver();
+            return;
+        }
+
+        // A standalone effect outside deferred landing ends the actor's
+        // turn on personal completion, as in ordinary games.
+        PlayerEntry actor = getActivePlayer();
+        if (actor.color() == moved.getColor() && hasFinished(actor)
+                && !rules.isResolvingLanding()) {
+            rules.endFinishedPlayersTurn();
             pendingRoll = 0;
             pendingSpecialDie = 0;
             pendingUltraBoostSurprise = false;
@@ -1407,11 +1496,10 @@ boolean isLegalWithDice(
                     "There is no roll to move with.");
         }
 
-        if (piece == null
-                || !getPieces(player).contains(piece)) {
-
-            throw new IllegalArgumentException(
-                    "You can only move your own pieces.");
+        if (!canControlPiece(player, piece)) {
+            throw new IllegalArgumentException(teamBattleRules == null
+                    ? "You can only move your own pieces."
+                    : "This piece cannot be controlled on your turn.");
         }
 
         ForwardMove move = new ForwardMove(
@@ -1425,7 +1513,10 @@ boolean isLegalWithDice(
 
     void consumePendingRollForLanding(PlayerEntry player) {
 
+        // Record before placement: the move can finish the actor's fourth piece.
+        boolean assist = isAssisting(player);
         rules.beginLandingResolution(player);
+        landingWasAssist = assist;
 
         pendingRoll = 0;
         pendingSpecialDie = 0;
@@ -1443,11 +1534,23 @@ boolean isLegalWithDice(
 
         requireKnown(player);
 
-        if (isGameOver() || hasFinished(player)) {
-            return Outcome.TURN_PASSED;
+        if (isGameOver()) return Outcome.TURN_PASSED;
+
+        if (teamBattleRules != null) {
+            turnManager.requireActivePlayer(player);
+            if (!rules.isResolvingLanding()) {
+                throw new IllegalStateException("There is no landing to resolve.");
+            }
+            // Assistance starts on the actor's next scheduled turn, not an
+            // extra roll during the turn that completed their own pieces.
+            if (!landingWasAssist && hasFinished(player)) {
+                rules.endFinishedPlayersTurn();
+                return Outcome.TURN_PASSED;
+            }
+            return rules.completeLandingResolution(player);
         }
 
+        if (hasFinished(player)) return Outcome.TURN_PASSED;
         return rules.completeLandingResolution(player);
     }
 }
-
