@@ -191,6 +191,7 @@ public class LudoApplication extends Application {
         view.getHowToPlayButton().setOnAction(event -> showHowToPlay(scene));
         view.getLearningLabButton().setOnAction(event -> showLearningLab(scene));
         view.getTournamentButton().setOnAction(event -> showTournamentSetup(scene));
+        view.getTeamBattleButton().setOnAction(event -> showTeamBattleSetup(scene));
         view.getSoloButton().setOnAction(event -> showSoloSetup(scene));
         view.getReviewButton().setOnAction(event -> showReviewArchive(scene));
         scene.setRoot(view.getRoot());
@@ -683,6 +684,58 @@ public class LudoApplication extends Application {
     }
 
     /** Opens a tournament lobby using the same validated setup as a normal game. */
+    private void showTeamBattleSetup(Scene scene) {
+        TeamBattleSetupView lobby = new TeamBattleSetupView(settings.getSettings().turnTimer());
+        lobby.getBackButton().setOnAction(event -> showMainMenu(scene));
+        lobby.setOnStart(setup -> startTeamBattle(scene, setup));
+        scene.setRoot(lobby.getRoot());
+    }
+
+    /** Team matches have their own result flow, not individual rankings or saves. */
+    private void startTeamBattle(Scene scene, TeamBattleSetupView.Setup setup) {
+        GameState state = GameState.forTeamBattle(setup.rules(), new Random(), setup.difficulty());
+        state.setTurnTimer(setup.turnTimer(), 0);
+        GameplayView view = new GameplayView(state, settings.getSettings().theme());
+        GameplayController controller = new GameplayController(view, state, new StepsDice(),
+                () -> {
+                    confirmReturnToMenu(scene, view);
+                    if (activeGameplayView != view) activeController = null;
+                });
+        view.hideSaveGame();
+        controller.addEventListener(sound);
+        controller.setLearningObserver(learningRepository.gameObserver(
+                () -> state.getActivePlayer().name(), failure ->
+                        System.getLogger(LudoApplication.class.getName()).log(
+                                System.Logger.Level.WARNING, "Could not record educational progress", failure)));
+        controller.setOnGameOver(result -> showTeamBattleResult(scene, view, state, setup));
+        activeGameWasResumed = false;
+        activeGameState = state;
+        activeGameplayView = view;
+        activeController = controller;
+        scene.setRoot(view.getRoot());
+        view.startTimer();
+    }
+
+    private void showTeamBattleResult(Scene scene, GameplayView view, GameState state,
+                                      TeamBattleSetupView.Setup setup) {
+        if (activeGameplayView != view || activeGameState != state || !state.isGameOver()) return;
+        view.stopTimer();
+        activeGameplayView = null;
+        activeGameState = null;
+        activeController = null;
+        sound.play(SoundEffect.VICTORY);
+        TeamBattleResultsView results = new TeamBattleResultsView(state);
+        results.getMenuButton().setOnAction(event -> {
+            if (scene.getRoot() == results.getRoot()) showMainMenu(scene);
+        });
+        results.getRematchButton().setOnAction(event -> {
+            if (scene.getRoot() != results.getRoot()) return;
+            results.getRematchButton().setDisable(true);
+            startTeamBattle(scene, setup);
+        });
+        scene.setRoot(results.getRoot());
+    }
+
     private void showTournamentSetup(Scene scene) {
         TournamentSetupView view = new TournamentSetupView();
         view.setSelectedTurnTimer(settings.getSettings().turnTimer());
@@ -1015,4 +1068,3 @@ public class LudoApplication extends Application {
         launch(args);
     }
 }
-

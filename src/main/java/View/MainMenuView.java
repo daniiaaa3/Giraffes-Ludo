@@ -59,6 +59,7 @@ public class MainMenuView {
     private final Button continueButton;
     private final Button challengeButton;
     private final Button tournamentButton;
+    private final Button teamBattleButton;
     private final Button settingsButton;
     private final Button historyButton;
     private final Button questionsButton;
@@ -117,6 +118,10 @@ public class MainMenuView {
                 "#B4701A", "#FFF1D6");
         tournamentButton.setId("tournament-mode-button");
         tooltip(tournamentButton, "Compete across three or five matches");
+        teamBattleButton = tile("Team Battle", GameIcons.Kind.FLAG,
+                "#A8456F", "#FCE4EE");
+        teamBattleButton.setId("team-battle-button");
+        tooltip(teamBattleButton, "Play two versus two and help your teammate");
         historyButton = tile("Game History", GameIcons.Kind.CLOCK,
                 "#61439B", "#EEE6FA");
         historyButton.setId("game-history-button");
@@ -146,13 +151,14 @@ public class MainMenuView {
             column.setPercentWidth(50);
             grid.getColumnConstraints().add(column);
         }
-        // Six destinations in three balanced rows.
+        // Eight destinations in four balanced rows.
         grid.add(challengeButton, 0, 0);
         grid.add(historyButton, 1, 0);
         grid.add(howToPlayButton, 0, 1);
         grid.add(learningLabButton, 1, 1);
         grid.add(tournamentButton, 0, 2);
-        grid.add(questionsButton, 1, 2);
+        grid.add(teamBattleButton, 1, 2);
+        grid.add(questionsButton, 0, 3);
 
         HBox playModes = new HBox(10, newGameButton, soloButton);
         HBox.setHgrow(newGameButton, Priority.ALWAYS);
@@ -163,7 +169,8 @@ public class MainMenuView {
                 "#A05277", "#FCE4EE");
         reviewButton.setId("match-review-button");
         tooltip(reviewButton, "Replay completed matches and compare tactical choices");
-        VBox nav = new VBox(12, playModes, continueButton, grid, reviewButton);
+        grid.add(reviewButton, 1, 3);
+        VBox nav = new VBox(12, playModes, continueButton, grid);
         nav.setMaxWidth(430);
         nav.setFillWidth(true);
 
@@ -677,10 +684,10 @@ public class MainMenuView {
     public Button getContinueButton() { return continueButton; }
     public Button getChallengeButton() { return challengeButton; }
     public Button getTournamentButton() { return tournamentButton; }
+    public Button getTeamBattleButton() { return teamBattleButton; }
     public Button getSettingsButton() { return settingsButton; }
     public Button getHistoryButton() { return historyButton; }
     public Button getQuestionsButton() { return questionsButton; }
     public Button getHowToPlayButton() { return howToPlayButton; }
     public Button getLearningLabButton() { return learningLabButton; }
 }
-

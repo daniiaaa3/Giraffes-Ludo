@@ -1,0 +1,232 @@
+package View;
+
+import static org.junit.jupiter.api.Assertions.*;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Random;
+import Model.GameDifficulty;
+import Model.GameSetup.PlayerEntry;
+import Model.GameState;
+import Model.Piece;
+import Model.TeamBattleRules;
+import Model.TurnRollRules.Outcome;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.stage.Stage;
+import org.junit.jupiter.api.*;
+
+class TeamBattleGameplayUiTest {
+    private LudoApplication app;
+    private Scene scene;
+    private Path home;
+    private String previousHome;
+
+    @BeforeAll static void toolkit() throws Exception { FxSupport.init(); }
+
+    @BeforeEach void launch() throws Exception {
+        previousHome = System.getProperty("user.home");
+        home = Files.createTempDirectory("giraffes-team-home");
+        System.setProperty("user.home", home.toString());
+        FxSupport.fx(() -> {
+            app = new LudoApplication();
+            Stage stage = new Stage();
+            app.start(stage);
+            scene = stage.getScene();
+        });
+        FxSupport.settle(scene);
+    }
+
+    @AfterEach void close() throws Exception {
+        try {
+            if (app != null) FxSupport.fx(app::stop);
+            FxSupport.closeAllWindows();
+        } finally {
+            System.setProperty("user.home", previousHome);
+            if (home != null) {
+                // JavaFX's Windows DLLs may be locked until process exit.
+                Path nativeCache = home.resolve(".openjfx");
+                try (var children = Files.list(home)) {
+                    for (Path child : children.toList()) {
+                        if (child.equals(nativeCache)) continue;
+                        try (var paths = Files.walk(child)) {
+                            for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList())
+                                Files.deleteIfExists(path);
+                        }
+                    }
+                }
+                if (!Files.exists(nativeCache)) Files.deleteIfExists(home);
+            }
+        }
+    }
+
+    @Test void mainMenuOpensTeamLobbyAndBackPreservesNormalSetup() throws Exception {
+        FxSupport.click(scene.getRoot(), "Team Battle");
+        FxSupport.settle(scene);
+        FxSupport.fx(() -> {
+            assertEquals("team-battle-setup", scene.getRoot().getId());
+            assertNotNull(id("team-player-4-name"));
+        });
+        FxSupport.click(scene.getRoot(), "Back to Menu");
+        FxSupport.click(scene.getRoot(), "New Game");
+        FxSupport.settle(scene);
+        FxSupport.fx(() -> {
+            assertNotNull(FxSupport.button(scene.getRoot(), "Start Game"));
+            assertNull(scene.getRoot().lookup("#team-name-a"));
+        });
+    }
+
+    @Test void selectedDifficultyStartsRealTeamBoardWithNoStandardSave() throws Exception {
+        openAndStart("Hard");
+        FxSupport.fx(() -> {
+            GameState state = state();
+            assertEquals(GameDifficulty.HARD, state.getDifficulty());
+            assertEquals(4, state.getPlayers().size());
+            assertEquals(0, state.getTurnTimerSeconds());
+            assertEquals(List.of("Yara", "Nay"), state.getTeamBattleRules().orElseThrow()
+                    .getTeam(TeamBattleRules.TeamId.A).members().stream().map(PlayerEntry::name).toList());
+            assertEquals("0 / 8", ((Label) id("team-progress-a")).getText());
+            assertEquals("0 / 8", ((Label) id("team-progress-b")).getText());
+            assertFalse(gameplay().getSaveGameButton().isVisible());
+            assertNotNull(FxSupport.button(scene.getRoot(), "Roll Dice"));
+        });
+    }
+
+    @Test void assistantStatusAndSelectablePiecesUsePartnersColor() throws Exception {
+        openAndStart("Easy");
+        FxSupport.fx(() -> {
+            GameState state = state();
+            PlayerEntry actor = finishOwnAndRotate(state);
+            PlayerEntry partner = state.getControlledPlayer(actor).orElseThrow();
+            assertTrue(state.isAssisting(actor));
+            assertEquals(Outcome.MOVE_REQUIRED, state.recordRoll(actor, 6));
+            refresh();
+            assertEquals(actor.name() + " assists " + partner.name(),
+                    ((Label) id("team-assist-status")).getText());
+            String suffix = state.getTeamBattleRules().orElseThrow().teamOf(actor)
+                    .id().name().toLowerCase(java.util.Locale.ROOT);
+            assertEquals("4 / 8", ((Label) id("team-progress-" + suffix)).getText());
+            assertEquals(state.getPieces(partner), state.getSelectablePieces());
+            assertTrue(FxSupport.find(scene.getRoot(), n -> n instanceof Label l
+                    && "▶  Assisting".equals(l.getText()) && l.isVisible()).size() == 1);
+        });
+    }
+
+    @Test void finalAssistedMoveShowsBothChampionsAndRematchIsFresh() throws Exception {
+        openAndStart("Easy");
+        GameState original = FxSupport.fx(this::state);
+        String winningName = FxSupport.fx(() -> {
+            PlayerEntry actor = finishOwnAndRotate(original);
+            PlayerEntry partner = original.getControlledPlayer(actor).orElseThrow();
+            Piece last = nearFinish(original, partner);
+            assertEquals(Outcome.MOVE_REQUIRED, original.recordRoll(actor, 1));
+            refresh();
+            // Execute the real controller's selection and animation completion,
+            // with a scripted near-home board rather than a whole random match.
+            invoke(controller(), "handlePieceSelection", new Class<?>[]{Piece.class}, last);
+            return original.getTeamBattleRules().orElseThrow().teamOf(actor).name();
+        });
+        FxSupport.waitUntil("team results", () -> "team-battle-results".equals(
+                scene.getRoot().getId()), 8000);
+        FxSupport.settle(scene);
+        FxSupport.fx(() -> {
+            assertEquals(winningName + " wins!", ((Label) id("team-battle-winner")).getText());
+            Node champions = id("team-champions-card");
+            for (PlayerEntry winner : original.getWinningTeam().orElseThrow().members())
+                assertFalse(FxSupport.find(champions, n -> n instanceof Label l
+                        && winner.name().equals(l.getText())).isEmpty());
+        });
+        assertFalse(Files.exists(home.resolve(".giraffes-ludo/game-history.csv")));
+        assertFalse(Files.exists(home.resolve(".giraffes-ludo/saved-game.properties")));
+        FxSupport.click(scene.getRoot(), "Play Again");
+        FxSupport.fx(() -> {
+            assertNotSame(original, state());
+            assertEquals(original.getPlayers(), state().getPlayers());
+            assertEquals(original.getDifficulty(), state().getDifficulty());
+            assertTrue(state().getWinningTeam().isEmpty());
+            assertEquals("0 / 8", ((Label) id("team-progress-a")).getText());
+            assertEquals("0 / 8", ((Label) id("team-progress-b")).getText());
+        });
+    }
+
+    @Test void ordinaryGameplayDoesNotShowTeamPanelOrHideSave() throws Exception {
+        FxSupport.fx(() -> {
+            var players = List.of(
+                    new PlayerEntry("One", Model.GameSetup.PlayerColor.RED),
+                    new PlayerEntry("Two", Model.GameSetup.PlayerColor.BLUE));
+            GameState normal = GameState.forDifficulty(players, new Random(1), GameDifficulty.EASY);
+            GameplayView view = new GameplayView(normal);
+            view.updateBoard(normal);
+            assertTrue(FxSupport.find(view.getRoot(), n -> "team-battle-panel".equals(n.getId())).isEmpty());
+            assertTrue(view.getSaveGameButton().isVisible());
+            assertTrue(normal.getTeamBattleRules().isEmpty());
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private void openAndStart(String difficulty) throws Exception {
+        FxSupport.click(scene.getRoot(), "Team Battle");
+        FxSupport.settle(scene);
+        FxSupport.fx(() -> {
+            String[] names = {"Yara", "Dania", "Nay", "Marwa"};
+            for (int i = 0; i < names.length; i++)
+                ((TextField) id("team-player-" + (i + 1) + "-name")).setText(names[i]);
+            ((ComboBox<String>) id("team-difficulty-choice")).setValue(difficulty);
+            ((ComboBox<String>) id("turn-timer-choice")).setValue("Off");
+        });
+        FxSupport.click(scene.getRoot(), "Start Team Battle");
+        FxSupport.settle(scene);
+    }
+
+    private PlayerEntry finishOwnAndRotate(GameState state) {
+        PlayerEntry actor = state.getActivePlayer();
+        Piece last = nearFinish(state, actor);
+        assertEquals(Outcome.MOVE_REQUIRED, state.recordRoll(actor, 1));
+        assertEquals(Outcome.TURN_PASSED, state.movePiece(actor, last));
+        assertFalse(state.isGameOver());
+        for (int i = 0; i < 3; i++) state.forfeitTurn(state.getActivePlayer());
+        assertEquals(actor, state.getActivePlayer());
+        return actor;
+    }
+
+    private Piece nearFinish(GameState state, PlayerEntry player) {
+        int finish = state.getFinishSteps(player.color());
+        for (int i = 0; i < 3; i++)
+            invoke(state, "placeAt", new Class<?>[]{Piece.class, int.class},
+                    state.getPieces(player).get(i), finish);
+        Piece last = state.getPieces(player).get(3);
+        invoke(state, "placeAt", new Class<?>[]{Piece.class, int.class}, last, finish - 1);
+        return last;
+    }
+
+    private Node id(String name) {
+        return FxSupport.find(scene.getRoot(), n -> name.equals(n.getId())).stream()
+                .findFirst().orElseThrow(() -> new AssertionError("Missing node: " + name));
+    }
+
+    private GameState state() { return (GameState) field("activeGameState"); }
+    private GameplayView gameplay() { return (GameplayView) field("activeGameplayView"); }
+    private Object controller() { return field("activeController"); }
+    private void refresh() { invoke(controller(), "refreshView", new Class<?>[0]); }
+
+    private Object field(String name) {
+        try {
+            Field f = LudoApplication.class.getDeclaredField(name);
+            f.setAccessible(true);
+            return f.get(app);
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+    }
+
+    private static void invoke(Object target, String name, Class<?>[] types, Object... args) {
+        try {
+            Method method = target.getClass().getDeclaredMethod(name, types);
+            method.setAccessible(true);
+            method.invoke(target, args);
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+    }
+}
