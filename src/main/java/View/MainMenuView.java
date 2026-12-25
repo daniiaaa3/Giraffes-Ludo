@@ -56,6 +56,7 @@ public class MainMenuView {
     private final Button newGameButton;
     private final Button continueButton;
     private final Button challengeButton;
+    private final Button tournamentButton;
     private final Button settingsButton;
     private final Button historyButton;
     private final Button questionsButton;
@@ -96,6 +97,10 @@ public class MainMenuView {
         challengeButton = tile("Challenge Mode", GameIcons.Kind.TARGET,
                 "#B4701A", "#FFF1D6");
         challengeButton.setId("challenge-mode-button");
+        tournamentButton = tile("Tournament Mode", GameIcons.Kind.STAR,
+                "#B4701A", "#FFF1D6");
+        tournamentButton.setId("tournament-mode-button");
+        tooltip(tournamentButton, "Compete across three or five matches");
         historyButton = tile("Game History", GameIcons.Kind.CLOCK,
                 "#61439B", "#EEE6FA");
         historyButton.setId("game-history-button");
@@ -125,12 +130,13 @@ public class MainMenuView {
             column.setPercentWidth(50);
             grid.getColumnConstraints().add(column);
         }
-        // Five destinations: two balanced pairs and one full-width row.
+        // Six destinations in three balanced rows.
         grid.add(challengeButton, 0, 0);
         grid.add(historyButton, 1, 0);
         grid.add(howToPlayButton, 0, 1);
         grid.add(learningLabButton, 1, 1);
-        grid.add(questionsButton, 0, 2, 2, 1);
+        grid.add(tournamentButton, 0, 2);
+        grid.add(questionsButton, 1, 2);
 
         VBox nav = new VBox(12, newGameButton, continueButton, grid);
         nav.setMaxWidth(430);
@@ -640,9 +646,11 @@ public class MainMenuView {
     public Button getNewGameButton() { return newGameButton; }
     public Button getContinueButton() { return continueButton; }
     public Button getChallengeButton() { return challengeButton; }
+    public Button getTournamentButton() { return tournamentButton; }
     public Button getSettingsButton() { return settingsButton; }
     public Button getHistoryButton() { return historyButton; }
     public Button getQuestionsButton() { return questionsButton; }
     public Button getHowToPlayButton() { return howToPlayButton; }
     public Button getLearningLabButton() { return learningLabButton; }
 }
+
