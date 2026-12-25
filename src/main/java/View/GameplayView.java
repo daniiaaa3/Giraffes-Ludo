@@ -25,6 +25,12 @@ import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 import Model.MovePathPreview;
 import javafx.animation.PauseTransition;
+import Model.BoardGuide.GuideInfo;
+import Model.EasyBoard.BoardCell;
+import javafx.geometry.Point2D;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.stage.Popup;
 /**
  * Main gameplay screen for Educational Ludo.
  *
@@ -63,6 +69,7 @@ public class GameplayView {
     private int elapsedSeconds = 0;
     private final Timeline timer;
     private final MovePreviewLayer movePreviewLayer;
+    private final Popup boardGuidePopup = new Popup();
 
     private final PauseTransition movePreviewDelay =
             new PauseTransition(Duration.millis(350));
@@ -155,8 +162,12 @@ public class GameplayView {
         movePreviewLayer = new MovePreviewLayer(
                 BOARD_SIZE_PIXELS,
                 difficulty.getBoardSize());
-
         boardView.getChildren().add(movePreviewLayer);
+
+        boardGuidePopup.setAutoHide(true);
+        boardGuidePopup.setAutoFix(true);
+        boardGuidePopup.setHideOnEscape(true);
+        boardGuidePopup.setConsumeAutoHidingEvents(false);
 
 
         StackPane boardViewport = new StackPane();
@@ -448,6 +459,7 @@ public class GameplayView {
     public void setSelectablePieces(List<Piece> pieces) {
 
         clearMovePreview();
+        hideBoardGuide();
 
         if (advancedBoardView == null) {
 
@@ -618,14 +630,92 @@ public void showRecommendedPiece(
 
     public void showMovePreview(MovePathPreview preview) {
 
+        hideBoardGuide();
+
         movePreviewLayer.show(preview);
     }
-
     public void clearMovePreview() {
 
         movePreviewDelay.stop();
         movePreviewDelay.setOnFinished(null);
 
         movePreviewLayer.clear();
+    }
+    public void setOnBoardCellSelected(
+            Consumer<BoardCell> handler) {
+
+        boardView.addEventHandler(
+                MouseEvent.MOUSE_CLICKED, event -> {
+
+            if (event.getButton() != MouseButton.PRIMARY
+                    || isAnimating()) {
+
+                return;
+            }
+
+            Point2D point = boardView.sceneToLocal(
+                    event.getSceneX(),
+                    event.getSceneY());
+
+            int size = difficulty.getBoardSize();
+
+            double cellSize = BOARD_SIZE_PIXELS / size;
+
+            int row = (int) Math.floor(
+                    point.getY() / cellSize);
+
+            int col = (int) Math.floor(
+                    point.getX() / cellSize);
+
+            if (row >= 0 && row < size
+                    && col >= 0 && col < size) {
+
+                handler.accept(new BoardCell(row, col));
+            }
+        });
+    }
+
+    public void showBoardGuide(
+            BoardCell cell, GuideInfo info) {
+
+        clearMovePreview();
+        hideBoardGuide();
+
+        if (boardView.getScene() == null
+                || boardView.getScene().getWindow() == null
+                || !boardView.getScene()
+                        .getWindow().isShowing()) {
+
+            return;
+        }
+
+        double cellSize =
+                BOARD_SIZE_PIXELS / difficulty.getBoardSize();
+
+        Point2D anchor = boardView.localToScreen(
+                (cell.col() + 1) * cellSize + 7,
+                cell.row() * cellSize);
+
+        if (anchor == null) {
+            return;
+        }
+
+        BoardGuideCardView card =
+                new BoardGuideCardView(
+                        info, this::hideBoardGuide);
+
+        boardGuidePopup.getContent().setAll(card);
+
+        boardGuidePopup.show(
+                boardView.getScene().getWindow(),
+                anchor.getX(),
+                anchor.getY());
+
+        card.playReveal();
+    }
+
+    public void hideBoardGuide() {
+
+        boardGuidePopup.hide();
     }
 }

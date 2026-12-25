@@ -33,6 +33,8 @@ import Model.UltraBoostDiceCreator;
 import Model.SmartMoveAdvisor;
 import Model.MoveRecommendation;
 import Model.MovePathPreview;
+import Model.BoardGuide;
+import Model.EasyBoard.BoardCell;
 
 import View.GameplayView;
 import View.QuestionDialog;
@@ -144,6 +146,9 @@ public class GameplayController {
                 this::handlePieceSelection);
         view.setOnPieceHovered(
                 this::handleMovePreview);
+
+        view.setOnBoardCellSelected(
+                this::handleBoardCellSelection);
 
         if (onReturnToMenu != null) {
 
@@ -608,6 +613,30 @@ private void refreshView() {
 
     view.updateBoard(gameState);
 }
+private void handleBoardCellSelection(BoardCell cell) {
+
+    if (questionInProgress
+            || view.isAnimating()
+            || gameState.isGameOver()) {
+
+        view.hideBoardGuide();
+
+        return;
+    }
+
+    var info = BoardGuide.describe(gameState, cell);
+
+    if (info.isPresent()) {
+
+        view.showBoardGuide(
+                cell, info.orElseThrow());
+
+    } else {
+
+        view.hideBoardGuide();
+    }
+}
+
 private void handleMovePreview(Piece piece) {
 
     if (piece == null
