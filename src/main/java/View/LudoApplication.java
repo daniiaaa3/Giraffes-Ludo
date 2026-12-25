@@ -87,6 +87,9 @@ public class LudoApplication extends Application {
             new SoundManager(settings, new ClipSoundOutput());
     private boolean activeGameWasResumed;
     private Model.TournamentSession activeTournament;
+    private final Model.TournamentHistoryRepository tournamentHistory =
+            new Model.TournamentHistoryRepository(Path.of(System.getProperty("user.home"),
+                    ".giraffes-ludo", "tournament-history"));
 
     @Override
     public void start(Stage primaryStage) {
@@ -456,6 +459,8 @@ public class LudoApplication extends Application {
         TournamentSetupView view = new TournamentSetupView();
         view.setSelectedTurnTimer(settings.getSettings().turnTimer());
         GameSetupView lobby = view.getPlayerSetup();
+        view.getHistoryButton().setOnAction(event -> showTournamentHistory(scene,
+                () -> scene.setRoot(view.getRoot())));
         new GameSetupController(lobby, new GameSetup(),
                 () -> showMainMenu(scene),
                 players -> {
@@ -487,7 +492,7 @@ public class LudoApplication extends Application {
                     }
                 });
         // Tournament rounds do not overwrite standard saves or the ordinary
-        // match history. A separate tournament archive is a later extension.
+        // match history. Completed tournaments have their own archive.
         view.hideSaveGame();
         javafx.scene.control.Label roundLabel = Theme.chip(
                 "TOURNAMENT • " + round + " / " + tournament.getTotalRounds(), "pg-chip-cream");
@@ -522,6 +527,12 @@ public class LudoApplication extends Application {
         boolean completed = tournament.getPhase() == Model.TournamentSession.Phase.COMPLETED;
         sound.play(SoundEffect.VICTORY);
         TournamentStandingsView standings = new TournamentStandingsView(tournament);
+        if (completed) {
+            saveCompletedTournament(tournament, standings);
+            standings.getRetryButton().setOnAction(event -> saveCompletedTournament(tournament, standings));
+            standings.getHistoryButton().setOnAction(event -> showTournamentHistory(scene,
+                    () -> scene.setRoot(standings.getRoot())));
+        }
         standings.getNextButton().setOnAction(event -> {
             if (activeTournament == tournament && scene.getRoot() == standings.getRoot()
                     && tournament.getPhase() == Model.TournamentSession.Phase.BETWEEN_ROUNDS) {
@@ -539,6 +550,35 @@ public class LudoApplication extends Application {
             showMainMenu(scene);
         });
         scene.setRoot(standings.getRoot());
+    }
+
+    private void saveCompletedTournament(Model.TournamentSession tournament, TournamentStandingsView standings) {
+        try {
+            tournamentHistory.save(tournament);
+            standings.showArchiveStatus(true, "Tournament saved to history");
+        } catch (IOException | RuntimeException failure) {
+            System.getLogger(LudoApplication.class.getName()).log(System.Logger.Level.WARNING,
+                    "Could not save tournament history", failure);
+            standings.showArchiveStatus(false, "Could not save tournament. You can retry before leaving.");
+        }
+    }
+
+    private void showTournamentHistory(Scene scene, Runnable back) {
+        Model.TournamentHistoryRepository.LoadResult data;
+        String warning = null;
+        try {
+            data = tournamentHistory.loadAll();
+        } catch (IOException | RuntimeException failure) {
+            data = new Model.TournamentHistoryRepository.LoadResult(List.of(), 0);
+            warning = "Tournament history could not be opened. Please try again.";
+        }
+        TournamentHistoryView view = new TournamentHistoryView(data, warning, back, record -> {
+            TournamentStandingsView detail = new TournamentStandingsView(record.toSession());
+            detail.setArchiveReadOnly();
+            detail.getMenuButton().setOnAction(event -> showTournamentHistory(scene, back));
+            scene.setRoot(detail.getRoot());
+        });
+        scene.setRoot(view.getRoot());
     }
 
     /**
@@ -739,3 +779,4 @@ public class LudoApplication extends Application {
         launch(args);
     }
 }
+

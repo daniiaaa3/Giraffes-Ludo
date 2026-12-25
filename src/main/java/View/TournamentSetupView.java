@@ -8,6 +8,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
+import javafx.scene.control.Button;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.HBox;
@@ -20,9 +21,15 @@ public final class TournamentSetupView {
     private final ToggleGroup roundGroup = new ToggleGroup();
     private final Label summary = Theme.label("", "pg-body");
     private final GameSetupView playerSetup;
+    private final Button historyButton = Theme.secondary("Tournament History");
 
     public TournamentSetupView() {
         Label heading = Theme.label("Championship format", "pg-heading");
+        historyButton.setId("tournament-history-button");
+        javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox header = new HBox(10, heading, spacer, historyButton);
+        header.setAlignment(Pos.CENTER_LEFT);
         ToggleButton three = roundCard(3, "Quick championship");
         ToggleButton five = roundCard(5, "Grand championship");
         HBox choices = new HBox(12, three, five);
@@ -47,7 +54,7 @@ public final class TournamentSetupView {
             fade.setFromValue(.6); fade.setToValue(1);
             new ParallelTransition(pop, fade).play();
         });
-        VBox panel = new VBox(8, heading, choices, summary);
+        VBox panel = new VBox(8, header, choices, summary);
         panel.setPadding(new Insets(12));
         panel.getStyleClass().add("pg-card-soft");
         panel.setMaxWidth(Double.MAX_VALUE);
@@ -91,10 +98,12 @@ public final class TournamentSetupView {
                 : (Integer) roundGroup.getSelectedToggle().getUserData();
     }
 
+    public Button getHistoryButton() { return historyButton; }
     public Parent getRoot() { return playerSetup.getRoot(); }
     public GameSetupView getPlayerSetup() { return playerSetup; }
     public void setSelectedTurnTimer(TurnTimerOption option) {
         playerSetup.setSelectedTurnTimer(option);
     }
 }
+
 

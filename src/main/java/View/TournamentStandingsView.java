@@ -25,6 +25,9 @@ import javafx.scene.paint.Color;
 public final class TournamentStandingsView {
     private final BorderPane root = new BorderPane();
     private final Button menuButton;
+    private final Button historyButton = Theme.secondary("Tournament History");
+    private final Button retryButton = Theme.secondary("Retry Save");
+    private final Label archiveStatus = Theme.label("", "pg-caption");
     private final Button nextButton = Theme.primary("Play Next Round");
 
     public TournamentStandingsView(TournamentSession tournament) {
@@ -88,6 +91,35 @@ public final class TournamentStandingsView {
         tieRule.setWrapText(true);
 
         VBox card = new VBox(14, header, milestones, scoreboard, tieRule);
+        if (completed) {
+            VBox breakdown = new VBox(8);
+            for (TournamentSession.RoundResult round : tournament.getRounds()) {
+                Label roundTitle = Theme.label("Round " + round.number(), "pg-heading");
+                StringBuilder results = new StringBuilder();
+                for (int i = 0; i < round.result().ranking().size(); i++) {
+                    if (i > 0) results.append("  •  ");
+                    results.append("#").append(i + 1).append(" ")
+                            .append(round.result().ranking().get(i).name())
+                            .append(" (+").append(TournamentSession.pointsForPosition(i + 1)).append(")");
+                }
+                Label detail = Theme.label(results.toString(), "pg-body");
+                detail.setWrapText(true);
+                VBox entry = new VBox(4, roundTitle, detail);
+                entry.setPadding(new Insets(8));
+                entry.getStyleClass().add("pg-card-soft");
+                breakdown.getChildren().add(entry);
+            }
+            javafx.scene.control.TitledPane roundDetails =
+                    new javafx.scene.control.TitledPane("Round-by-round results", breakdown);
+            roundDetails.setExpanded(false);
+            roundDetails.setId("tournament-round-breakdown");
+            card.getChildren().add(roundDetails);
+        }
+        archiveStatus.setWrapText(true);
+        archiveStatus.setId("tournament-archive-status");
+        archiveStatus.setVisible(false);
+        archiveStatus.setManaged(false);
+        card.getChildren().add(archiveStatus);
         card.setPadding(new Insets(24));
         card.getStyleClass().add("pg-card");
         card.setMaxWidth(760);
@@ -104,7 +136,13 @@ public final class TournamentStandingsView {
         nextButton.setVisible(!completed);
         nextButton.setManaged(!completed);
         menuButton.setId("tournament-menu");
-        HBox actions = new HBox(12, menuButton, nextButton);
+        historyButton.setId("tournament-history-from-result");
+        historyButton.setVisible(completed);
+        historyButton.setManaged(completed);
+        retryButton.setId("tournament-retry-save");
+        retryButton.setVisible(false);
+        retryButton.setManaged(false);
+        HBox actions = new HBox(12, menuButton, retryButton, historyButton, nextButton);
         actions.setAlignment(Pos.CENTER_RIGHT);
         actions.setMaxWidth(760);
         StackPane footer = new StackPane(actions);
@@ -150,8 +188,27 @@ public final class TournamentStandingsView {
         motion.play();
     }
 
+    public void showArchiveStatus(boolean success, String message) {
+        archiveStatus.setText(message);
+        archiveStatus.setVisible(true);
+        archiveStatus.setManaged(true);
+        archiveStatus.setStyle(success ? "-fx-text-fill:#2E8B63;" : "-fx-text-fill:#A54876;");
+        retryButton.setVisible(!success);
+        retryButton.setManaged(!success);
+    }
+
+    public void setArchiveReadOnly() {
+        historyButton.setVisible(false);
+        historyButton.setManaged(false);
+        menuButton.setText("Back to Tournament History");
+        showArchiveStatus(true, "Saved tournament • read-only results");
+    }
+
+    public Button getHistoryButton() { return historyButton; }
+    public Button getRetryButton() { return retryButton; }
     public Parent getRoot() { return root; }
     public Button getMenuButton() { return menuButton; }
     public Button getNextButton() { return nextButton; }
 }
+
 

@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import Model.GameSetup.PlayerEntry;
 
@@ -23,6 +24,7 @@ public final class TournamentSession {
     /** Equal points and wins share a competition rank (1, 1, 3...). */
     public record Standing(int rank, PlayerEntry player, int points, int wins) { }
 
+    private final UUID id = UUID.randomUUID();
     private final List<PlayerEntry> players;
     private final GameDifficulty difficulty;
     private final int totalRounds;
@@ -42,6 +44,7 @@ public final class TournamentSession {
         this.totalRounds = totalRounds;
     }
 
+    public UUID getId() { return id; }
     public List<PlayerEntry> getPlayers() { return players; }
     public GameDifficulty getDifficulty() { return difficulty; }
     public int getTotalRounds() { return totalRounds; }
@@ -152,4 +155,5 @@ public final class TournamentSession {
         return rounds.isEmpty() ? Optional.empty() : Optional.of(rounds.get(rounds.size() - 1));
     }
 }
+
 

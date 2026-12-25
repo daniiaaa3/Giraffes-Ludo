@@ -168,8 +168,23 @@ class TournamentFlowUiTest {
         assertFalse(Files.exists(home.resolve(".giraffes-ludo/game-history.csv")),
                 "tournament rounds must not enter ordinary match history");
         assertFalse(Files.exists(home.resolve(".giraffes-ludo/saved-game.properties")));
+        var archive = new Model.TournamentHistoryRepository(home.resolve(".giraffes-ludo/tournament-history"));
+        assertEquals(1, archive.loadAll().records().size());
+        assertEquals(List.of(players.get(0)), archive.loadAll().records().get(0).champions());
+        FxSupport.click(scene.getRoot(), "Tournament History");
+        FxSupport.settle(scene);
+        assertEquals("tournament-history-screen", FxSupport.fx(() -> scene.getRoot().getId()));
+        FxSupport.click(scene.getRoot(), "View Results");
+        FxSupport.settle(scene);
+        FxSupport.fx(() -> {
+            assertEquals("Yara", ((Label) scene.getRoot().lookup("#tournament-champion")).getText());
+            assertNotNull(scene.getRoot().lookup("#tournament-round-breakdown"));
+        });
+        FxSupport.click(scene.getRoot(), "Back to Tournament History");
+        FxSupport.click(scene.getRoot(), "Back");
         FxSupport.click(scene.getRoot(), "Main Menu");
         assertNull(FxSupport.fx(this::session));
+        assertEquals(1, archive.loadAll().records().size());
     }
 
     @SuppressWarnings("unchecked")
@@ -212,3 +227,4 @@ class TournamentFlowUiTest {
         } catch (ReflectiveOperationException exception) { throw new AssertionError(exception); }
     }
 }
+
