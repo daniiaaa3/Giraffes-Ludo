@@ -41,6 +41,7 @@ public class GameResultsView {
 
     private final StackPane root = new StackPane();
     private final Button mainMenuButton = new Button("Main Menu");
+    private final Button replayButton = Theme.secondary("Review match");
 
     /**
      * @param result the results of a completed game
@@ -89,9 +90,14 @@ public class GameResultsView {
         content.getChildren().add(rows);
         HBox.setHgrow(rows, Priority.ALWAYS);
 
+        replayButton.setId("review-completed-match");
+        replayButton.setVisible(false);
+        replayButton.setManaged(false);
+        HBox navigation = new HBox(12, replayButton, mainMenuButton);
+        navigation.setAlignment(Pos.CENTER);
         VBox card = new VBox(10, eyebrow, title, details, congratulations,
-                content, mainMenuButton);
-        VBox.setMargin(mainMenuButton, new Insets(8, 0, 0, 0));
+                content, navigation);
+        VBox.setMargin(navigation, new Insets(8, 0, 0, 0));
         card.setAlignment(Pos.CENTER);
         card.setPadding(new Insets(26, 36, 26, 36));
         card.setMaxSize(760, VBox.USE_PREF_SIZE);
@@ -210,6 +216,8 @@ public class GameResultsView {
     }
 
     /** @return the button that leads back to the main menu */
+    public Button getReplayButton() { return replayButton; }
+
     public Button getMainMenuButton() {
         return mainMenuButton;
     }

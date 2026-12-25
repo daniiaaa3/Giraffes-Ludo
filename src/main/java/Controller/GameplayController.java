@@ -8,6 +8,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.BiConsumer;
+import java.util.Objects;
+import java.util.Random;
+import Model.GigiOpponent;
+import Model.SoloMatch;
 
 import Model.BoostDiceCreator;
 import Model.GameDifficulty;
@@ -16,6 +21,7 @@ import Model.GameResult;
 import Model.GameSetup.PlayerEntry;
 import Model.GameSnapshot;
 import Model.GameState;
+import Model.MatchReview;
 import Model.MoveResult;
 import Model.Piece;
 import Model.QuestionDatabaseInitializer;
@@ -67,6 +73,145 @@ public class GameplayController {
     private final SurpriseEventHandler surpriseHandler;
 
     private QuestionDialog questionDialog;
+    private QuestionEngine questionEngine;
+    // Solo is opt-in. Ordinary games and all existing challenge/tournament
+    // controllers continue to use exactly their original human input path.
+    private SoloMatch soloMatch;
+    private GigiOpponent gigi;
+    private GigiTurnScheduler gigiScheduler;
+    private BiConsumer<String, String> gigiStatus;
+    private boolean soloSuspended;
+    private boolean soloDisposed;
+    private static final double GIGI_DELAY = 420;
+    private boolean gigiWasActive;
+
+    /**
+     * Enable an autonomous opponent for this two-player match.
+     * Attach the view to its scene and register completion/save callbacks first.
+     */
+    public void enableSolo(SoloMatch match, Random random,
+                           BiConsumer<String, String> status) {
+        if (soloMatch != null) throw new IllegalStateException("Solo already enabled.");
+        Objects.requireNonNull(match);
+        if (!gameState.getPlayers().equals(match.players())
+                || gameState.getDifficulty() != match.board()) {
+            throw new IllegalArgumentException("Solo configuration does not match the board.");
+        }
+        Objects.requireNonNull(random);
+        Objects.requireNonNull(status);
+        soloMatch = match;
+        gigi = new GigiOpponent(match.skill(), random);
+        gigiStatus = status;
+        gigiScheduler = new GigiTurnScheduler();
+        view.setComputerPlayer(match.opponent());
+        view.getRoot().sceneProperty().addListener((o, old, current) -> {
+            if (current == null && old != null) disposeSolo();
+            else if (current != null && !soloDisposed) refreshView();
+        });
+        refreshView();
+    }
+
+    /** Stop the pending decision while the leave confirmation is open. */
+    public void suspendSolo() {
+        if (soloMatch == null || soloDisposed) return;
+        soloSuspended = true;
+        gigiScheduler.cancel();
+    }
+
+    public void resumeSolo() {
+        if (soloMatch == null || soloDisposed) return;
+        soloSuspended = false;
+        refreshView();
+    }
+
+    /** Prevent callbacks from an abandoned match reaching a later screen. */
+    public void disposeSolo() {
+        if (soloMatch == null || soloDisposed) return;
+        soloDisposed = true;
+        gigiScheduler.close();
+    }
+
+    private boolean isComputerTurn() {
+        return soloMatch != null && soloMatch.isOpponent(gameState.getActivePlayer());
+    }
+
+    private boolean isComputerPlayer(PlayerEntry player) {
+        return soloMatch != null && soloMatch.isOpponent(player);
+    }
+
+    private boolean humanInputAllowed() {
+        return soloMatch == null || (!soloSuspended && !soloDisposed && !isComputerTurn());
+    }
+
+    private void gigiSay(String title, String detail) {
+        if (gigiStatus != null && !soloDisposed) gigiStatus.accept(title, detail);
+    }
+
+    /** Called only after the real rule engine/view have settled. */
+    private void updateSoloTurn() {
+        if (soloMatch == null || soloDisposed || soloSuspended) return;
+        if (gameState.isGameOver()) { gigiScheduler.cancel(); return; }
+        if (questionInProgress || diceRolling || view.isAnimating()) return;
+        gigiScheduler.cancel();
+        boolean botTurn = isComputerTurn();
+        if (!botTurn) {
+            if (gigiWasActive) gigiSay("Your turn", "Over to you. Choose your next move!");
+            gigiWasActive = false;
+            return;
+        }
+        if (!gigiWasActive) gigiSay("Gigi's turn", "Let's see what the dice bring.");
+        gigiWasActive = true;
+        if (!matchCanActNow() || view.getRoot().getScene() == null) return;
+        gigiScheduler.after(GIGI_DELAY, () -> {
+            if (soloDisposed || soloSuspended || !isComputerTurn() || !matchCanActNow()
+                    || view.getRoot().getScene() == null) return;
+            if (gameState.isAwaitingRoll()) {
+                gigiSay("Rolling the dice", "I'm ready!");
+                handleRoll();
+            } else {
+                GigiOpponent.Decision decision;
+                try {
+                    decision = gigi.chooseMove(gameState).orElseThrow();
+                } catch (RuntimeException error) {
+                    System.getLogger(GameplayController.class.getName()).log(
+                            System.Logger.Level.WARNING, "Gigi move evaluation failed", error);
+                    List<Piece> legal = gameState.getSelectablePieces();
+                    if (legal.isEmpty()) return;
+                    decision = new GigiOpponent.Decision(legal.get(0), "Taking an available legal move.");
+                }
+                gigiSay("Choosing a piece", decision.reason());
+                handlePieceSelection(decision.piece());
+            }
+        });
+    }
+    // Optional read-only recorder. All ordinary game rules and event
+    // observers remain independent of the archive.
+    private MatchReview.Recorder reviewRecorder;
+    private Consumer<MatchReview.Recording> reviewCompletion;
+
+    public void enableMatchReview(MatchReview.Recorder recorder,
+                                  Consumer<MatchReview.Recording> completion) {
+        if (reviewRecorder != null) throw new IllegalStateException("A review is already attached.");
+        reviewRecorder = Objects.requireNonNull(recorder);
+        reviewCompletion = Objects.requireNonNull(completion);
+    }
+
+    private void trace(Consumer<MatchReview.Recorder> action) {
+        if (reviewRecorder == null) return;
+        try {
+            action.accept(reviewRecorder);
+        } catch (RuntimeException error) {
+            // A review failure must never stop a match or change its rules.
+            reviewRecorder = null;
+            System.getLogger(GameplayController.class.getName()).log(
+                    System.Logger.Level.WARNING, "Match review recording stopped", error);
+        }
+    }
+
+    private void finishReview(GameResult result) {
+        trace(recorder -> reviewCompletion.accept(recorder.finish(result)));
+    }
+
     private QuestionObserver learningObserver;
     // Smart Turn Timer (Assignment 7, Bonus 4); null when the match has none.
     private TurnTimerController turnTimer;
@@ -155,12 +300,12 @@ public class GameplayController {
                 };
 
         view.getRollButton().setOnAction(
-                event -> handleRoll());
+                event -> { if (humanInputAllowed()) handleRoll(); });
         view.getSmartHintButton().setOnAction(
-                event -> handleSmartHint());
+                event -> { if (humanInputAllowed()) handleSmartHint(); });
 
         view.setOnPieceSelected(
-                this::handlePieceSelection);
+                piece -> { if (humanInputAllowed()) handlePieceSelection(piece); });
         view.setOnPieceHovered(
                 this::handleMovePreview);
 
@@ -254,6 +399,7 @@ private void handleSmartHint() {
             int seen = reportedTurns.getOrDefault(player, 0);
             reportedTurns.put(player, done);
             for (int i = seen; i < done; i++) {
+                trace(recorder -> recorder.turnCompleted(player));
                 fire(listener -> listener.onTurnCompleted(player));
             }
         }
@@ -294,7 +440,11 @@ private void handleSmartHint() {
      * landing effect in progress.
      */
     private boolean playerCanActNow() {
-        return !gameState.isGameOver()
+        return humanInputAllowed() && matchCanActNow();
+    }
+
+    private boolean matchCanActNow() {
+        return !soloDisposed && !gameState.isGameOver()
                 && !questionInProgress
                 && !diceRolling
                 && !view.isAnimating()
@@ -313,6 +463,7 @@ private void handleSmartHint() {
         view.showExtraRoll(false);
         view.showGameMessage("Time's up! " + player.name()
                 + "'s turn is over. It is " + next.name() + "'s turn");
+        trace(recorder -> recorder.timedOut(player));
         fire(listener -> listener.onTurnTimedOut(player));
         refreshView();
         fire(GameEventListener::onEffectsSettled);
@@ -340,8 +491,9 @@ private void handleSmartHint() {
             }
             saveHandler.save(gameState.createSnapshot());
             view.showGameMessage(
-                    "Game saved. Choose Continue Game in the main menu "
-                    + "to resume it later");
+                    soloMatch == null
+                    ? "Game saved. Choose Continue Game in the main menu to resume it later"
+                    : "Solo match saved. Open Play Against Gigi → Resume Solo Match later");
         } catch (IOException | RuntimeException error) {
             GameDialog.showError(ownerWindow(), "Game Not Saved",
                     "The game could not be saved: " + error.getMessage()
@@ -350,11 +502,12 @@ private void handleSmartHint() {
     }
 
     private boolean canSaveNow() {
-        return !questionInProgress && !diceRolling && !view.isAnimating()
+        return humanInputAllowed() && !questionInProgress && !diceRolling && !view.isAnimating()
                 && gameState.isSaveCheckpoint();
     }
 
     private void handleRoll() {
+        if (soloDisposed || soloSuspended || gameState.isGameOver()) return;
         if (questionInProgress || diceRolling || view.isAnimating()) {
             return;
         }
@@ -368,9 +521,11 @@ private void handleSmartHint() {
         int special = specialDiceCreator == null ? 0 : specialDiceCreator.roll();
         view.showExtraRoll(false);
         diceRolling = true;
+        if (soloMatch != null) view.getMainMenuButton().setDisable(true);
         view.setSaveEnabled(false);
         fire(listener -> listener.onDiceRolled(player, steps));
         view.animateDiceRoll(steps, special, () -> {
+            if (soloDisposed) return;
             diceRolling = false;
             boolean hasLegalMove;
             Outcome outcome;
@@ -383,6 +538,7 @@ private void handleSmartHint() {
                 outcome = gameState.recordAdvancedRoll(player, steps, special);
                 view.setDiceResult(steps, special);
             }
+            trace(recorder -> recorder.roll(player, new MatchReview.Dice(steps, special, false), outcome));
             handleRollOutcome(outcome, player, hasLegalMove, steps);
             refreshView();
             fire(GameEventListener::onEffectsSettled);
@@ -392,7 +548,7 @@ private void handleSmartHint() {
 
 
     private void handlePieceSelection(Piece piece) {
-
+        if (soloDisposed || soloSuspended || gameState.isGameOver()) return;
         if (questionInProgress
                 || view.isAnimating()
                 || !gameState.isAwaitingMove()
@@ -406,7 +562,7 @@ private void handleSmartHint() {
         PlayerEntry mover = gameState.getActivePlayer();
 
         pendingCaptureMessages.clear();
-
+        trace(recorder -> recorder.decision(mover, piece));
         MoveResult move =
                 gameState.movePieceForLanding(mover, piece);
 
@@ -430,6 +586,8 @@ private void handleSmartHint() {
         }
         Consumer<GameResult> handler = onGameOver;
         onGameOver = null;
+        if (gigiScheduler != null) gigiScheduler.cancel();
+        finishReview(gameState.getResult().orElseThrow());
         fire(GameEventListener::onGameOver);
         view.setSelectablePieces(List.of());
         view.setRollEnabled(false);
@@ -440,6 +598,8 @@ private void handleSmartHint() {
     private void lockLandingInput() {
 
         questionInProgress = true;
+        if (soloMatch != null) view.getMainMenuButton().setDisable(true);
+        view.setSaveEnabled(false);
 
         view.setSelectablePieces(List.of());
         view.setRollEnabled(false);
@@ -448,6 +608,7 @@ private void handleSmartHint() {
 
     /** A real movement may trigger another question or surprise (FR-3.7). */
     private void animateLanding(MoveResult move, PlayerEntry turnOwner, boolean directJump) {
+        trace(recorder -> recorder.movement(turnOwner, move));
         rememberCapture(move, ownerOf(move.piece()));
         Runnable afterMove = () -> checkLanding(move, turnOwner);
         if (directJump || move.fromProgress() == move.toProgress()) {
@@ -460,6 +621,7 @@ private void handleSmartHint() {
     }
 
     private void checkLanding(MoveResult move, PlayerEntry turnOwner) {
+        if (soloDisposed) return;
         Piece piece = move.piece();
         if (gameState.isGameOver() || !gameState.isResolvingLanding()
                 || move.fromProgress() == move.toProgress()
@@ -481,16 +643,44 @@ private void handleSmartHint() {
         }
     }
 
+    private QuestionEngine questionEngine() throws IOException {
+        if (questionEngine == null) {
+            Path dataFolder = Path.of(System.getProperty("user.home"), ".giraffes-ludo");
+            QuestionDatabaseStorage database = QuestionDatabaseInitializer.initializeForApplication(
+                    dataFolder.resolve("questions.db"), dataFolder.resolve("questions.properties"));
+            questionEngine = new QuestionEngine(new QuestionRepository(database));
+        }
+        return questionEngine;
+    }
+
     private void resolveQuestion(Piece piece, PlayerEntry turnOwner, QuestionDifficulty difficulty) {
+        if (soloDisposed) return;
         try {
+            if (isComputerPlayer(turnOwner)) {
+                // Use the same question bank and movement calculation, but do
+                // not publish a fabricated learning answer to the human observer.
+                var question = questionEngine().selectQuestion(difficulty);
+                QuestionResultEvent answer = new QuestionResultEvent(question, gigi.chooseAnswer(question));
+                trace(recorder -> recorder.question(turnOwner, answer));
+                String feedback = (answer.isCorrect() ? "Gigi answered correctly." : "Gigi made a mistake.")
+                        + " " + (answer.getMovementSteps() >= 0 ? "+" : "")
+                        + answer.getMovementSteps() + " steps.";
+                gigiSay("Quiz challenge", feedback);
+                view.showGameMessage(feedback);
+                fire(listener -> listener.onQuestionAnswered(turnOwner, answer.isCorrect()));
+                gigiScheduler.after(700, () -> {
+                    if (soloDisposed) return;
+                    try {
+                        MoveResult move = gameState.applyQuestionEffect(piece, answer.getMovementSteps());
+                        animateLanding(move, turnOwner, false);
+                    } catch (RuntimeException error) {
+                        recoverLanding(turnOwner, "Could not complete Gigi's question.");
+                    }
+                });
+                return;
+            }
             if (questionDialog == null) {
-                Path dataFolder = Path.of(System.getProperty("user.home"), ".giraffes-ludo");
-                QuestionDatabaseStorage database = QuestionDatabaseInitializer.initializeForApplication(
-                        dataFolder.resolve("questions.db"),
-                        dataFolder.resolve("questions.properties"));
-                QuestionRepository repository = new QuestionRepository(database);
-                QuestionEngine engine = new QuestionEngine(repository);
-                QuestionController questionController = new QuestionController(engine);
+                QuestionController questionController = new QuestionController(questionEngine());
                 if (learningObserver != null) questionController.addObserver(learningObserver);
                 questionDialog = new QuestionDialog(questionController);
             }
@@ -499,6 +689,7 @@ private void handleSmartHint() {
                 finishLanding(turnOwner);
                 return;
             }
+            trace(recorder -> recorder.question(turnOwner, result.get()));
             fire(listener -> listener.onQuestionAnswered(
                     turnOwner, result.get().isCorrect()));
             MoveResult move = gameState.applyQuestionEffect(piece, result.get().getMovementSteps());
@@ -509,6 +700,7 @@ private void handleSmartHint() {
     }
 
     private void resolveSurprise(Piece piece, PlayerEntry turnOwner) {
+        if (soloDisposed) return;
         if (gameState.isGameOver() || !gameState.isResolvingLanding()) {
             finishLanding(turnOwner);
             return;
@@ -518,12 +710,15 @@ private void handleSmartHint() {
             fire(listener -> listener.onSurpriseTriggered(turnOwner));
             String message = switch (event) {
                 case DIRECT_TO_FINISH -> "The piece goes directly to the finish!";
-                case MOVE_OPPONENT_BACKWARD -> "Choose an opponent and a piece. Roll Steps to move it backward.";
+                case MOVE_OPPONENT_BACKWARD -> isComputerPlayer(turnOwner)
+                        ? "Gigi will choose an opposing piece and roll Steps."
+                        : "Choose an opponent and a piece. Roll Steps to move it backward.";
                 case RETURN_TO_CASTLE -> "The piece returns to its castle.";
                 case MOVE_BACKWARD_THREE -> "The piece moves three steps backward.";
                 case SKIP_NEXT_TURN -> "You lose your next turn and any earned bonus roll.";
                 case ULTRABOOST_BONUS_TURN -> "You receive an immediate Steps + UltraBoost roll!";
             };
+            trace(recorder -> recorder.surprise(turnOwner, event, message));
             showSurprise(event, message);
             switch (event) {
                 case DIRECT_TO_FINISH -> animateLanding(surpriseHandler.applyDirectToFinish(piece), turnOwner, true);
@@ -556,6 +751,13 @@ private void handleSmartHint() {
             return;
         }
 
+        if (isComputerPlayer(turnOwner)) {
+            Piece target = gigi.chooseBackwardTarget(eligible).orElseThrow();
+            gigiSay("Surprise!", "Sending an opposing piece backward.");
+            rollOpponentBackward(turnOwner, target);
+            return;
+        }
+
         List<PlayerEntry> opponents = gameState.getPlayers().stream()
                 .filter(p -> eligible.stream()
                         .anyMatch(piece -> piece.getColor() == p.color()))
@@ -580,16 +782,20 @@ private void handleSmartHint() {
 
         Piece target = choices.get(
                 labels.indexOf(chooseRequired("Choose piece", labels)));
+        rollOpponentBackward(turnOwner, target);
+    }
 
+    private void rollOpponentBackward(PlayerEntry turnOwner, Piece target) {
         int steps = dice.roll();
-
         view.animateDiceRoll(steps, () -> {
-
             Platform.runLater(() -> {
-
+                if (soloDisposed) return;
                 try {
 
                     view.setDiceResult(steps);
+                    trace(recorder -> recorder.surpriseRoll(turnOwner,
+                            new MatchReview.Dice(steps, 0, false),
+                            "Opponent backward roll; " + ((steps + 1) / 2) + " steps back, subject to blocks."));
 
                     showSurprise(
                             "Steps: " + steps
@@ -629,12 +835,18 @@ private void handleSmartHint() {
         int ultraBoost = surpriseDiceCreator.roll();
         view.showExtraRoll(false);
         view.animateDiceRoll(steps, ultraBoost, () -> {
+            if (soloDisposed) return;
             try {
                 Outcome outcome = surpriseHandler.applyUltraBoostBonusTurn(turnOwner, steps, ultraBoost);
                 view.setUltraBoostSurpriseDiceResult(steps, ultraBoost);
+                trace(recorder -> recorder.surpriseRoll(turnOwner,
+                        new MatchReview.Dice(steps, ultraBoost, true),
+                        "UltraBoost surprise: " + outcome.name().replace('_', ' ').toLowerCase(java.util.Locale.ROOT)));
                 finishEffects(outcome);
                 if (outcome == Outcome.MOVE_REQUIRED) {
-                    view.showGameMessage("UltraBoost surprise! Choose a highlighted piece.");
+                    view.showGameMessage(isComputerPlayer(turnOwner)
+                            ? "UltraBoost surprise! Gigi is choosing a piece."
+                            : "UltraBoost surprise! Choose a highlighted piece.");
                 }
             } catch (RuntimeException error) {
                 recoverLanding(turnOwner, "Could not complete UltraBoost: " + error.getMessage());
@@ -649,18 +861,21 @@ private void handleSmartHint() {
     private void showSurprise(String message) {
 
         view.showGameMessage(message);
-
-        SurpriseDialog.show(message, ownerWindow());
+        if (isComputerTurn()) {
+            gigiSay("Surprise!", message);
+        } else {
+            SurpriseDialog.show(message, ownerWindow());
+        }
     }
     private void showSurprise(
             SurpriseEvent event,
             String message) {
 
-        SurpriseDialog.show(
-                event,
-                message,
-                ownerWindow());
-
+        if (isComputerTurn()) {
+            gigiSay("Surprise!", message);
+        } else {
+            SurpriseDialog.show(event, message, ownerWindow());
+        }
         view.showGameMessage(message);
     }
 
@@ -728,7 +943,9 @@ private void handleSmartHint() {
             }
         }
         if (outcome == Outcome.MOVE_REQUIRED && rolled == 6 && hasPieceInCastle(roller)) {
-            view.showGameMessage("You rolled a 6, so choose a piece to release or move");
+            view.showGameMessage(isComputerPlayer(roller)
+                    ? "Gigi rolled a 6 and is choosing a piece."
+                    : "You rolled a 6, so choose a piece to release or move");
             return;
         }
         handleOutcome(outcome);
@@ -753,8 +970,10 @@ private void handleSmartHint() {
     private void handleOutcome(Outcome outcome) {
         view.showExtraRoll(outcome == Outcome.BONUS_ROLL);
         switch (outcome) {
-            case MOVE_REQUIRED -> view.showGameMessage("Choose a highlighted piece to move");
-            case BONUS_ROLL -> view.showGameMessage("Extra roll! Roll the dice again");
+            case MOVE_REQUIRED -> view.showGameMessage(isComputerTurn()
+                    ? "Gigi is choosing a piece to move" : "Choose a highlighted piece to move");
+            case BONUS_ROLL -> view.showGameMessage(isComputerTurn()
+                    ? "Gigi earned an extra roll!" : "Extra roll! Roll the dice again");
             case TURN_PASSED -> view.showGameMessage(gameState.getActivePlayer().name() + "'s turn");
             case THIRD_SIX_FORFEIT -> view.showGameMessage("Three sixes in a row, so the turn is lost. " + gameState.getActivePlayer().name() + " plays next");
         }
@@ -767,23 +986,29 @@ private void refreshView() {
     view.setCurrentPlayer(
             gameState.getActivePlayer().name());
 
+    boolean humanCanPlay = humanInputAllowed();
     view.setSelectablePieces(
-            questionInProgress
+            questionInProgress || !humanCanPlay
             ? List.of()
             : gameState.getSelectablePieces());
 
     view.setRollEnabled(
-            !questionInProgress
+            humanCanPlay && !questionInProgress && !diceRolling
             && gameState.isAwaitingRoll());
 
     view.setSaveEnabled(saveHandler != null && canSaveNow());
     view.setSmartHintEnabled(
-            !questionInProgress
+            humanCanPlay && !questionInProgress
             && gameState.isAwaitingMove()
             && !gameState.isGameOver()
             && !gameState.getSelectablePieces().isEmpty());
 
     view.updateBoard(gameState);
+    if (soloMatch != null) {
+        view.getMainMenuButton().setDisable(questionInProgress || diceRolling || view.isAnimating());
+        view.getRollButton().setText(isComputerTurn() ? "Gigi plays" : "Roll Dice");
+        updateSoloTurn();
+    }
 }
 private void handleBoardCellSelection(BoardCell cell) {
 
@@ -812,6 +1037,7 @@ private void handleBoardCellSelection(BoardCell cell) {
 private void handleMovePreview(Piece piece) {
 
     if (piece == null
+            || !humanInputAllowed()
             || questionInProgress
             || view.isAnimating()
             || gameState.isGameOver()
