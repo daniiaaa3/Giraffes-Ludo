@@ -68,6 +68,8 @@ public class GameSetupView {
     };
 
     private final BorderPane root;
+    private final boolean teamBattle;
+    private final Label hint;
     private final ComboBox<String> turnTimerBox;
     private final ComboBox<Integer> playerCountBox;
     private final ComboBox<String> difficultyBox;
@@ -87,18 +89,29 @@ public class GameSetupView {
 
     /** Shared lobby for ordinary matches and tournament setup. */
     GameSetupView(boolean tournament, javafx.scene.Node extraOptions) {
+        this(tournament, extraOptions, false);
+    }
+
+    /** Team Battle uses the same cards, but always has four grouped seats. */
+    GameSetupView(boolean tournament, javafx.scene.Node extraOptions, boolean teamBattle) {
+        if (tournament && teamBattle) {
+            throw new IllegalArgumentException("Choose one match mode.");
+        }
+        this.teamBattle = teamBattle;
         nameFields = new ArrayList<>();
         colorGroups = new ArrayList<>();
         playerRows = new ArrayList<>();
 
         // The heading and player-count selector share one compact row.
-        Label eyebrow = new Label(tournament ? "LOCAL MULTIPLAYER  |  TOURNAMENT" : "LOCAL MULTIPLAYER  |  MATCH SETUP");
+        Label eyebrow = new Label(teamBattle ? "LOCAL MULTIPLAYER  |  2 VS 2"
+                : tournament ? "LOCAL MULTIPLAYER  |  TOURNAMENT" : "LOCAL MULTIPLAYER  |  MATCH SETUP");
         eyebrow.getStyleClass().add("setup-eyebrow");
 
-        Label title = new Label(tournament ? "TOURNAMENT" : "SET UP PLAYERS");
+        Label title = new Label(teamBattle ? "TEAM BATTLE" : tournament ? "TOURNAMENT" : "SET UP PLAYERS");
         title.getStyleClass().addAll("menu-title", "setup-title");
 
-        Label subtitle = new Label(tournament ? "Choose your championship lineup" : "Choose a name, color and optional avatar");
+        Label subtitle = new Label(teamBattle ? "Choose your teams and players"
+                : tournament ? "Choose your championship lineup" : "Choose a name, color and optional avatar");
         subtitle.getStyleClass().addAll("menu-subtitle", "setup-subtitle");
 
         VBox heading = new VBox(2, eyebrow, title, subtitle);
@@ -109,8 +122,15 @@ public class GameSetupView {
         countLabel.getStyleClass().add("setup-label");
 
         playerCountBox = new ComboBox<>();
-        playerCountBox.getItems().addAll(2, 3, 4);
-        playerCountBox.setValue(2);
+        if (teamBattle) {
+            playerCountBox.getItems().add(4);
+            playerCountBox.setValue(4);
+            playerCountBox.setDisable(true);
+            playerCountBox.setId("team-player-count");
+        } else {
+            playerCountBox.getItems().addAll(2, 3, 4);
+            playerCountBox.setValue(2);
+        }
         playerCountBox.setPrefWidth(115);
         playerCountBox.getStyleClass().add("setup-count");
         playerCountBox.setAccessibleText("Number of players");
@@ -125,6 +145,7 @@ public class GameSetupView {
         difficultyBox = new ComboBox<>();
         difficultyBox.getItems().addAll("Easy", "Medium", "Hard");
         difficultyBox.setValue("Easy");
+        if (teamBattle) difficultyBox.setId("team-difficulty-choice");
 
         difficultyBox.setPrefWidth(145);
         difficultyBox.getStyleClass().add("setup-count");
@@ -181,20 +202,28 @@ public class GameSetupView {
             VBox playerCard = createPlayerCard(i);
             playerRows.add(playerCard);
             playersSection.add(playerCard, i % 2, i / 2);
+            if (teamBattle) playerCard.setId("team-player-" + (i + 1));
             GridPane.setHgrow(playerCard, Priority.ALWAYS);
             GridPane.setFillWidth(playerCard, true);
         }
 
-        Label hint = new Label("Each player needs a unique name and color");
+        hint = new Label("Each player needs a unique name and color");
         hint.getStyleClass().add("setup-hint");
+        if (teamBattle) {
+            hint.setId("team-setup-feedback");
+            hint.setWrapText(true);
+            hint.setMinWidth(0);
+        }
 
         backButton = new Button("Back to Menu");
         backButton.getStyleClass().add("pg-btn-secondary");
         backButton.setMinSize(140, 42);
         installButtonHover(backButton);
 
-        startButton = new Button(tournament ? "Start Tournament" : "Start Game");
+        startButton = new Button(teamBattle ? "Start Team Battle"
+                : tournament ? "Start Tournament" : "Start Game");
         if (tournament) startButton.setId("start-tournament-button");
+        if (teamBattle) startButton.setId("start-team-battle-button");
         startButton.getStyleClass().add("pg-btn-primary");
         startButton.setMinSize(145, 42);
         startButton.setDefaultButton(true);
@@ -240,6 +269,14 @@ public class GameSetupView {
         root.setBottom(footerHolder);
         root.getStyleClass().add("menu-root");
         if (tournament) root.setId("tournament-setup");
+        if (teamBattle) {
+            root.setId("team-battle-setup");
+            // The columns are teams A and B. Start with four distinct colors,
+            // while still allowing players to exchange them before starting.
+            PlayerColor[] defaults = { PlayerColor.RED, PlayerColor.BLUE,
+                    PlayerColor.YELLOW, PlayerColor.GREEN };
+            for (int i = 0; i < MAX_PLAYERS; i++) selectTeamColor(i, defaults[i]);
+        }
 
         playerCountBox.setOnAction(event -> updateVisibleRows());
         updateVisibleRows();
@@ -269,7 +306,9 @@ public class GameSetupView {
         numberBadge.setPrefSize(28, 28);
         numberBadge.setMaxSize(28, 28);
 
-        Label playerTitle = new Label("Player " + (index + 1));
+        Label playerTitle = new Label(teamBattle
+                ? (index % 2 == 0 ? "Team A" : "Team B")
+                : "Player " + (index + 1));
         playerTitle.getStyleClass().add("player-title");
 
         Label colorStatus = new Label("Choose a color");
@@ -287,6 +326,7 @@ public class GameSetupView {
         nameField.setMaxWidth(Double.MAX_VALUE);
         nameField.getStyleClass().add("setup-name");
         nameField.setAccessibleText("Player " + (index + 1) + " name");
+        if (teamBattle) nameField.setId("team-player-" + (index + 1) + "-name");
         nameFields.add(nameField);
 
         // Each seat starts with its own default animal. No account is required.
@@ -298,6 +338,7 @@ public class GameSetupView {
         avatarButton.setMinWidth(Region.USE_PREF_SIZE);
         avatarButton.setTooltip(new Tooltip("Change animal avatar (" + defaultAvatar.displayName() + ")"));
         avatarButton.setAccessibleText("Change avatar for Player " + (index + 1));
+        if (teamBattle) avatarButton.setId("team-player-" + (index + 1) + "-avatar");
         avatarButton.setOnAction(event -> AvatarImages.choose(
                 avatarButton.getScene().getWindow(), selectedAvatars.get(index))
                 .ifPresent(avatar -> {
@@ -339,6 +380,8 @@ public class GameSetupView {
         PlayerColor[] colors = PlayerColor.values();
         for (int j = 0; j < colors.length; j++) {
             ToggleButton colorTile = createColorTile(colors[j], colorGroup);
+            if (teamBattle) colorTile.setId("team-player-" + (index + 1)
+                    + "-color-" + colors[j].name().toLowerCase(java.util.Locale.ROOT));
             colorGrid.add(colorTile, j % 2, j / 2);
             GridPane.setHgrow(colorTile, Priority.ALWAYS);
             GridPane.setFillWidth(colorTile, true);
@@ -440,11 +483,11 @@ public class GameSetupView {
      * @param tile the color tile selected by the user
      */
     private void playColorSelectionAnimation(ToggleButton tile) {
-        ScaleTransition pop = new ScaleTransition(Duration.millis(95), tile);
+        ScaleTransition pop = new ScaleTransition(animationDuration(95), tile);
         pop.setToX(1.045);
         pop.setToY(1.045);
 
-        ScaleTransition settle = new ScaleTransition(Duration.millis(150), tile);
+        ScaleTransition settle = new ScaleTransition(animationDuration(150), tile);
         settle.setToX(1.0);
         settle.setToY(1.0);
 
@@ -469,7 +512,7 @@ public class GameSetupView {
      */
     private void animateButton(Button button, double scale) {
         ScaleTransition transition = new ScaleTransition(
-                Duration.millis(135), button);
+                animationDuration(135), button);
         transition.setToX(scale);
         transition.setToY(scale);
         transition.play();
@@ -482,12 +525,12 @@ public class GameSetupView {
      */
     private void playEntranceAnimation(VBox card) {
         FadeTransition fade = new FadeTransition(
-                Duration.millis(330), card);
+                animationDuration(330), card);
         fade.setFromValue(0);
         fade.setToValue(1);
 
         TranslateTransition slide = new TranslateTransition(
-                Duration.millis(330), card);
+                animationDuration(330), card);
         slide.setFromY(10);
         slide.setToY(0);
 
@@ -509,7 +552,7 @@ public class GameSetupView {
 
             if (active && !wasManaged) {
                 FadeTransition reveal = new FadeTransition(
-                        Duration.millis(230), playerCard);
+                        animationDuration(230), playerCard);
                 reveal.setFromValue(0);
                 reveal.setToValue(1);
                 reveal.play();
@@ -558,6 +601,7 @@ public class GameSetupView {
      * @return chosen number of players, or 2 when no value is selected
      */
     public int getPlayerCount() {
+        if (teamBattle) return MAX_PLAYERS;
         Integer count = playerCountBox.getValue();
         return count == null ? 2 : count;
     }
@@ -606,6 +650,25 @@ public class GameSetupView {
         return selectedAvatars.get(index);
     }
 
+    /** The Team Battle wrapper uses the pinned footer for validation feedback. */
+    void showTeamFeedback(String message) {
+        if (!teamBattle) throw new IllegalStateException("Not a Team Battle lobby.");
+        boolean error = message != null && !message.isBlank();
+        hint.setText(error ? message : "Each player needs a unique name and color");
+        hint.setStyle(error ? "-fx-font-weight:bold;" : "");
+    }
+
+    private void selectTeamColor(int index, PlayerColor color) {
+        ToggleGroup group = colorGroups.get(index);
+        group.getToggles().stream()
+                .filter(toggle -> color.equals(toggle.getUserData()))
+                .findFirst().ifPresent(group::selectToggle);
+    }
+
+    private Duration animationDuration(double millis) {
+        return teamBattle ? Motion.ms(millis) : Duration.millis(millis);
+    }
+
     /**
      * @return Start Game button wired by GameSetupController
      */
@@ -620,4 +683,3 @@ public class GameSetupView {
         return backButton;
     }
 }
-
