@@ -34,6 +34,8 @@ public class GameState {
     private final CastleReleaseRules castleRules;
     private final TurnManager turnManager;
     private final TurnRollRules rules;
+    // Null for all existing game modes. Only the team factory supplies rules.
+    private final TeamBattleRules teamBattleRules;
 
     private final Map<PlayerColor, List<Piece>> pieces =
             new EnumMap<>(PlayerColor.class);
@@ -100,6 +102,37 @@ public class GameState {
                 new TurnManager(players, random), ProtectedSquares.none());
     }
 
+    /**
+     * Internal Team Battle factory. Not exposed by the UI until team turn
+     * rotation and team victory are integrated in the following stages.
+     */
+    static GameState forTeamBattle(TeamBattleRules teams,
+            Random random, GameDifficulty difficulty) {
+        if (teams == null || difficulty == null) {
+            throw new IllegalArgumentException("Teams and difficulty are required.");
+        }
+        EasyBoard board = new EasyBoard();
+        GameBoardTopology topology = difficulty == GameDifficulty.EASY
+                ? createEasyTopology(board) : new GameBoardTopology(difficulty);
+        return new GameState(board, topology,
+                new TurnManager(teams.getTurnOrder(), random),
+                ProtectedSquares.none(), teams);
+    }
+
+    /** True when the colors belong to different sides of this match. */
+    public boolean areOpponents(PlayerColor first, PlayerColor second) {
+        if (first == null || second == null) {
+            throw new IllegalArgumentException("Player colors are required.");
+        }
+        if (first == second) return false;
+        if (teamBattleRules == null) return true;
+        PlayerEntry a = getPlayers().stream()
+                .filter(p -> p.color() == first).findFirst().orElseThrow();
+        PlayerEntry b = getPlayers().stream()
+                .filter(p -> p.color() == second).findFirst().orElseThrow();
+        return teamBattleRules.canCapture(a, b);
+    }
+
     private static GameBoardTopology createEasyTopology(EasyBoard board) {
         if (board == null) {
             throw new IllegalArgumentException(
@@ -110,6 +143,12 @@ public class GameState {
 
     private GameState(EasyBoard board, GameBoardTopology topology,
             TurnManager turnManager, ProtectedSquares additionalProtection) {
+        this(board, topology, turnManager, additionalProtection, null);
+    }
+
+    private GameState(EasyBoard board, GameBoardTopology topology,
+            TurnManager turnManager, ProtectedSquares additionalProtection,
+            TeamBattleRules teamBattleRules) {
         if (board == null || topology == null || turnManager == null
                 || additionalProtection == null) {
             throw new IllegalArgumentException(
@@ -121,6 +160,7 @@ public class GameState {
         this.castleRules = new CastleReleaseRules(board);
         this.turnManager = turnManager;
         this.rules = new TurnRollRules(turnManager);
+        this.teamBattleRules = teamBattleRules;
         this.additionalProtection = additionalProtection;
         this.ranking = new RankingTracker(turnManager.getPlayers());
         this.clock = new GameClock(timeSource);
@@ -373,7 +413,8 @@ public class GameState {
      * @return true when {@link #createSnapshot()} is allowed
      */
     public boolean isSaveCheckpoint() {
-        return !isGameOver() && rules.isAwaitingRoll();
+        // The ordinary save format does not yet encode team membership.
+        return teamBattleRules == null && !isGameOver() && rules.isAwaitingRoll();
     }
 
     /**
@@ -1172,7 +1213,7 @@ boolean isLegalWithDice(
         for (Map.Entry<PlayerColor, List<Piece>> entry
                 : pieces.entrySet()) {
 
-            if (entry.getKey() == moverColor) {
+            if (!areOpponents(moverColor, entry.getKey())) {
                 continue;
             }
 
@@ -1409,3 +1450,4 @@ boolean isLegalWithDice(
         return rules.completeLandingResolution(player);
     }
 }
+

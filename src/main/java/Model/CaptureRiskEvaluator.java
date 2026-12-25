@@ -1,4 +1,3 @@
-
 package Model;
 
 import java.util.ArrayList;
@@ -67,12 +66,12 @@ final class CaptureRiskEvaluator {
 
         for (PlayerEntry opponent : game.getPlayers()) {
 
-            if (opponent.color() == color) {
+            if (!game.areOpponents(opponent.color(), color)) {
                 continue;
             }
 
             long targets = positions.stream()
-                    .filter(p -> p.owner() != opponent.color())
+                    .filter(p -> game.areOpponents(opponent.color(), p.owner()))
                     .filter(p -> p.cell().equals(landing))
                     .count();
 
@@ -178,3 +177,4 @@ final class CaptureRiskEvaluator {
         return !hasFullMove && partialCapture;
     }
 }
+
