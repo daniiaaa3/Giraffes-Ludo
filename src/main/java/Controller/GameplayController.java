@@ -36,6 +36,9 @@ import Model.TurnRollRules.Outcome;
 import Model.UltraBoostDiceCreator;
 import Model.SmartMoveAdvisor;
 import Model.MoveRecommendation;
+import Model.MovePathPreview;
+import Model.BoardGuide;
+import Model.EasyBoard.BoardCell;
 
 import View.GameDialog;
 import View.GameplayView;
@@ -158,6 +161,12 @@ public class GameplayController {
 
         view.setOnPieceSelected(
                 this::handlePieceSelection);
+        view.setOnPieceHovered(
+                this::handleMovePreview);
+
+        view.setOnBoardCellSelected(
+                this::handleBoardCellSelection);
+
         view.getSaveGameButton().setOnAction(
                 event -> handleSaveGame());
 
@@ -205,6 +214,7 @@ private void handleSmartHint() {
 
     MoveRecommendation hint =
             recommendation.orElseThrow();
+    view.clearMovePreview();
     view.showRecommendedPiece(gameState, hint.piece());
 
     view.showGameMessage(
@@ -379,15 +389,29 @@ private void handleSmartHint() {
         });
     }
 
+
+
     private void handlePieceSelection(Piece piece) {
-        if (questionInProgress || view.isAnimating() || !gameState.isAwaitingMove()
+
+        if (questionInProgress
+                || view.isAnimating()
+                || !gameState.isAwaitingMove()
                 || !gameState.getSelectablePieces().contains(piece)) {
+
             return;
         }
+
+        view.clearMovePreview();
+
         PlayerEntry mover = gameState.getActivePlayer();
+
         pendingCaptureMessages.clear();
-        MoveResult move = gameState.movePieceForLanding(mover, piece);
+
+        MoveResult move =
+                gameState.movePieceForLanding(mover, piece);
+
         lockLandingInput();
+
         animateLanding(move, mover, false);
     }
 
@@ -761,5 +785,42 @@ private void refreshView() {
 
     view.updateBoard(gameState);
 }
+private void handleBoardCellSelection(BoardCell cell) {
 
+    if (questionInProgress
+            || view.isAnimating()
+            || gameState.isGameOver()) {
+
+        view.hideBoardGuide();
+
+        return;
+    }
+
+    var info = BoardGuide.describe(gameState, cell);
+
+    if (info.isPresent()) {
+
+        view.showBoardGuide(
+                cell, info.orElseThrow());
+
+    } else {
+
+        view.hideBoardGuide();
+    }
+}
+
+private void handleMovePreview(Piece piece) {
+
+    if (piece == null
+            || questionInProgress
+            || view.isAnimating()
+            || gameState.isGameOver()
+            || !gameState.isAwaitingMove()) {
+
+        return;
+    }
+
+    MovePathPreview.forPiece(gameState, piece)
+            .ifPresent(view::showMovePreview);
+}
 }
