@@ -23,6 +23,8 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
+import Model.MovePathPreview;
+import javafx.animation.PauseTransition;
 /**
  * Main gameplay screen for Educational Ludo.
  *
@@ -60,6 +62,12 @@ public class GameplayView {
     private final GameDifficulty difficulty;
     private int elapsedSeconds = 0;
     private final Timeline timer;
+    private final MovePreviewLayer movePreviewLayer;
+
+    private final PauseTransition movePreviewDelay =
+            new PauseTransition(Duration.millis(350));
+
+
     /** One player card in the roster. */
     private static final class RosterRow {
         final PlayerEntry player;
@@ -133,6 +141,7 @@ public class GameplayView {
         rosterPanel.setMinWidth(210);
         rosterPanel.setPrefWidth(210);
         rosterPanel.setMaxWidth(210);
+
         // ------------------------------------------- center: board
         if (state == null || state.getDifficulty() == GameDifficulty.EASY) {
             easyBoardView = new EasyBoardView();
@@ -143,6 +152,13 @@ public class GameplayView {
             easyBoardView = null;
             boardView = advancedBoardView;
         }
+        movePreviewLayer = new MovePreviewLayer(
+                BOARD_SIZE_PIXELS,
+                difficulty.getBoardSize());
+
+        boardView.getChildren().add(movePreviewLayer);
+
+
         StackPane boardViewport = new StackPane();
         boardViewport.setMinSize(0, 0);
         boardViewport.setAlignment(Pos.CENTER);
@@ -430,9 +446,15 @@ public class GameplayView {
      * **@param** pieces the legal pieces
      */
     public void setSelectablePieces(List<Piece> pieces) {
+
+        clearMovePreview();
+
         if (advancedBoardView == null) {
+
             easyBoardView.setSelectablePieces(pieces);
+
         } else {
+
             advancedBoardView.setSelectablePieces(pieces);
         }
     }
@@ -568,5 +590,42 @@ public void showRecommendedPiece(
             rosterRows.add(new RosterRow(player, card, turnTag, hex, avatar));
             rosterBox.getChildren().add(card);
         }
+    }
+    public void setOnPieceHovered(Consumer<Piece> handler) {
+
+        Consumer<Piece> delayedHandler = piece -> {
+
+            clearMovePreview();
+
+            if (piece != null) {
+
+                movePreviewDelay.setOnFinished(
+                        event -> handler.accept(piece));
+
+                movePreviewDelay.playFromStart();
+            }
+        };
+
+        if (advancedBoardView == null) {
+
+            easyBoardView.setOnPieceHovered(delayedHandler);
+
+        } else {
+
+            advancedBoardView.setOnPieceHovered(delayedHandler);
+        }
+    }
+
+    public void showMovePreview(MovePathPreview preview) {
+
+        movePreviewLayer.show(preview);
+    }
+
+    public void clearMovePreview() {
+
+        movePreviewDelay.stop();
+        movePreviewDelay.setOnFinished(null);
+
+        movePreviewLayer.clear();
     }
 }

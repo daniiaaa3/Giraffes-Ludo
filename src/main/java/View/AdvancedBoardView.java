@@ -76,6 +76,7 @@ public final class AdvancedBoardView extends StackPane {
     private boolean animating;
     private GameState lastState;
     private Piece recommendedPiece;
+    private Consumer<Piece> onPieceHovered;
 
     public AdvancedBoardView(GameState state) {
         if (state == null || state.getDifficulty() == GameDifficulty.EASY) {
@@ -540,10 +541,25 @@ public final class AdvancedBoardView extends StackPane {
                         graphic.setAccessibleText(
                                 "Recommended piece " + (piece.getId() + 1));
                     }
-                    graphic.setOnMouseEntered(event ->
-                            animateSelectablePiece(graphic, 1.14));
-                    graphic.setOnMouseExited(event ->
-                            animateSelectablePiece(graphic, 1.0));
+                    graphic.setOnMouseEntered(event -> {
+
+                        animateSelectablePiece(graphic, 1.14);
+
+                        if (!animating && onPieceHovered != null) {
+
+                            onPieceHovered.accept(piece);
+                        }
+                    });
+
+                    graphic.setOnMouseExited(event -> {
+
+                        animateSelectablePiece(graphic, 1.0);
+
+                        if (onPieceHovered != null) {
+
+                            onPieceHovered.accept(null);
+                        }
+                    });
                     graphic.setOnMouseClicked(event -> {
                         if (!animating && onPieceSelected != null) {
                             onPieceSelected.accept(piece);
@@ -672,5 +688,9 @@ public final class AdvancedBoardView extends StackPane {
 
     private double centerY(BoardCell cell) {
         return (cell.row() + 0.5) * cellSize;
+    }
+    public void setOnPieceHovered(Consumer<Piece> handler) {
+
+        onPieceHovered = handler;
     }
 }
