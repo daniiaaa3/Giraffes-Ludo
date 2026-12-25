@@ -1,5 +1,7 @@
 package View;
 
+import Model.GameTheme;
+
 import Model.*;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
@@ -30,13 +32,28 @@ import java.util.function.Consumer;
 
 /** Learning dashboard and untimed practice, using the project's pink/plum visual language. */
 public final class LearningLabView {
-    private static final String INK="#512B45", MUTED="#795C6D", ACCENT="#A54876", BG="#FDF3F8",
-            GREEN="#287D53", RED="#A23F4B";
+    private static final String INK="-edu-512b45", MUTED="-edu-795c6d", ACCENT="-edu-a54876", BG="-edu-fdf3f8",
+            GREEN="-edu-287d53", RED="-edu-a23f4b";
     private final BorderPane root=new BorderPane();
-    private static final String CARD="-fx-background-color:white;-fx-background-radius:16;"
-            +"-fx-border-color:#EDD9E4;-fx-border-radius:16;-fx-effect:dropshadow(gaussian,rgba(113,54,88,0.08),12,0.12,0,3);";
+    private static final String CARD="-fx-background-color:-edu-ffffff;-fx-background-radius:16;"
+            +"-fx-border-color:-edu-edd9e4;-fx-border-radius:16;-fx-effect:dropshadow(gaussian,rgba(113,54,88,0.08),12,0.12,0,3);";
 
-    public LearningLabView(){root.setStyle("-fx-background-color:"+BG+";");root.setPadding(new Insets(16,22,16,22));}
+    private final GameTheme educationTheme;
+
+    public LearningLabView() {
+        this(GameTheme.CLASSIC_PASTEL);
+    }
+
+    public LearningLabView(GameTheme theme) {
+        educationTheme = java.util.Objects.requireNonNull(theme);
+        root.setStyle("-fx-background-color:" + BG + ";");
+        root.setPadding(new Insets(16,22,16,22));
+        root.getStyleClass().add("education-theme-root");
+        if (theme == GameTheme.MIDNIGHT) {
+            root.getStyleClass().add("education-midnight");
+        }
+        GameThemeStyler.apply(root, theme);
+    }
     public Parent getRoot(){return root;}
 
     public void showDashboard(List<String> names,String player,LearningProfile profile,String status,
@@ -63,8 +80,8 @@ public final class LearningLabView {
         bySource.setWrapText(true);
         accuracy.getChildren().add(bySource);
         HBox metrics=new HBox(11,accuracy,
-                metric("Questions covered",profile.covered()+" / "+profile.bank().size(),"Current question bank","#397AAE"),
-                metric("Needs review",String.valueOf(profile.needsReview()),"Questions last answered incorrectly","#AD7240"));
+                metric("Questions covered",profile.covered()+" / "+profile.bank().size(),"Current question bank","-edu-397aae"),
+                metric("Needs review",String.valueOf(profile.needsReview()),"Questions last answered incorrectly","-edu-ad7240"));
         metrics.setAlignment(Pos.CENTER);for(var n:metrics.getChildren())HBox.setHgrow(n,Priority.ALWAYS);
         body.getChildren().add(metrics);
 
@@ -176,7 +193,7 @@ public final class LearningLabView {
             saved.setVisibleRowCount(7);
             styleEntryField(saved);
             // A white base keeps the drop-down arrow in the same visual family.
-            saved.setStyle(saved.getStyle()+"-fx-base:#FFFFFF;");
+            saved.setStyle(saved.getStyle()+"-fx-base:-edu-ffffff;");
             Button resume=button("Open saved progress",false,()->open.accept(saved.getValue()));
             resume.setMaxWidth(Double.MAX_VALUE);
             resume.setMinHeight(44);
@@ -240,8 +257,8 @@ public final class LearningLabView {
         option.setMinWidth(0);
         option.setMaxWidth(Double.MAX_VALUE);
         option.setPadding(new Insets(19));
-        option.setStyle("-fx-background-color:#FFF8FB;-fx-background-radius:14;"
-                +"-fx-border-color:#EED8E3;-fx-border-radius:14;");
+        option.setStyle("-fx-background-color:-edu-fff8fb;-fx-background-radius:14;"
+                +"-fx-border-color:-edu-eed8e3;-fx-border-radius:14;");
         return option;
     }
 
@@ -258,8 +275,8 @@ public final class LearningLabView {
         field.setPrefHeight(44);
         field.setMinHeight(44);
         field.setStyle("-fx-font-size:14px;-fx-text-fill:"+INK+";-fx-prompt-text-fill:"+MUTED+";"
-                +"-fx-background-color:#FFFFFF;-fx-background-radius:10;-fx-border-radius:10;"
-                +"-fx-border-color:#E7C5D5;-fx-border-width:1;-fx-padding:5 10;");
+                +"-fx-background-color:-edu-ffffff;-fx-background-radius:10;-fx-border-radius:10;"
+                +"-fx-border-color:-edu-e7c5d5;-fx-border-width:1;-fx-padding:5 10;");
     }
 
     public void showQuestion(PracticeSession session,Consumer<Integer> submit,Runnable dashboard,Runnable back){
@@ -290,8 +307,8 @@ public final class LearningLabView {
             String tag=correct?"✓":selected?"×":String.valueOf((char)('A'+i));
             String fg=correct?GREEN:selected?RED:INK;
             row.setStyle("-fx-background-radius:10;-fx-border-radius:10;-fx-border-width:1;-fx-background-color:"+
-                    (correct?"#EAF6EE":selected?"#FDECF0":"#FFF9FC")+";-fx-border-color:"+
-                    (correct?"#A9D8BB":selected?"#F0B6C1":"#EEDCE5")+";");
+                    (correct?"-edu-eaf6ee":selected?"-edu-fdecf0":"-edu-fff9fc")+";-fx-border-color:"+
+                    (correct?"-edu-a9d8bb":selected?"-edu-f0b6c1":"-edu-eedce5")+";");
             Label letter=label(tag,15,fg,true);letter.setMinWidth(23);
             Label answer=label(q.getAnswers().get(originalIndex),14,fg,correct||selected);answer.setWrapText(true);answer.setMaxWidth(Double.MAX_VALUE);
             HBox.setHgrow(answer,Priority.ALWAYS);
@@ -328,8 +345,14 @@ public final class LearningLabView {
         cloud.setMouseTransparent(true);
         cloud.setStrokeLineJoin(StrokeLineJoin.ROUND);
         cloud.setStrokeWidth(1.4);
-        cloud.setFill(Color.web(correct?"#F1FAF4":"#FFF5FA"));
-        cloud.setStroke(Color.web(correct?"#B0D7BF":"#DDA9C5"));
+        cloud.setFill(Color.web(correct
+                ? (educationTheme == GameTheme.MIDNIGHT ? "#223E35" : "#F1FAF4")
+                : (educationTheme == GameTheme.CLASSIC_PASTEL
+                    ? "#FFF5FA" : GameThemePalette.of(educationTheme).softSurface())));
+        cloud.setStroke(Color.web(correct
+                ? "#B0D7BF"
+                : (educationTheme == GameTheme.CLASSIC_PASTEL
+                    ? "#DDA9C5" : GameThemePalette.of(educationTheme).border())));
         StackPane dialogue=new StackPane(cloud,words);
         dialogue.setMinWidth(0);
         dialogue.setMinHeight(90);
@@ -525,16 +548,16 @@ public final class LearningLabView {
         p.setMinHeight(14);p.setPrefHeight(14);p.setMaxHeight(14);
         return p;
     }
-    private static Label warning(String message){Label l=label(message,13,"#945B2D",true);l.setWrapText(true);l.setMaxWidth(Double.MAX_VALUE);l.setPadding(new Insets(10));l.setStyle(l.getStyle()+"-fx-background-color:#FFF1D9;-fx-background-radius:9;");return l;}
-    private static String levelColor(QuestionDifficulty d){return switch(d){case EASY->"#287D53";case MEDIUM->"#9D691D";case HARD->"#A23F4B";};}
-    private static String levelBackground(QuestionDifficulty d){return switch(d){case EASY->"#E6F4E9";case MEDIUM->"#FFF1D2";case HARD->"#FBE3E8";};}
+    private static Label warning(String message){Label l=label(message,13,"-edu-945b2d",true);l.setWrapText(true);l.setMaxWidth(Double.MAX_VALUE);l.setPadding(new Insets(10));l.setStyle(l.getStyle()+"-fx-background-color:-edu-fff1d9;-fx-background-radius:9;");return l;}
+    private static String levelColor(QuestionDifficulty d){return switch(d){case EASY->"-edu-287d53";case MEDIUM->"-edu-9d691d";case HARD->"-edu-a23f4b";};}
+    private static String levelBackground(QuestionDifficulty d){return switch(d){case EASY->"-edu-e6f4e9";case MEDIUM->"-edu-fff1d2";case HARD->"-edu-fbe3e8";};}
     private static Region spring(){Region r=new Region();HBox.setHgrow(r,Priority.ALWAYS);return r;}
     private static Label label(String text,int size,String color,boolean bold){Label l=new Label(text);l.setStyle("-fx-font-size:"+size+"px;-fx-text-fill:"+color+";-fx-font-weight:"+(bold?"bold":"normal")+";");return l;}
     private static Button button(String title,boolean primary,Runnable action){
         Button b=new Button(title);b.setOnAction(e->action.run());b.setMinHeight(primary?44:38);
         b.setStyle("-fx-font-size:14px;-fx-font-weight:bold;-fx-cursor:hand;-fx-background-radius:10;-fx-border-radius:10;-fx-padding:9 14;"
-                +"-fx-background-color:"+(primary?"linear-gradient(to bottom,#FBC1D7,#E995B7)":"#FFFFFF")+";"
-                +"-fx-text-fill:"+(primary?"#4E2340":INK)+";-fx-border-color:"+(primary?"#C96491":"#E7C5D5")+";");
+                +"-fx-background-color:"+(primary?"linear-gradient(to bottom,-edu-fbc1d7,-edu-e995b7)":"-edu-ffffff")+";"
+                +"-fx-text-fill:"+(primary?"-edu-4e2340":INK)+";-fx-border-color:"+(primary?"-edu-c96491":"-edu-e7c5d5")+";");
         UiEffects.interactive(b);return b;
     }
 }

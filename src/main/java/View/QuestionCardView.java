@@ -29,11 +29,22 @@ public final class QuestionCardView extends VBox {
     }
 
     public QuestionCardView(Question question) {
+        this(question, PopupTheme.classic());
+    }
+
+    public QuestionCardView(
+            Question question, PopupTheme colors) {
 
         Objects.requireNonNull(question);
 
-        CardDesign design =
+        CardDesign original =
                 designFor(question.getDifficulty());
+
+        CardDesign design = new CardDesign(
+                colors.semanticAccent(original.accent()),
+                colors.semanticBackground(original.background()),
+                original.symbol(),
+                original.steps());
 
         setId("question-card");
 
@@ -74,7 +85,7 @@ public final class QuestionCardView extends VBox {
 
         symbol.setStyle(
                 symbol.getStyle()
-                + "-fx-background-color: #FFFFFF;"
+                + "-fx-background-color: " + colors.surface("#FFFFFF") + ";"
                 + "-fx-background-radius: 50;"
                 + "-fx-border-color: "
                 + design.accent() + ";"
@@ -83,7 +94,7 @@ public final class QuestionCardView extends VBox {
         Label title = createLabel(
                 "Question Time!",
                 23,
-                "#592A42");
+                colors.text("#592A42"));
 
         Label difficulty = createLabel(
                 question.getDifficulty().name()
@@ -98,7 +109,7 @@ public final class QuestionCardView extends VBox {
         Label questionText = createLabel(
                 question.getText(),
                 17,
-                "#592A42");
+                colors.text("#592A42"));
 
         questionText.setId("question-card-text");
 

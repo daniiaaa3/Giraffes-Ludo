@@ -32,10 +32,10 @@ import Model.SurpriseEvent;
  */
 public final class SurpriseDialog {
 
-    private static final String INK = "#592A42";
-    private static final String MUTED = "#906B7D";
-    private static final String PINK = "#B47794";
-    private static final String BORDER = "#F3D5E2";
+	private static final String INK = "-surprise-ink";
+	private static final String MUTED = "-surprise-muted";
+	private static final String PINK = "-surprise-accent";
+    private static final String BORDER = "-surprise-border";
 
     private SurpriseDialog() {
     }
@@ -66,7 +66,8 @@ public static void show(
             "Revealing your surprise...");
 
     SurpriseCardView card =
-            new SurpriseCardView(event, message);
+            new SurpriseCardView(
+                    event, message, PopupTheme.from(owner));
 
     VBox content = new VBox(
             16,
@@ -167,7 +168,7 @@ public static void show(
         messageCard.setMaxWidth(Double.MAX_VALUE);
 
         messageCard.setStyle(
-                "-fx-background-color: #FFF3F8;"
+                "-fx-background-color: -surprise-message;"
                 + "-fx-background-radius: 16;"
                 + "-fx-border-color: " + BORDER + ";"
                 + "-fx-border-radius: 16;");
@@ -241,8 +242,8 @@ public static void show(
 
         choice.setStyle(
                 "-fx-font-size: 15px;"
-                + "-fx-accent: #F3B4CF;"
-                + "-fx-focus-color: #B76B91;"
+                + "-fx-accent: -surprise-focus;"
+                + "-fx-focus-color: -surprise-focus;"
                 + "-fx-faint-focus-color: transparent;");
 
         VBox content = new VBox(
@@ -324,8 +325,22 @@ public static void show(
                         .getResource("/styles/game.css")
                         .toExternalForm());
 
+        GameThemeStyler.apply(
+                pane, GameThemeStyler.themeOf(owner));
+
+        PopupTheme colors = PopupTheme.from(owner);
+
         pane.setStyle(
-                "-fx-background-color: #FFFFFF;"
+                pane.getStyle()
+                + "-surprise-ink: " + colors.text("#592A42") + ";"
+                + "-surprise-muted: " + colors.muted("#906B7D") + ";"
+                + "-surprise-accent: " + colors.muted("#B47794") + ";"
+                + "-surprise-border: " + colors.border("#F3D5E2") + ";"
+                + "-surprise-message: " + colors.soft("#FFF3F8") + ";"
+                + "-surprise-badge: " + colors.soft("#FCE7F0") + ";"
+                + "-surprise-focus: " + colors.primary("#B76B91") + ";"
+                + "-fx-background-color: "
+                + colors.surface("#FFFFFF") + ";"
                 + "-fx-background-radius: 24;"
                 + "-fx-border-color: " + BORDER + ";"
                 + "-fx-border-radius: 24;"
@@ -385,7 +400,7 @@ public static void show(
 
         symbol.setStyle(
                 "-fx-font-size: 36px;"
-                + "-fx-background-color: #FCE7F0;"
+                + "-fx-background-color: -surprise-badge;"
                 + "-fx-background-radius: 50;");
 
         return symbol;

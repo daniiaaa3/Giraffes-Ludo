@@ -54,6 +54,7 @@ public final class AdvancedBoardView extends StackPane {
     private static final String PIECES_TAG = "advanced-pieces";
 
     private final GameBoardTopology topology;
+    private final GameThemePalette palette;
     private final int size;
     private final int inset;
     private final double cellSize;
@@ -88,6 +89,13 @@ public final class AdvancedBoardView extends StackPane {
     private Consumer<Piece> onPieceHovered;
 
     public AdvancedBoardView(GameState state) {
+        this(state, Model.GameTheme.CLASSIC_PASTEL);
+    }
+
+    public AdvancedBoardView(
+            GameState state, Model.GameTheme theme) {
+
+        this.palette = GameThemePalette.of(theme);
         if (state == null || state.getDifficulty() == GameDifficulty.EASY) {
             throw new IllegalArgumentException(
                     "AdvancedBoardView requires Medium or Hard GameState");
@@ -179,7 +187,7 @@ public final class AdvancedBoardView extends StackPane {
     private void paintBoard(GraphicsContext gc) {
         gc.save();
         clipRoundedBoard(gc);
-        gc.setFill(Color.web("#FFFCFE"));
+        gc.setFill(Color.web(palette.boardSurface()));
         gc.fillRect(0, 0, BOARD_PIXELS, BOARD_PIXELS);
 
         // Draw the fixed geometry and special squares underneath interaction.
@@ -193,7 +201,7 @@ public final class AdvancedBoardView extends StackPane {
                 double y = row * cellSize;
                 gc.setFill(Color.web(backgroundFor(cell)));
                 gc.fillRect(x, y, cellSize, cellSize);
-                gc.setStroke(Color.web("#D5CCD6"));
+                gc.setStroke(Color.web(palette.grid()));
                 gc.setLineWidth(0.85);
                 gc.strokeRect(x + 0.4, y + 0.4,
                         cellSize - 0.8, cellSize - 0.8);
@@ -208,7 +216,7 @@ public final class AdvancedBoardView extends StackPane {
         drawClassicFinish(gc);
         gc.restore();
 
-        gc.setStroke(Color.web("#B9819E"));
+        gc.setStroke(Color.web(palette.frame()));
         gc.setLineWidth(2);
         gc.strokeRoundRect(1, 1, BOARD_PIXELS - 2,
                 BOARD_PIXELS - 2, 18, 18);
@@ -234,7 +242,7 @@ public final class AdvancedBoardView extends StackPane {
         }
         if (topology.getSurpriseSquares().contains(cell)) return "#F3D5F1";
         if (topology.getSafeSquares().contains(cell)) return "#C6EBD8";
-        return "#F2EDF5";
+        return palette.track();
     }
 
     private void clipRoundedBoard(GraphicsContext gc) {
@@ -264,8 +272,8 @@ public final class AdvancedBoardView extends StackPane {
 
         gc.setFill(new LinearGradient(0, 0, 1, 1, true,
                 CycleMethod.NO_CYCLE,
-                new Stop(0, base.interpolate(Color.WHITE, 0.80)),
-                new Stop(1, base.interpolate(Color.WHITE, 0.88))));
+                new Stop(0, base.interpolate(Color.web(palette.surface()), 0.80)),
+                new Stop(1, base.interpolate(Color.web(palette.surface()), 0.88))));
         gc.fillRect(x, y, zone, zone);
 
         double margin = cellSize * 0.67;
@@ -276,7 +284,7 @@ public final class AdvancedBoardView extends StackPane {
 
         gc.setFill(Color.rgb(100, 55, 82, 0.09));
         gc.fillRoundRect(innerX, innerY + 3, inner, inner, radius, radius);
-        gc.setFill(Color.WHITE);
+        gc.setFill(Color.web(palette.surface()));
         gc.fillRoundRect(innerX, innerY, inner, inner, radius, radius);
         gc.setStroke(base.interpolate(Color.WHITE, 0.47));
         gc.setLineWidth(2);
@@ -288,7 +296,7 @@ public final class AdvancedBoardView extends StackPane {
                 double cx = (baseCol + colOffset + 0.5) * cellSize;
                 double cy = (baseRow + rowOffset + 0.5) * cellSize;
                 double dockRadius = cellSize * 0.45;
-                gc.setFill(base.interpolate(Color.WHITE, 0.86));
+                gc.setFill(base.interpolate(Color.web(palette.surface()), 0.86));
                 gc.fillOval(cx - dockRadius, cy - dockRadius,
                         dockRadius * 2, dockRadius * 2);
                 gc.setStroke(base.interpolate(Color.WHITE, 0.30));

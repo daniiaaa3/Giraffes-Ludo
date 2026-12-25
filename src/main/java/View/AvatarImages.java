@@ -84,6 +84,7 @@ final class AvatarImages {
 
     /** Match the existing GameDialog style rather than the native OS dialog chrome. */
     static Optional<PlayerAvatar> choose(Window owner, PlayerAvatar current) {
+        PopupTheme colors = PopupTheme.from(owner);
         Stage popup = new Stage(StageStyle.TRANSPARENT);
         if (owner != null) {
             popup.initOwner(owner);
@@ -113,9 +114,9 @@ final class AvatarImages {
             tile.setToggleGroup(group); tile.setUserData(avatar);
             tile.setAccessibleText("Choose " + avatar.displayName());
             tile.setSelected(avatar == initial);
-            setTileStyle(tile);
-            tile.selectedProperty().addListener((obs, before, after) -> setTileStyle(tile));
-            tile.focusedProperty().addListener((obs, before, after) -> setTileStyle(tile));
+            setTileStyle(tile, colors);
+            tile.selectedProperty().addListener((obs, before, after) -> setTileStyle(tile, colors));
+            tile.focusedProperty().addListener((obs, before, after) -> setTileStyle(tile, colors));
             tile.setOnAction(event -> { if (!tile.isSelected()) tile.setSelected(true); });
             grid.add(tile, avatar.ordinal() % 4, avatar.ordinal() / 4);
         }
@@ -141,7 +142,11 @@ final class AvatarImages {
         UiEffects.interactive(apply);
 
         Label selection = new Label(initial.displayName() + " selected");
-        selection.setStyle("-fx-font-size:12px;-fx-text-fill:#955579;-fx-font-weight:bold;");
+        selection.setStyle(
+                "-fx-font-size:12px;"
+                + "-fx-font-weight:bold;"
+                + "-fx-text-fill: "
+                + colors.muted("#955579") + ";");
         group.selectedToggleProperty().addListener((obs, before, selected) -> {
             if (selected != null) selection.setText(
                     ((PlayerAvatar) selected.getUserData()).displayName() + " selected");
@@ -167,6 +172,11 @@ final class AvatarImages {
         URL css = AvatarImages.class.getResource("/styles/game-dialog.css");
         if (css == null) throw new IllegalStateException("Missing stylesheet: /styles/game-dialog.css");
         scene.getStylesheets().add(css.toExternalForm());
+        GameThemeStyler.apply(
+                root, GameThemeStyler.themeOf(owner));
+
+        root.setStyle(root.getStyle()
+                + "-fx-background-color: transparent;");
         scene.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.ESCAPE) {
                 popup.close();
@@ -207,10 +217,28 @@ final class AvatarImages {
         return Optional.ofNullable(result.get());
     }
 
-    private static void setTileStyle(ToggleButton tile) {
-        tile.setStyle(TILE_STYLE + (tile.isSelected()
-                ? "-fx-background-color:#FCE7F0;-fx-border-color:#B9648D;-fx-border-width:2;"
-                : "-fx-background-color:white;-fx-border-color:#EBD5DF;-fx-border-width:2;")
-                + (tile.isFocused() ? "-fx-effect:dropshadow(gaussian,#C989AA,5,0.25,0,1);" : ""));
+    private static void setTileStyle(
+            ToggleButton tile, PopupTheme colors) {
+
+        String background = tile.isSelected()
+                ? colors.soft("#FCE7F0")
+                : colors.surface("#FFFFFF");
+
+        String border = tile.isSelected()
+                ? colors.primary("#B9648D")
+                : colors.border("#EBD5DF");
+
+        tile.setStyle(
+                TILE_STYLE
+                + "-fx-background-color: " + background + ";"
+                + "-fx-border-color: " + border + ";"
+                + "-fx-border-width: 2;"
+                + "-fx-text-fill: "
+                + colors.text("#592A42") + ";"
+                + (tile.isFocused()
+                    ? "-fx-effect: dropshadow(gaussian, "
+                        + colors.primary("#C989AA")
+                        + ", 5, 0.25, 0, 1);"
+                    : ""));
     }
 }

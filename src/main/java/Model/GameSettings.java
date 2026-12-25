@@ -3,67 +3,100 @@ package Model;
 import java.util.Objects;
 
 /**
- * The player's preferences: sound effects on or off, their volume, the
- * animation speed and the default turn timer. Immutable; the {@code with...} methods return a changed
- * copy.
- *
- * Assignment 7 - Bonus 3 (Game Settings).
+ * Immutable player preferences for sound, animation,
+ * turn timer and visual appearance.
  */
 public record GameSettings(
         boolean soundEnabled,
         int volume,
         AnimationSpeed animationSpeed,
-        TurnTimerOption turnTimer) {
+        TurnTimerOption turnTimer,
+        GameTheme theme) {
 
     public static final int MIN_VOLUME = 0;
     public static final int MAX_VOLUME = 100;
     public static final int DEFAULT_VOLUME = 70;
 
+    public static final TurnTimerOption DEFAULT_TURN_TIMER =
+            TurnTimerOption.SECONDS_30;
+
+    public static final GameTheme DEFAULT_THEME =
+            GameTheme.CLASSIC_PASTEL;
+
     public GameSettings {
-        Objects.requireNonNull(animationSpeed, "Animation speed is missing.");
-        Objects.requireNonNull(turnTimer, "Turn timer is missing.");
+        Objects.requireNonNull(animationSpeed,
+                "Animation speed is missing.");
+
+        Objects.requireNonNull(turnTimer,
+                "Turn timer is missing.");
+
+        Objects.requireNonNull(theme,
+                "Game theme is missing.");
+
         if (volume < MIN_VOLUME || volume > MAX_VOLUME) {
             throw new IllegalArgumentException(
                     "Volume must be between 0 and 100.");
         }
     }
 
-    /** The turn timer every new match starts with unless the player chooses otherwise. */
-    public static final TurnTimerOption DEFAULT_TURN_TIMER = TurnTimerOption.SECONDS_30;
-
-    /** The original three settings, with the default turn timer. */
     public GameSettings(boolean soundEnabled, int volume,
             AnimationSpeed animationSpeed) {
-        this(soundEnabled, volume, animationSpeed, DEFAULT_TURN_TIMER);
+
+        this(soundEnabled, volume, animationSpeed,
+                DEFAULT_TURN_TIMER, DEFAULT_THEME);
     }
 
-    /** @return sound on, volume 70, normal speed, 30 second turn timer */
+    public GameSettings(boolean soundEnabled, int volume,
+            AnimationSpeed animationSpeed,
+            TurnTimerOption turnTimer) {
+
+        this(soundEnabled, volume, animationSpeed,
+                turnTimer, DEFAULT_THEME);
+    }
+
     public static GameSettings defaults() {
-        return new GameSettings(true, DEFAULT_VOLUME, AnimationSpeed.NORMAL,
-                DEFAULT_TURN_TIMER);
+        return new GameSettings(
+                true,
+                DEFAULT_VOLUME,
+                AnimationSpeed.NORMAL,
+                DEFAULT_TURN_TIMER,
+                DEFAULT_THEME);
     }
 
     public GameSettings withSoundEnabled(boolean enabled) {
-        return new GameSettings(enabled, volume, animationSpeed, turnTimer);
+        return new GameSettings(
+                enabled, volume, animationSpeed,
+                turnTimer, theme);
     }
 
-    /** Volume is limited to the range 0 to 100. */
     public GameSettings withVolume(int newVolume) {
-        return new GameSettings(soundEnabled,
-                Math.max(MIN_VOLUME, Math.min(MAX_VOLUME, newVolume)),
-                animationSpeed, turnTimer);
+        return new GameSettings(
+                soundEnabled,
+                Math.max(MIN_VOLUME,
+                        Math.min(MAX_VOLUME, newVolume)),
+                animationSpeed,
+                turnTimer,
+                theme);
     }
 
     public GameSettings withAnimationSpeed(AnimationSpeed speed) {
-        return new GameSettings(soundEnabled, volume, speed, turnTimer);
+        return new GameSettings(
+                soundEnabled, volume, speed,
+                turnTimer, theme);
     }
 
-    /** The turn timer that new matches start with. */
     public GameSettings withTurnTimer(TurnTimerOption option) {
-        return new GameSettings(soundEnabled, volume, animationSpeed, option);
+        return new GameSettings(
+                soundEnabled, volume, animationSpeed,
+                option, theme);
     }
 
-    /** @return true if sounds will actually be heard */
+    public GameSettings withTheme(GameTheme newTheme) {
+        return new GameSettings(
+                soundEnabled, volume, animationSpeed,
+                turnTimer, newTheme);
+    }
+
     public boolean isAudible() {
         return soundEnabled && volume > 0;
     }

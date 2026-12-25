@@ -23,13 +23,18 @@ import javafx.scene.paint.Color;
  */
 public final class QuestionResultCardView extends VBox {
 
-    private final Label symbol;
+	private final Label symbol;
+	private final PopupTheme colors;
     private final Label title;
     private final Label movement;
     private final Label feedbackDetails;
     private final Label sourceLabel;
-
     public QuestionResultCardView() {
+        this(PopupTheme.classic());
+    }
+
+    public QuestionResultCardView(PopupTheme colors) {
+        this.colors = colors;
 
         setId("question-result-card");
 
@@ -105,13 +110,11 @@ public final class QuestionResultCardView extends VBox {
 
         boolean correct = result.isCorrect();
 
-        String accent = correct
-                ? "#36876A"
-                : "#A14B63";
+        String accent = colors.semanticAccent(
+                correct ? "#36876A" : "#A14B63");
 
-        String background = correct
-                ? "#E7F7EF"
-                : "#FCE9EF";
+        String background = colors.semanticBackground(
+                correct ? "#E7F7EF" : "#FCE9EF");
 
         setStyle(
                 "-fx-background-color: "
@@ -134,7 +137,7 @@ public final class QuestionResultCardView extends VBox {
                 "-fx-font-size: 34px;"
                 + "-fx-font-weight: bold;"
                 + "-fx-text-fill: " + accent + ";"
-                + "-fx-background-color: #FFFFFF;"
+                + "-fx-background-color: " + colors.surface("#FFFFFF") + ";"
                 + "-fx-background-radius: 50;"
                 + "-fx-border-color: " + accent + ";"
                 + "-fx-border-radius: 50;");
@@ -234,7 +237,7 @@ public final class QuestionResultCardView extends VBox {
                 + "-fx-font-size: " + size + "px;"
                 + "-fx-font-weight: bold;"
                 + "-fx-text-alignment: center;"
-                + "-fx-text-fill: #592A42;");
+                + "-fx-text-fill: " + colors.text("#592A42") + ";");
 
         return label;
     }

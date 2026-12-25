@@ -72,7 +72,9 @@ public class MainMenuView {
         Label title = Theme.label("Giraffes Ludo", "pg-title");
         title.setStyle("-fx-font-size: 44px;");
         Label tagline = Theme.label("Roll the dice. Learn as you play.", "pg-heading");
-        tagline.setStyle("-fx-text-fill: #A05277; -fx-font-size: 19px;");
+        tagline.setStyle(
+                "-fx-text-fill: -gt-menu-tagline;"
+                + "-fx-font-size: 19px;");
         Label description = Theme.label(
                 "Race your friends, answer quiz questions and be the first "
                         + "to bring every piece home.", "pg-body");
@@ -208,7 +210,8 @@ public class MainMenuView {
         root = new StackPane(scroll, settingsButton);
         StackPane.setAlignment(settingsButton, Pos.TOP_RIGHT);
         StackPane.setMargin(settingsButton, new Insets(14, 18, 0, 0));
-        root.getStyleClass().addAll("menu-root", "pg-bg");
+        root.getStyleClass().addAll(
+                "menu-root", "pg-bg", "theme-main-menu");
         root.setStyle("-fx-background-color: linear-gradient(from 0% 0% to 100% 100%,"
                 + " #FFF0F7 0%, #F7EEFB 52%, #FFF7EC 100%);");
 
@@ -583,8 +586,10 @@ public class MainMenuView {
         button.setPrefHeight(56);
         button.setMinWidth(0);
         button.setMaxWidth(Double.MAX_VALUE);
-        button.setStyle("-fx-text-fill: #4B2542; -fx-font-size: 14px;"
-                + " -fx-font-weight: bold;");
+        button.setStyle(
+                "-fx-text-fill: -gt-menu-tile;"
+                + "-fx-font-size: 14px;"
+                + "-fx-font-weight: bold;");
         Theme.lift(button, 1.02);
         return button;
     }

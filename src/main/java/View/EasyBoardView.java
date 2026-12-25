@@ -108,6 +108,7 @@ public class EasyBoardView extends StackPane {
 
 
     private final GridPane boardGrid;
+    private final GameThemePalette palette;
 
     private final EasyBoard boardModel;
 
@@ -166,6 +167,11 @@ public class EasyBoardView extends StackPane {
      */
 
     public EasyBoardView() {
+        this(Model.GameTheme.CLASSIC_PASTEL);
+    }
+
+    public EasyBoardView(Model.GameTheme theme) {
+        this.palette = GameThemePalette.of(theme);
 
         boardModel = new EasyBoard();
 
@@ -298,7 +304,7 @@ public class EasyBoardView extends StackPane {
 
 
 
-        gc.setFill(Color.web("#FFFCFE"));
+        gc.setFill(Color.web(palette.boardSurface()));
 
         gc.fillRect(0, 0, BOARD_PIXELS, BOARD_PIXELS);
 
@@ -326,7 +332,7 @@ public class EasyBoardView extends StackPane {
 
         // Fine frame visible on both light and colored corners.
 
-        gc.setStroke(Color.web("#B9819E"));
+        gc.setStroke(Color.web(palette.frame()));
 
         gc.setLineWidth(2.0);
 
@@ -434,9 +440,9 @@ public class EasyBoardView extends StackPane {
 
                 0, 0, 1, 1, true, CycleMethod.NO_CYCLE,
 
-                new Stop(0, base.interpolate(Color.WHITE, 0.80)),
+                new Stop(0, base.interpolate(Color.web(palette.surface()), 0.80)),
 
-                new Stop(1, base.interpolate(Color.WHITE, 0.88))));
+                new Stop(1, base.interpolate(Color.web(palette.surface()), 0.88))));
 
         gc.fillRect(x, y, zone, zone);
 
@@ -462,7 +468,7 @@ public class EasyBoardView extends StackPane {
 
 
 
-        gc.setFill(Color.web("#FFFFFF"));
+        gc.setFill(Color.web(palette.surface()));
 
         gc.fillRoundRect(
 
@@ -496,7 +502,7 @@ public class EasyBoardView extends StackPane {
 
 
 
-                gc.setFill(base.interpolate(Color.WHITE, 0.86));
+                gc.setFill(base.interpolate(Color.web(palette.surface()), 0.86));
 
                 gc.fillOval(cx - 16, cy - 16, 32, 32);
 
@@ -554,7 +560,7 @@ public class EasyBoardView extends StackPane {
 
 
 
-                gc.setStroke(Color.web("#D5CCD6"));
+                gc.setStroke(Color.web(palette.grid()));
 
                 gc.setLineWidth(0.85);
 
@@ -1095,7 +1101,7 @@ public class EasyBoardView extends StackPane {
             double y = row * CELL_SIZE;
             gc.setFill(Color.web("#C6EBD8"));
             gc.fillRect(x, y, CELL_SIZE, CELL_SIZE);
-            gc.setStroke(Color.web("#D5CCD6"));
+            gc.setStroke(Color.web(palette.grid()));
             gc.setLineWidth(0.85);
             gc.strokeRect(x + 0.4, y + 0.4,
                     CELL_SIZE - 0.8, CELL_SIZE - 0.8);
@@ -1103,7 +1109,7 @@ public class EasyBoardView extends StackPane {
 
         // Restore the outer board frame above the dynamic Safe layer.
         // This also keeps the frame visible when Safe is on an edge cell.
-        gc.setStroke(Color.web("#B9819E"));
+        gc.setStroke(Color.web(palette.frame()));
         gc.setLineWidth(2.0);
         gc.strokeRoundRect(1, 1, BOARD_PIXELS - 2, BOARD_PIXELS - 2, 18, 18);
     }
@@ -1713,13 +1719,13 @@ public class EasyBoardView extends StackPane {
 
         if (isTrackCell(row, col)) {
 
-            return "#F2EDF5";
+            return palette.track();
 
         }
 
 
 
-        return "#FFFFFF";
+        return palette.boardSurface();
 
     }
 

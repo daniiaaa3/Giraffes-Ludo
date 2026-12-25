@@ -123,6 +123,26 @@ public class LudoApplication extends Application {
         if (theme != null) {
             scene.getStylesheets().add(theme.toExternalForm());
         }
+
+        URL gameThemes = LudoApplication.class
+                .getResource("/styles/game-themes.css");
+
+        if (gameThemes != null) {
+            scene.getStylesheets().add(
+                    gameThemes.toExternalForm());
+        }
+
+        scene.rootProperty().addListener(
+                (observable, previous, current) ->
+                        GameThemeStyler.apply(
+                                current,
+                                settings.getSettings().theme()));
+
+        settings.addListener(current ->
+                GameThemeStyler.apply(
+                        scene.getRoot(),
+                        current.theme()));
+
         showMainMenu(scene);
         primaryStage.setTitle("Giraffes Ludo");
         primaryStage.setScene(scene);
@@ -223,7 +243,8 @@ public class LudoApplication extends Application {
             try {
                 MatchReview.Recording recording = reviewRepository.load(reviewId)
                         .orElseThrow(() -> new IOException("Replay not found."));
-                MatchReviewView replay = new MatchReviewView(recording, () -> scene.setRoot(results));
+                MatchReviewView replay = new MatchReviewView(recording, () -> scene.setRoot(results),
+                        settings.getSettings().theme());
                 scene.setRoot(replay.getRoot());
             } catch (IOException | RuntimeException failure) {
                 GameDialog.showError(scene.getWindow(), "Replay unavailable",
@@ -263,7 +284,7 @@ public class LudoApplication extends Application {
     }
 
     private void startSolo(Scene scene, SoloMatch match, GameState state, boolean resumed) {
-        GameplayView view = new GameplayView(state);
+        GameplayView view = new GameplayView(state, settings.getSettings().theme());
         GameplayController controller = new GameplayController(view, state, new StepsDice(),
                 () -> leaveSolo(scene, view));
         attachMatchReview(scene, controller, state, MatchReview.Mode.SOLO,
@@ -415,7 +436,8 @@ public class LudoApplication extends Application {
         state.setTurnTimer(settings.getSettings().turnTimer(), 0);
         Challenge challenge = type.create(players.get(0), state);
 
-        GameplayView view = new GameplayView(state);
+        GameplayView view = new GameplayView(
+                state, settings.getSettings().theme());
         GameplayController controller = new GameplayController(
                 view,
                 state,
@@ -555,7 +577,7 @@ public class LudoApplication extends Application {
             QuestionDatabaseStorage database = QuestionDatabaseInitializer.initializeForApplication(
                     folder.resolve("questions.db"), folder.resolve("questions.properties"));
             QuestionRepository questions = new QuestionRepository(database);
-            LearningLabView view = new LearningLabView();
+            LearningLabView view = new LearningLabView(settings.getSettings().theme());
             new LearningLabController(view, learningRepository, questions.getAllQuestions(), () -> showMainMenu(scene));
             scene.setRoot(view.getRoot());
         } catch (IOException | RuntimeException e) {
@@ -565,7 +587,7 @@ public class LudoApplication extends Application {
     }
 
     private void showHowToPlay(Scene scene) {
-        HowToPlayView view = new HowToPlayView(() -> showMainMenu(scene));
+        HowToPlayView view = new HowToPlayView(() -> showMainMenu(scene), settings.getSettings().theme());
         scene.setRoot(view.getRoot());
     }
 
@@ -687,7 +709,8 @@ public class LudoApplication extends Application {
         GameState state = GameState.forDifficulty(tournament.getPlayers(),
                 new Random(), tournament.getDifficulty());
         state.setTurnTimer(timer, 0);
-        GameplayView view = new GameplayView(state);
+        GameplayView view = new GameplayView(
+                state, settings.getSettings().theme());
         GameplayController controller = new GameplayController(view, state, new StepsDice(),
                 () -> {
                     confirmReturnToMenu(scene, view);
@@ -855,7 +878,8 @@ public class LudoApplication extends Application {
                                 "The game was completed, but its "
                                 + "results could not be saved.")));
         // The View and Controller share the same GameState.
-        GameplayView view = new GameplayView(state);
+        GameplayView view = new GameplayView(
+                state, settings.getSettings().theme());
         GameplayController controller = new GameplayController(
                 view,
                 state,

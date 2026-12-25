@@ -65,6 +65,13 @@ public final class SettingsService {
         change(current.withTurnTimer(option), true);
     }
 
+    /**
+     * Applies and persists the selected visual theme.
+     */
+    public void setTheme(GameTheme theme) {
+        change(current.withTheme(theme), true);
+    }
+
     /** Restores the original settings and stores them. */
     public void resetToDefaults() {
         change(GameSettings.defaults(), true);

@@ -2,6 +2,9 @@ package View;
 
 import Model.AnimationSpeed;
 import Model.GameSettings;
+import Model.GameTheme;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.ColumnConstraints;
 import Model.TurnTimerOption;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -45,6 +48,9 @@ public class SettingsView {
     private final Button backButton = Theme.primary("Back to Main Menu");
     private final Label statusLabel = new Label();
 
+    private final java.util.Map<GameTheme, ThemePreviewCard>
+            themeCards = new java.util.EnumMap<>(GameTheme.class);
+
     public SettingsView() {
         Label eyebrow = text("PREFERENCES", 12, "#A66C87", true);
         Label title = text("Settings", 30, "#512B45", true);
@@ -64,8 +70,10 @@ public class SettingsView {
         HBox.setHgrow(volumeSlider, Priority.ALWAYS);
         volumeValue.setId("volume-value");
         volumeValue.setMinWidth(46);
-        volumeValue.setStyle("-fx-text-fill: #8A3F65; -fx-font-size: 14px;"
-                + " -fx-font-weight: bold;");
+        volumeValue.setStyle(
+                "-fx-text-fill: -gt-value;"
+                + "-fx-font-size: 14px;"
+                + "-fx-font-weight: bold;");
         testSoundButton.setId("test-sound-button");
         testSoundButton.setStyle("-fx-font-size: 12px;");
         HBox volumeRow = new HBox(12, text("Volume", 13, "#806B79", true),
@@ -126,6 +134,41 @@ public class SettingsView {
                         + "ends automatically; you can still change it for "
                         + "each game in Player Setup.", timerRow);
 
+        GridPane themeGrid = new GridPane();
+
+        themeGrid.setHgap(12);
+        themeGrid.setVgap(12);
+
+        for (int column = 0; column < 2; column++) {
+
+            ColumnConstraints constraints =
+                    new ColumnConstraints();
+
+            constraints.setPercentWidth(50);
+            constraints.setHgrow(Priority.ALWAYS);
+
+            themeGrid.getColumnConstraints().add(constraints);
+        }
+
+        int index = 0;
+
+        for (GameTheme theme : GameTheme.values()) {
+
+            ThemePreviewCard themeCard =
+                    new ThemePreviewCard(theme);
+
+            themeCards.put(theme, themeCard);
+
+            themeGrid.add(themeCard, index % 2, index / 2);
+
+            index++;
+        }
+
+        VBox appearanceSection = section(
+                "Appearance",
+                "Choose your game theme.",
+                themeGrid);
+
         statusLabel.setId("settings-status");
         statusLabel.setStyle("-fx-text-fill: #1E8E5A; -fx-font-size: 12px;"
                 + " -fx-font-weight: bold;");
@@ -140,7 +183,8 @@ public class SettingsView {
         HBox footer = new HBox(12, statusLabel, spacer, resetButton, backButton);
         footer.setAlignment(Pos.CENTER_LEFT);
 
-        VBox card = new VBox(12, eyebrow, title, hint, soundSection,
+        VBox card = new VBox(12, eyebrow, title, hint,
+                appearanceSection, soundSection,
                 animationSection, timerSection, footer);
         card.setPadding(new Insets(22, 34, 22, 34));
         card.setMaxWidth(680);
@@ -153,7 +197,8 @@ public class SettingsView {
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("pg-scroll");
         root.getChildren().add(scroll);
-        root.getStyleClass().addAll("menu-root", "pg-bg");
+        root.getStyleClass().addAll(
+                "menu-root", "pg-bg", "theme-settings");
         root.setStyle("-fx-background-color: linear-gradient(from 0% 0% to 100% 100%,"
                 + " #FFF0F7 0%, #F7EEFB 52%, #FFF7EC 100%);");
     }
@@ -173,9 +218,20 @@ public class SettingsView {
 
     private static Label text(String value, int size, String color,
             boolean bold) {
+
         Label label = new Label(value);
-        label.setStyle("-fx-text-fill: " + color + "; -fx-font-size: " + size
-                + "px;" + (bold ? " -fx-font-weight: bold;" : ""));
+
+        String themeColor = switch (color) {
+            case "#A66C87" -> "-gt-eyebrow";
+            case "#806B79" -> "-gt-muted";
+            default -> "-gt-heading";
+        };
+
+        label.setStyle(
+                "-fx-text-fill: " + themeColor + ";"
+                + "-fx-font-size: " + size + "px;"
+                + (bold ? "-fx-font-weight: bold;" : ""));
+
         return label;
     }
 
@@ -191,6 +247,12 @@ public class SettingsView {
         (settings.animationSpeed() == AnimationSpeed.FAST
                 ? fastButton : normalButton).setSelected(true);
         timerButtons.get(settings.turnTimer()).setSelected(true);
+
+        for (GameTheme theme : GameTheme.values()) {
+
+            themeCards.get(theme).setThemeSelected(
+                    theme == settings.theme());
+        }
     }
 
     public void setStatus(String message, boolean error) {
@@ -229,6 +291,10 @@ public class SettingsView {
 
     public ToggleButton getTurnTimerButton(TurnTimerOption option) {
         return timerButtons.get(option);
+    }
+
+    public ThemePreviewCard getThemeButton(GameTheme theme) {
+        return themeCards.get(theme);
     }
 
     public Button getResetButton() {

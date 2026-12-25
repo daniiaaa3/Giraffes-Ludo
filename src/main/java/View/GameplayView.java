@@ -109,6 +109,11 @@ public class GameplayView {
 
     /** Uses the same GameState instance for gameplay and board rendering. */
     public GameplayView(GameState state) {
+        this(state, Model.GameTheme.CLASSIC_PASTEL);
+    }
+
+    public GameplayView(
+            GameState state, Model.GameTheme theme) {
         difficulty = state == null ? GameDifficulty.EASY : state.getDifficulty();
         root = new BorderPane();
         root.getStyleClass().addAll("menu-root", "gameplay-root");
@@ -173,11 +178,11 @@ public class GameplayView {
 
         // ------------------------------------------- center: board
         if (state == null || state.getDifficulty() == GameDifficulty.EASY) {
-            easyBoardView = new EasyBoardView();
+            easyBoardView = new EasyBoardView(theme);
             advancedBoardView = null;
             boardView = easyBoardView;
         } else {
-            advancedBoardView = new AdvancedBoardView(state);
+            advancedBoardView = new AdvancedBoardView(state, theme);
             easyBoardView = null;
             boardView = advancedBoardView;
         }
@@ -207,7 +212,7 @@ public class GameplayView {
         // --------------------------------------- right: dice card
         Label diceTitle = new Label("Dice");
         diceTitle.getStyleClass().add("panel-title");
-        graphicalDice = new DiceView();
+        graphicalDice = new DiceView(theme);
         graphicalDice.setValue(1);
         diceLabel = new Label("Ready to roll");
         diceLabel.getStyleClass().add("dice-caption");
@@ -230,7 +235,7 @@ public class GameplayView {
                     16, diceTitle, graphicalDice, diceLabel,
                     extraRollBadge, rollButton);
         } else {
-            specialGraphicalDice = new DiceView();
+            specialGraphicalDice = new DiceView(theme);
             specialGraphicalDice.setValue(1);
 
             Label stepsName = new Label("Steps (1–6)");
@@ -855,7 +860,10 @@ public void showRecommendedPiece(
 
         BoardGuideCardView card =
                 new BoardGuideCardView(
-                        info, this::hideBoardGuide);
+                        info,
+                        this::hideBoardGuide,
+                        PopupTheme.from(
+                                boardView.getScene().getWindow()));
 
         boardGuidePopup.getContent().setAll(card);
 

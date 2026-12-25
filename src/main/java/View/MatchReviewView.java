@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 import Model.GameDifficulty;
 import Model.GameSnapshot;
 import Model.GameState;
+import Model.GameTheme;
 import Model.MatchReview;
 import Model.MatchReview.Dice;
 import Model.MatchReview.Frame;
@@ -48,7 +49,8 @@ public final class MatchReviewView {
     private final Label description = SoloLook.wrap("", "pg-body");
     private final Label time = Theme.label("", "pg-caption");
     private final Label actor = Theme.label("", "pg-caption");
-    private final RecordedDice dice = new RecordedDice();
+    private final RecordedDice dice;
+    private final GameTheme theme;
     private final VBox details = new VBox(8);
     private final Label notice = SoloLook.wrap("", "pg-caption");
     private final Button first = Theme.secondary("First");
@@ -69,9 +71,15 @@ public final class MatchReviewView {
     private boolean renderingFailed;
 
     public MatchReviewView(Recording recording, Runnable back) {
+        this(recording, back, GameTheme.CLASSIC_PASTEL);
+    }
+
+    public MatchReviewView(Recording recording, Runnable back, GameTheme theme) {
+        this.theme = Objects.requireNonNull(theme);
+        this.dice = new RecordedDice(theme);
         this.recording = Objects.requireNonNull(recording);
         this.timeline = new MatchReviewAnalysis.Timeline(recording);
-        board = new ReplayBoard(recording.at(0).position());
+        board = new ReplayBoard(recording.at(0).position(), theme);
         Label title = Theme.label("Match replay", "pg-title");
         Label subtitle = SoloLook.wrap(recording.summary().playerNames() + " · "
                 + recording.summary().title() + " · " + recording.summary().board() + " board", "pg-body");
@@ -426,7 +434,7 @@ public final class MatchReviewView {
         Scene scene = root.getScene();
         if (scene == null) return;
         MatchReviewPracticeView practice = new MatchReviewPracticeView(recording, index,
-                () -> scene.setRoot(root));
+                () -> scene.setRoot(root), theme);
         scene.setRoot(practice.getRoot());
     }
 
@@ -449,14 +457,18 @@ public final class MatchReviewView {
         private GameState displayed;
 
         ReplayBoard(GameSnapshot position) {
+            this(position, GameTheme.CLASSIC_PASTEL);
+        }
+
+        ReplayBoard(GameSnapshot position, GameTheme theme) {
             displayed = GameState.restore(position);
             if (position.difficulty() == GameDifficulty.EASY) {
-                easy = new EasyBoardView();
+                easy = new EasyBoardView(theme);
                 advanced = null;
                 board = easy;
             } else {
                 easy = null;
-                advanced = new AdvancedBoardView(displayed);
+                advanced = new AdvancedBoardView(displayed, theme);
                 board = advanced;
             }
             setAlignment(Pos.CENTER);
@@ -505,15 +517,23 @@ public final class MatchReviewView {
 
     /** Two real dice faces, using the project's existing graphical DiceView. */
     static final class RecordedDice extends HBox {
-        private final DiceView stepsFace = new DiceView();
-        private final DiceView boostFace = new DiceView();
+        private final DiceView stepsFace;
+        private final DiceView boostFace;
         private final Label steps = Theme.label("Steps", "pg-caption");
         private final Label special = Theme.label("Boost", "pg-caption");
-        private final VBox second = new VBox(4, special, boostFace);
+        private final VBox second;
         private final Label empty = Theme.label("No dice on this event", "pg-caption");
-        private final VBox first = new VBox(4, steps, stepsFace);
+        private final VBox first;
 
         RecordedDice() {
+            this(GameTheme.CLASSIC_PASTEL);
+        }
+
+        RecordedDice(GameTheme theme) {
+            stepsFace = new DiceView(theme);
+            boostFace = new DiceView(theme);
+            first = new VBox(4, steps, stepsFace);
+            second = new VBox(4, special, boostFace);
             setSpacing(12);
             setPadding(new Insets(4, 0, 4, 0));
             setAlignment(Pos.CENTER_LEFT);

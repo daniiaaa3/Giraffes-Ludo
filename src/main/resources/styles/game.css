@@ -1055,3 +1055,17 @@
     -fx-font-weight: 800;
     -fx-text-fill: #5A2E45;
 }
+.game-theme-active .turn-chip,
+.game-theme-active .timer-chip {
+    -fx-border-radius: 16;
+}
+.setup-avatar-button {
+    -fx-background-color: white;
+    -fx-border-color: #E9C8D7;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 4 8;
+    -fx-font-weight: bold;
+    -fx-text-fill: #653B50;
+    -fx-cursor: hand;
+}
