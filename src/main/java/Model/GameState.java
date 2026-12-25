@@ -387,6 +387,25 @@ public class GameState {
             throw new IllegalStateException(
                     "The game can only be saved while it waits for a dice roll.");
         }
+        return snapshotPosition(false);
+    }
+
+    /**
+     * Captures board appearance, even between a roll and a move or after
+     * the finish. This is a read-only replay position, NOT a resumable save.
+     * Turn bookkeeping is intentionally reset: a replay never executes
+     * the original turn sequence or writes to the game's save slot.
+     */
+    public GameSnapshot captureReplayPosition() {
+        return snapshotPosition(true);
+    }
+
+    /** Whether the current pending extra roll uses the surprise UltraBoost die. */
+    public boolean isPendingSurpriseUltraBoost() {
+        return pendingUltraBoostSurprise;
+    }
+
+    private GameSnapshot snapshotPosition(boolean replay) {
         Map<PlayerColor, List<GameSnapshot.PiecePosition>> positions =
                 new EnumMap<>(PlayerColor.class);
         for (PlayerEntry player : turnManager.getPlayers()) {
@@ -401,18 +420,18 @@ public class GameState {
                 topology.getDifficulty(),
                 turnManager.getPlayers(),
                 turnManager.getActiveIndex(),
-                turnManager.getFinishedPlayers(),
-                turnManager.getSkippedPlayers(),
-                rules.getConsecutiveSixes(),
-                rules.isBonusRollPending(),
-                ranking.getRanking(),
+                replay ? java.util.Set.of() : turnManager.getFinishedPlayers(),
+                replay ? java.util.Set.of() : turnManager.getSkippedPlayers(),
+                replay ? 0 : rules.getConsecutiveSixes(),
+                !replay && rules.isBonusRollPending(),
+                replay ? List.of() : ranking.getRanking(),
                 clock.elapsed().toMillis(),
                 positions,
                 topology.getSafeSquares(),
                 topology.getSurpriseSquares(),
                 topology.getQuestionSquares(),
-                turnTimerSeconds,
-                turnTimerRemainingMillis);
+                replay ? 0 : turnTimerSeconds,
+                replay ? 0 : turnTimerRemainingMillis);
     }
 
     /**

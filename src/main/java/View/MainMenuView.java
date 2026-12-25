@@ -54,6 +54,8 @@ public class MainMenuView {
 
     private final StackPane root;
     private final Button newGameButton;
+    private final Button soloButton;
+    private final Button reviewButton;
     private final Button continueButton;
     private final Button challengeButton;
     private final Button tournamentButton;
@@ -92,6 +94,18 @@ public class MainMenuView {
         // ---- navigation -----------------------------------------------
         newGameButton = hero("New Game", GameIcons.Kind.DICE);
         newGameButton.setId("new-game-button");
+        newGameButton.setMinWidth(0);
+        soloButton = Theme.primary("Play Against Gigi");
+        soloButton.setGraphic(AvatarImages.portrait(Model.GameSetup.PlayerAvatar.GIRAFFE, 28, "#D69CB9"));
+        soloButton.setGraphicTextGap(8);
+        soloButton.setId("play-gigi-button");
+        soloButton.setMinWidth(0);
+        soloButton.setPrefHeight(58);
+        soloButton.setMaxWidth(Double.MAX_VALUE);
+        soloButton.setWrapText(true);
+        soloButton.setAlignment(Pos.CENTER);
+        soloButton.setStyle("-fx-font-size:14px;");
+        tooltip(soloButton, "Start or resume a solo match against Gigi");
         continueButton = tile("Continue Game", GameIcons.Kind.PLAY,
                 "#2E8B63", "#DDF4E8");
         continueButton.setId("continue-game-button");
@@ -140,7 +154,16 @@ public class MainMenuView {
         grid.add(tournamentButton, 0, 2);
         grid.add(questionsButton, 1, 2);
 
-        VBox nav = new VBox(12, newGameButton, continueButton, grid);
+        HBox playModes = new HBox(10, newGameButton, soloButton);
+        HBox.setHgrow(newGameButton, Priority.ALWAYS);
+        HBox.setHgrow(soloButton, Priority.ALWAYS);
+        newGameButton.setPrefWidth(205);
+        soloButton.setPrefWidth(205);
+        reviewButton = tile("Match Replay & Strategy Lab", GameIcons.Kind.PLAY,
+                "#A05277", "#FCE4EE");
+        reviewButton.setId("match-review-button");
+        tooltip(reviewButton, "Replay completed matches and compare tactical choices");
+        VBox nav = new VBox(12, playModes, continueButton, grid, reviewButton);
         nav.setMaxWidth(430);
         nav.setFillWidth(true);
 
@@ -649,6 +672,8 @@ public class MainMenuView {
 
     public Parent getRoot() { return root; }
     public Button getNewGameButton() { return newGameButton; }
+    public Button getSoloButton() { return soloButton; }
+    public Button getReviewButton() { return reviewButton; }
     public Button getContinueButton() { return continueButton; }
     public Button getChallengeButton() { return challengeButton; }
     public Button getTournamentButton() { return tournamentButton; }
