@@ -82,18 +82,23 @@ public class GameSetupView {
      * Creates the polished Game Setup screen and registers visual interactions.
      */
     public GameSetupView() {
+        this(false, null);
+    }
+
+    /** Shared lobby for ordinary matches and tournament setup. */
+    GameSetupView(boolean tournament, javafx.scene.Node extraOptions) {
         nameFields = new ArrayList<>();
         colorGroups = new ArrayList<>();
         playerRows = new ArrayList<>();
 
         // The heading and player-count selector share one compact row.
-        Label eyebrow = new Label("LOCAL MULTIPLAYER  |  MATCH SETUP");
+        Label eyebrow = new Label(tournament ? "LOCAL MULTIPLAYER  |  TOURNAMENT" : "LOCAL MULTIPLAYER  |  MATCH SETUP");
         eyebrow.getStyleClass().add("setup-eyebrow");
 
-        Label title = new Label("SET UP PLAYERS");
+        Label title = new Label(tournament ? "TOURNAMENT" : "SET UP PLAYERS");
         title.getStyleClass().addAll("menu-title", "setup-title");
 
-        Label subtitle = new Label("Choose a name, color and optional avatar");
+        Label subtitle = new Label(tournament ? "Choose your championship lineup" : "Choose a name, color and optional avatar");
         subtitle.getStyleClass().addAll("menu-subtitle", "setup-subtitle");
 
         VBox heading = new VBox(2, eyebrow, title, subtitle);
@@ -188,7 +193,8 @@ public class GameSetupView {
         backButton.setMinSize(140, 42);
         installButtonHover(backButton);
 
-        startButton = new Button("Start Game");
+        startButton = new Button(tournament ? "Start Tournament" : "Start Game");
+        if (tournament) startButton.setId("start-tournament-button");
         startButton.getStyleClass().add("pg-btn-primary");
         startButton.setMinSize(145, 42);
         startButton.setDefaultButton(true);
@@ -201,7 +207,9 @@ public class GameSetupView {
         footer.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(hint, Priority.ALWAYS);
 
-        VBox card = new VBox(12, header, playersSection);
+        VBox card = new VBox(12, header);
+        if (extraOptions != null) card.getChildren().add(extraOptions);
+        card.getChildren().add(playersSection);
         card.setAlignment(Pos.TOP_CENTER);
         card.setPrefWidth(740);
         card.setMaxWidth(780);
@@ -231,6 +239,7 @@ public class GameSetupView {
         root.setCenter(scrollPane);
         root.setBottom(footerHolder);
         root.getStyleClass().add("menu-root");
+        if (tournament) root.setId("tournament-setup");
 
         playerCountBox.setOnAction(event -> updateVisibleRows());
         updateVisibleRows();
@@ -613,3 +622,4 @@ public class GameSetupView {
         return backButton;
     }
 }
+
