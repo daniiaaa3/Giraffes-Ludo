@@ -226,7 +226,7 @@ public final class SurpriseCardView extends StackPane {
         Label description = createLabel(
                 message,
                 14,
-                "#592A42");
+                colors.text("#592A42"));
 
         description.setId("surprise-card-message");
 
