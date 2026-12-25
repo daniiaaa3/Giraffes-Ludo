@@ -43,6 +43,7 @@ public class GameplayView {
     private final Label currentPlayerLabel;
     private final StackPane currentPlayerPortrait;
     private PlayerEntry displayedActivePlayer;
+    private PlayerEntry computerPlayer;
     private final Label timerLabel;
     private final Label messageLabel;
     private final Label diceLabel;
@@ -415,6 +416,11 @@ public class GameplayView {
         return smartHintButton;
     }
 
+    /** Solo mode identifies the computer by explicit identity, never by nickname alone. */
+    public void setComputerPlayer(PlayerEntry computer) {
+        computerPlayer = computer;
+    }
+
     /** Adds a card (such as the challenge progress) under the roster. */
     public void addSidePanelCard(javafx.scene.Node card) {
         rosterPanel.getChildren().add(card);
@@ -647,6 +653,7 @@ public void showRecommendedPiece(
         PlayerEntry active = gameState.getActivePlayer();
         for (RosterRow row : rosterRows) {
             boolean isActive = row.player.equals(active);
+            row.turnTag.setText(row.player.equals(computerPlayer) ? "▶  Computer" : "▶  Your Turn");
             row.card.getStyleClass().remove("roster-card-active");
             row.turnTag.setVisible(isActive);
             row.turnTag.setManaged(isActive);
