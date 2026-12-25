@@ -154,7 +154,7 @@ public class EasyBoardView extends StackPane {
     private boolean animating;
 
     private GameState lastState;
-
+    private Consumer<Piece> onPieceHovered;
 
 
     /**
@@ -1353,13 +1353,25 @@ public class EasyBoardView extends StackPane {
 
 
 
-                    graphic.setOnMouseEntered(event ->
+                    graphic.setOnMouseEntered(event -> {
 
-                            animateSelectablePiece(graphic, 1.14));
+                        animateSelectablePiece(graphic, 1.14);
 
-                    graphic.setOnMouseExited(event ->
+                        if (!animating && onPieceHovered != null) {
 
-                            animateSelectablePiece(graphic, 1.0));
+                            onPieceHovered.accept(piece);
+                        }
+                    });
+
+                    graphic.setOnMouseExited(event -> {
+
+                        animateSelectablePiece(graphic, 1.0);
+
+                        if (onPieceHovered != null) {
+
+                            onPieceHovered.accept(null);
+                        }
+                    });
 
 
 
@@ -1770,5 +1782,8 @@ public class EasyBoardView extends StackPane {
         };
 
     }
+    public void setOnPieceHovered(Consumer<Piece> handler) {
 
+        onPieceHovered = handler;
+    }
 }
