@@ -243,7 +243,8 @@ public class LudoApplication extends Application {
             try {
                 MatchReview.Recording recording = reviewRepository.load(reviewId)
                         .orElseThrow(() -> new IOException("Replay not found."));
-                MatchReviewView replay = new MatchReviewView(recording, () -> scene.setRoot(results));
+                MatchReviewView replay = new MatchReviewView(recording, () -> scene.setRoot(results),
+                        settings.getSettings().theme());
                 scene.setRoot(replay.getRoot());
             } catch (IOException | RuntimeException failure) {
                 GameDialog.showError(scene.getWindow(), "Replay unavailable",
@@ -283,7 +284,7 @@ public class LudoApplication extends Application {
     }
 
     private void startSolo(Scene scene, SoloMatch match, GameState state, boolean resumed) {
-        GameplayView view = new GameplayView(state);
+        GameplayView view = new GameplayView(state, settings.getSettings().theme());
         GameplayController controller = new GameplayController(view, state, new StepsDice(),
                 () -> leaveSolo(scene, view));
         attachMatchReview(scene, controller, state, MatchReview.Mode.SOLO,

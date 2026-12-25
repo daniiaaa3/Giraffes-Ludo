@@ -285,7 +285,8 @@ public final class MatchReviewArchiveView {
             Scene scene = root.getScene();
             if (scene == null) return;
             Runnable back = () -> scene.setRoot(root);
-            MatchReviewView replay = new MatchReviewView(recording, back);
+            MatchReviewView replay = new MatchReviewView(recording, back,
+                    GameThemeStyler.themeOf(scene.getWindow()));
             if (showStats) replay.showAnalysis(scene);
             else scene.setRoot(replay.getRoot());
         });

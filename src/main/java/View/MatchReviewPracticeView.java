@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import Model.GameState;
+import Model.GameTheme;
 import Model.MatchReview;
 import Model.MatchReview.Frame;
 import Model.MatchReview.Option;
@@ -41,7 +42,8 @@ public final class MatchReviewPracticeView {
     private final ProgressBar progress = new ProgressBar(0);
     private final Label boardTitle = Theme.label("", "pg-heading");
     private final Label prompt = SoloLook.wrap("", "pg-body");
-    private final MatchReviewView.RecordedDice dice = new MatchReviewView.RecordedDice();
+    private final MatchReviewView.RecordedDice dice;
+    private final GameTheme theme;
     private final VBox choices = new VBox(8);
     private final VBox feedback = new VBox(8);
     private final Label feedbackTitle = Theme.label("", "pg-heading");
@@ -61,6 +63,13 @@ public final class MatchReviewPracticeView {
     private boolean invalid;
 
     public MatchReviewPracticeView(Recording recording, int initialFrame, Runnable onBack) {
+        this(recording, initialFrame, onBack, GameTheme.CLASSIC_PASTEL);
+    }
+
+    public MatchReviewPracticeView(Recording recording, int initialFrame,
+                                   Runnable onBack, GameTheme theme) {
+        this.theme = Objects.requireNonNull(theme);
+        this.dice = new MatchReviewView.RecordedDice(theme);
         this.recording = Objects.requireNonNull(recording);
         List<Integer> eligible = new ArrayList<>();
         for (int i = 0; i < recording.size(); i++) {
@@ -154,7 +163,7 @@ public final class MatchReviewPracticeView {
         choices.getChildren().clear();
         try {
             GameState state = MatchReview.openDecision(frame);
-            board = new MatchReviewView.ReplayBoard(frame.position());
+            board = new MatchReviewView.ReplayBoard(frame.position(), theme);
             board.setPrefHeight(440);
             boardHolder.getChildren().setAll(board);
             board.renderState(state, true, piece -> choose(piece.getId()));

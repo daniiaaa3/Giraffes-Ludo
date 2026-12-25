@@ -485,3 +485,81 @@
 .game-theme-active .turn-timer-warning .pg-progress > .bar {
     -fx-background-color: linear-gradient(to right, #F3A0A8, #E9738C);
 }
+/* Match Replay and Solo History tables */
+
+.game-theme-active #review-archive-table,
+.game-theme-active #solo-history-table,
+.game-theme-active #review-trends-table {
+    -fx-background-color: -gt-surface;
+    -fx-border-color: -gt-border;
+    -fx-table-cell-border-color: transparent;
+}
+
+.game-theme-active #review-archive-table .column-header,
+.game-theme-active #solo-history-table .column-header,
+.game-theme-active #review-trends-table .column-header,
+.game-theme-active #review-archive-table .column-header-background,
+.game-theme-active #solo-history-table .column-header-background,
+.game-theme-active #review-trends-table .column-header-background {
+    -fx-background-color: -gt-soft;
+    -fx-border-color: -gt-border;
+}
+
+.game-theme-active #review-archive-table .column-header .label,
+.game-theme-active #solo-history-table .column-header .label,
+.game-theme-active #review-trends-table .column-header .label {
+    -fx-text-fill: -gt-heading;
+}
+
+.game-theme-active #review-archive-table .table-row-cell,
+.game-theme-active #solo-history-table .table-row-cell,
+.game-theme-active #review-trends-table .table-row-cell {
+    -fx-background-color: -gt-surface;
+}
+
+.game-theme-active #review-archive-table .table-row-cell:filled:odd,
+.game-theme-active #solo-history-table .table-row-cell:filled:odd,
+.game-theme-active #review-trends-table .table-row-cell:filled:odd {
+    -fx-background-color: -gt-soft;
+}
+
+.game-theme-active #review-archive-table .table-cell,
+.game-theme-active #solo-history-table .table-cell,
+.game-theme-active #review-trends-table .table-cell {
+    -fx-text-fill: -gt-heading;
+}
+
+.game-theme-active #review-archive-table .table-row-cell:filled:selected,
+.game-theme-active #solo-history-table .table-row-cell:filled:selected,
+.game-theme-active #review-trends-table .table-row-cell:filled:selected {
+    -fx-background-color: -gt-soft;
+    -fx-border-color: -gt-frame;
+}
+
+.game-theme-active #review-archive-table .placeholder .label,
+.game-theme-active #solo-history-table .placeholder .label,
+.game-theme-active #review-trends-table .placeholder .label {
+    -fx-text-fill: -gt-muted;
+}
+
+/* Recorded events list */
+
+.game-theme-active #review-event-list,
+.game-theme-active #review-event-list .list-cell {
+    -fx-background-color: -gt-surface;
+    -fx-text-fill: -gt-heading;
+}
+
+.game-theme-active #review-event-list .list-cell:filled:hover,
+.game-theme-active #review-event-list .list-cell:filled:selected {
+    -fx-background-color: -gt-soft;
+    -fx-border-color: -gt-frame;
+}
+
+/* Gigi difficulty badge */
+
+.game-theme-active #solo-opponent-panel .pg-chip-pink {
+    -fx-background-color: -gt-soft;
+    -fx-text-fill: -gt-heading;
+    -fx-border-color: -gt-border;
+}
