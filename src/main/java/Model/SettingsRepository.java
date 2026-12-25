@@ -86,7 +86,16 @@ public final class SettingsRepository {
         } catch (IllegalArgumentException ignored) {
             // missing or damaged: keep the default (30 seconds); a saved "OFF" is a choice and is kept
         }
-        return new GameSettings(sound, volume, speed, timer);
+        GameTheme theme = defaults.theme();
+
+        try {
+            theme = GameTheme.valueOf(
+                    p.getProperty("appearance.theme", "").trim());
+        } catch (IllegalArgumentException ignored) {
+            // Keep the default theme if missing or invalid.
+        }
+
+        return new GameSettings(sound, volume, speed, timer, theme);
     }
 
     /** Writes the settings atomically, replacing the previous file. */
@@ -98,6 +107,7 @@ public final class SettingsRepository {
         p.setProperty("sound.volume", Integer.toString(settings.volume()));
         p.setProperty("animation.speed", settings.animationSpeed().name());
         p.setProperty("turn.timer", settings.turnTimer().name());
+        p.setProperty("appearance.theme", settings.theme().name());
         StringWriter out = new StringWriter();
         p.store(out, "Giraffes Ludo settings");
         byte[] bytes = out.toString().getBytes(StandardCharsets.UTF_8);
