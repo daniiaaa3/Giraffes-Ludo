@@ -5,26 +5,41 @@ import java.io.UncheckedIOException;
 import java.net.URL;
 import java.nio.file.Path;
 import java.util.List;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Random;
+import Controller.ChallengeSelectionController;
 import Controller.GameSetupController;
 import Controller.LearningLabController;
 import Controller.GameplayController;
 import Controller.MainMenuController;
 import Controller.QuestionManagementController;
+import Controller.SettingsController;
 import Controller.GameHistoryController;
 import Controller.GameHistorySaveController;
 import Model.AdminAuthenticationService;
+import Model.Challenge;
+import Model.ChallengeType;
+import Model.ClipSoundOutput;
 import Model.GameDifficulty;
+import Model.GameEventListener;
 import Model.LearningRepository;
 import Model.GameSetup;
 import Model.GameSetup.PlayerEntry;
 import Model.GameResult;
+import Model.GameSnapshot;
 import Model.GameState;
+import Model.SavedGameRepository;
 import Model.GameHistoryRepository;
 import Model.QuestionDatabaseInitializer;
 import Model.QuestionDatabaseStorage;
 import Model.QuestionManagementService;
 import Model.QuestionRepository;
+import Model.SettingsRepository;
+import Model.SettingsService;
+import Model.SoundEffect;
+import Model.SoundManager;
 import Model.StepsDice;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -43,6 +58,7 @@ import javafx.stage.Stage;
 public class LudoApplication extends Application {
     private GameplayView activeGameplayView;
     private GameState activeGameState;
+    private GameplayController activeController;
     // Independent, lazily opened local educational history.
     private final LearningRepository learningRepository = new LearningRepository(
             Path.of(System.getProperty("user.home"), ".giraffes-ludo", "learning.db"));
@@ -53,9 +69,33 @@ public class LudoApplication extends Application {
                             System.getProperty("user.home"),
                             ".giraffes-ludo",
                             "game-history.csv"));
+    // Assignment 7, Bonus 1: one resumable save, kept apart from history.
+    private final SavedGameRepository savedGames =
+            new SavedGameRepository(
+                    Path.of(
+                            System.getProperty("user.home"),
+                            ".giraffes-ludo",
+                            "saved-game.properties"));
+    // Assignment 7, Bonus 3: saved preferences and the sound system.
+    private final SettingsService settings = new SettingsService(
+            new SettingsRepository(
+                    Path.of(
+                            System.getProperty("user.home"),
+                            ".giraffes-ludo",
+                            "settings.properties")));
+    private final SoundManager sound =
+            new SoundManager(settings, new ClipSoundOutput());
+    private boolean activeGameWasResumed;
+    private Model.TournamentSession activeTournament;
+    private final Model.TournamentHistoryRepository tournamentHistory =
+            new Model.TournamentHistoryRepository(Path.of(System.getProperty("user.home"),
+                    ".giraffes-ludo", "tournament-history"));
+
     @Override
     public void start(Stage primaryStage) {
         loadOptionalFonts();
+        applyAnimationSpeed();
+        settings.addListener(current -> applyAnimationSpeed());
         Scene scene = new Scene(
                 new StackPane(), 1280, 720);
         URL stylesheet = LudoApplication.class
@@ -66,6 +106,11 @@ public class LudoApplication extends Application {
         }
         scene.getStylesheets().add(
                 stylesheet.toExternalForm());
+        URL theme = LudoApplication.class
+                .getResource("/styles/theme.css");
+        if (theme != null) {
+            scene.getStylesheets().add(theme.toExternalForm());
+        }
         showMainMenu(scene);
         primaryStage.setTitle("Giraffes Ludo");
         primaryStage.setScene(scene);
@@ -106,10 +151,196 @@ public class LudoApplication extends Application {
                 view,
                 () -> showGameSetup(scene),
                 () -> showAdminLogin(scene),
-                () -> showGameHistory(scene));
+                () -> showGameHistory(scene),
+                () -> continueSavedGame(scene),
+                () -> showChallengeSelection(scene),
+                () -> showSettings(scene));
+        refreshContinueButton(view);
         view.getHowToPlayButton().setOnAction(event -> showHowToPlay(scene));
         view.getLearningLabButton().setOnAction(event -> showLearningLab(scene));
+        view.getTournamentButton().setOnAction(event -> showTournamentSetup(scene));
         scene.setRoot(view.getRoot());
+    }
+
+    // ------------------------------------------------------------------
+    // Assignment 7, Bonus 3: Game Settings
+
+    /** Applies the saved animation speed now and whenever it changes. */
+    private void applyAnimationSpeed() {
+        Motion.setUserFactor(settings.getSettings().animationSpeed().getFactor());
+    }
+
+    private void showSettings(Scene scene) {
+        SettingsView view = new SettingsView();
+        new SettingsController(view, settings, sound,
+                () -> showMainMenu(scene));
+        view.showSettings(settings.getSettings());
+        scene.setRoot(view.getRoot());
+    }
+
+    // ------------------------------------------------------------------
+    // Assignment 7, Bonus 2: Challenge Mode
+    // ------------------------------------------------------------------
+
+    /** Displays the challenge cards. */
+    private void showChallengeSelection(Scene scene) {
+        ChallengeSelectionView view = new ChallengeSelectionView();
+        new ChallengeSelectionController(
+                view,
+                () -> showMainMenu(scene),
+                (type, difficulty, name) ->
+                        startChallenge(scene, type, difficulty, name));
+        scene.setRoot(view.getRoot());
+    }
+
+    /**
+     * Starts a challenge: an ordinary two-player match plus a
+     * {@link Challenge} that follows the real game events. Challenge matches
+     * are not added to the game history and cannot be saved.
+     */
+    private void startChallenge(
+            Scene scene,
+            ChallengeType type,
+            GameDifficulty difficulty,
+            String challengerName) {
+        var players = ChallengeType.players(challengerName);
+        GameState state = type.createMatch(players, difficulty);
+        // Challenges use the default turn timer from Settings.
+        state.setTurnTimer(settings.getSettings().turnTimer(), 0);
+        Challenge challenge = type.create(players.get(0), state);
+
+        GameplayView view = new GameplayView(state);
+        GameplayController controller = new GameplayController(
+                view,
+                state,
+                new StepsDice(),
+                () -> confirmReturnToMenu(scene, view));
+        view.hideSaveGame();
+
+        ChallengePanelView panel = new ChallengePanelView(challenge);
+        panel.getRestartButton().setOnAction(event -> {
+            view.stopTimer();
+            startChallenge(scene, type, difficulty, challengerName);
+        });
+        view.addSidePanelCard(panel.getRoot());
+
+        Runnable showResult = () -> showChallengeResult(
+                scene, view, state, challenge, difficulty,
+                () -> startChallenge(scene, type, difficulty, challengerName));
+        controller.addEventListener(challenge);
+        controller.addEventListener(sound);
+        // Educational progress: only the challenger's answers count. The
+        // Rival is a stand-in opponent, so its answers must not create a
+        // learning profile. Each answer is recorded once, by this observer;
+        // the challenge itself listens on a different channel.
+        Model.QuestionObserver recorder = learningRepository.gameObserver(
+                () -> state.getActivePlayer().name(), failure ->
+                        System.getLogger(LudoApplication.class.getName())
+                                .log(System.Logger.Level.WARNING,
+                                        "Could not record educational progress",
+                                        failure));
+        controller.setLearningObserver(event -> {
+            if (state.getActivePlayer().equals(players.get(0))) {
+                recorder.onQuestionAnswered(event);
+            }
+        });
+        controller.addEventListener(new GameEventListener() {
+            @Override
+            public void onEffectsSettled() {
+                if (challenge.isFinished()) {
+                    Platform.runLater(showResult);
+                }
+            }
+        });
+        // A match that ends first has already failed the challenge.
+        controller.setOnGameOver(result -> showResult.run());
+
+        activeGameWasResumed = false;
+        activeGameState = state;
+        activeController = controller;
+        activeGameplayView = view;
+        scene.setRoot(view.getRoot());
+        view.startTimer();
+    }
+
+    /** Shows the success or failure card, once, after play has settled. */
+    private void showChallengeResult(
+            Scene scene,
+            GameplayView view,
+            GameState state,
+            Challenge challenge,
+            GameDifficulty difficulty,
+            Runnable restart) {
+        if (activeGameplayView != view || !challenge.isFinished()) {
+            return;
+        }
+        view.stopTimer();
+        activeGameplayView = null;
+        activeGameState = null;
+
+        sound.play(challenge.isSuccess()
+                ? SoundEffect.VICTORY : SoundEffect.DEFEAT);
+        ChallengeResultView result = new ChallengeResultView(
+                challenge, difficulty, state.getElapsedTime());
+        result.getRestartButton().setOnAction(event -> restart.run());
+        result.getMenuButton().setOnAction(
+                event -> showMainMenu(scene));
+        scene.setRoot(result.getRoot());
+    }
+
+    /** Enables Continue Game only if a save exists. */
+    private void refreshContinueButton(MainMenuView view) {
+        if (!savedGames.exists()) {
+            view.setContinueAvailable(false, null);
+            return;
+        }
+        SavedGameRepository.LoadResult found = savedGames.load();
+        if (found.status() == SavedGameRepository.Status.VALID) {
+            GameSnapshot saved = found.snapshot();
+            view.setContinueAvailable(true,
+                    "Resume your " + saved.difficulty().name().toLowerCase()
+                    + " game with " + saved.players().size()
+                    + " players, saved "
+                    + DateTimeFormatter.ofPattern("d MMM, HH:mm")
+                            .withZone(ZoneId.systemDefault())
+                            .format(found.savedAt()));
+        } else {
+            view.setContinueAvailable(true,
+                    "The saved game cannot be opened. Click for details.");
+        }
+    }
+
+    /** Loads the save and starts it, or explains why it cannot. */
+    private void continueSavedGame(Scene scene) {
+        SavedGameRepository.LoadResult found = savedGames.load();
+        switch (found.status()) {
+            case VALID -> {
+                GameState state;
+                try {
+                    state = GameState.restore(found.snapshot());
+                } catch (RuntimeException error) {
+                    GameDialog.showError(scene.getWindow(),
+                            "Saved Game Damaged",
+                            "The saved game cannot be continued. "
+                            + "Its file was left unchanged.");
+                    return;
+                }
+                startGameplay(scene, state, true,
+                        found.snapshot().bonusRollPending());
+            }
+            case NONE -> {
+                GameDialog.showInfo(scene.getWindow(), "No Saved Game",
+                        "There is no saved game yet. Use Save Game "
+                        + "during a match to continue it later.");
+                showMainMenu(scene);
+            }
+            case INCOMPATIBLE -> GameDialog.showError(scene.getWindow(),
+                    "Saved Game Not Compatible",
+                    found.message() + " The file was left unchanged.");
+            case CORRUPT -> GameDialog.showError(scene.getWindow(),
+                    "Saved Game Damaged",
+                    found.message() + " The file was left unchanged.");
+        }
     }
 
     private void showLearningLab(Scene scene) {
@@ -222,11 +453,140 @@ public class LudoApplication extends Application {
                 () -> showMainMenu(scene));
         scene.setRoot(view.getRoot());
     }
+
+    /** Opens a tournament lobby using the same validated setup as a normal game. */
+    private void showTournamentSetup(Scene scene) {
+        TournamentSetupView view = new TournamentSetupView();
+        view.setSelectedTurnTimer(settings.getSettings().turnTimer());
+        GameSetupView lobby = view.getPlayerSetup();
+        view.getHistoryButton().setOnAction(event -> showTournamentHistory(scene,
+                () -> scene.setRoot(view.getRoot())));
+        new GameSetupController(lobby, new GameSetup(),
+                () -> showMainMenu(scene),
+                players -> {
+                    Model.TournamentSession tournament = new Model.TournamentSession(
+                            players, GameDifficulty.fromSelection(lobby.getSelectedDifficulty()),
+                            view.getSelectedRounds());
+                    activeTournament = tournament;
+                    startTournamentRound(scene, tournament, lobby.getSelectedTurnTimer());
+                });
+        scene.setRoot(view.getRoot());
+    }
+
+    /** Every round uses the existing real board, dice, effects and question engine. */
+    private void startTournamentRound(Scene scene, Model.TournamentSession tournament,
+                                      Model.TurnTimerOption timer) {
+        if (activeTournament != tournament) return;
+        int round = tournament.startRound();
+        GameState state = GameState.forDifficulty(tournament.getPlayers(),
+                new Random(), tournament.getDifficulty());
+        state.setTurnTimer(timer, 0);
+        GameplayView view = new GameplayView(state);
+        GameplayController controller = new GameplayController(view, state, new StepsDice(),
+                () -> {
+                    confirmReturnToMenu(scene, view);
+                    if (activeGameplayView != view && activeTournament == tournament) {
+                        tournament.abandon();
+                        activeTournament = null;
+                        activeController = null;
+                    }
+                });
+        // Tournament rounds do not overwrite standard saves or the ordinary
+        // match history. Completed tournaments have their own archive.
+        view.hideSaveGame();
+        javafx.scene.control.Label roundLabel = Theme.chip(
+                "TOURNAMENT • " + round + " / " + tournament.getTotalRounds(), "pg-chip-cream");
+        roundLabel.setId("tournament-round-indicator");
+        roundLabel.setWrapText(true);
+        view.addSidePanelCard(roundLabel);
+        controller.addEventListener(sound);
+        controller.setLearningObserver(learningRepository.gameObserver(
+                () -> state.getActivePlayer().name(), failure ->
+                        System.getLogger(LudoApplication.class.getName()).log(
+                                System.Logger.Level.WARNING, "Could not record educational progress", failure)));
+        controller.setOnGameOver(result ->
+                showTournamentRoundResult(scene, view, tournament, round, timer, result));
+
+        activeGameWasResumed = false;
+        activeGameState = state;
+        activeController = controller;
+        activeGameplayView = view;
+        scene.setRoot(view.getRoot());
+        view.startTimer();
+    }
+
+    private void showTournamentRoundResult(Scene scene, GameplayView view,
+            Model.TournamentSession tournament, int round,
+            Model.TurnTimerOption timer, GameResult result) {
+        if (activeGameplayView != view || activeTournament != tournament) return;
+        tournament.recordRound(round, result);
+        view.stopTimer();
+        activeGameplayView = null;
+        activeGameState = null;
+        activeController = null;
+        boolean completed = tournament.getPhase() == Model.TournamentSession.Phase.COMPLETED;
+        sound.play(SoundEffect.VICTORY);
+        TournamentStandingsView standings = new TournamentStandingsView(tournament);
+        if (completed) {
+            saveCompletedTournament(tournament, standings);
+            standings.getRetryButton().setOnAction(event -> saveCompletedTournament(tournament, standings));
+            standings.getHistoryButton().setOnAction(event -> showTournamentHistory(scene,
+                    () -> scene.setRoot(standings.getRoot())));
+        }
+        standings.getNextButton().setOnAction(event -> {
+            if (activeTournament == tournament && scene.getRoot() == standings.getRoot()
+                    && tournament.getPhase() == Model.TournamentSession.Phase.BETWEEN_ROUNDS) {
+                standings.getNextButton().setDisable(true);
+                startTournamentRound(scene, tournament, timer);
+            }
+        });
+        standings.getMenuButton().setOnAction(event -> {
+            if (activeTournament != tournament || scene.getRoot() != standings.getRoot()) return;
+            if (!completed) {
+                if (!GameDialog.confirmLeaveGame(scene.getWindow())) return;
+                tournament.abandon();
+            }
+            activeTournament = null;
+            showMainMenu(scene);
+        });
+        scene.setRoot(standings.getRoot());
+    }
+
+    private void saveCompletedTournament(Model.TournamentSession tournament, TournamentStandingsView standings) {
+        try {
+            tournamentHistory.save(tournament);
+            standings.showArchiveStatus(true, "Tournament saved to history");
+        } catch (IOException | RuntimeException failure) {
+            System.getLogger(LudoApplication.class.getName()).log(System.Logger.Level.WARNING,
+                    "Could not save tournament history", failure);
+            standings.showArchiveStatus(false, "Could not save tournament. You can retry before leaving.");
+        }
+    }
+
+    private void showTournamentHistory(Scene scene, Runnable back) {
+        Model.TournamentHistoryRepository.LoadResult data;
+        String warning = null;
+        try {
+            data = tournamentHistory.loadAll();
+        } catch (IOException | RuntimeException failure) {
+            data = new Model.TournamentHistoryRepository.LoadResult(List.of(), 0);
+            warning = "Tournament history could not be opened. Please try again.";
+        }
+        TournamentHistoryView view = new TournamentHistoryView(data, warning, back, record -> {
+            TournamentStandingsView detail = new TournamentStandingsView(record.toSession());
+            detail.setArchiveReadOnly();
+            detail.getMenuButton().setOnAction(event -> showTournamentHistory(scene, back));
+            scene.setRoot(detail.getRoot());
+        });
+        scene.setRoot(view.getRoot());
+    }
+
     /**
      * Displays the game setup screen.
      */
     private void showGameSetup(Scene scene) {
         GameSetupView view = new GameSetupView();
+        view.setSelectedTurnTimer(settings.getSettings().turnTimer());
         GameSetup model = new GameSetup();
         new GameSetupController(
                 view,
@@ -235,7 +595,8 @@ public class LudoApplication extends Application {
                 players -> showGameplay(
                         scene,
                         players,
-                        view.getSelectedDifficulty()));
+                        view.getSelectedDifficulty(),
+                        view.getSelectedTurnTimer()));
         scene.setRoot(view.getRoot());
     }
     /**
@@ -251,7 +612,8 @@ public class LudoApplication extends Application {
     private void showGameplay(
             Scene scene,
             List<PlayerEntry> players,
-            String selectedDifficulty) {
+            String selectedDifficulty,
+            Model.TurnTimerOption turnTimer) {
         GameDifficulty difficulty =
                 GameDifficulty.fromSelection(
                         selectedDifficulty);
@@ -260,6 +622,19 @@ public class LudoApplication extends Application {
                         players,
                         new Random(),
                         difficulty);
+        state.setTurnTimer(turnTimer, 0);
+        startGameplay(scene, state, false, false);
+    }
+
+    /**
+     * Shows a match, either brand new or resumed from a save.
+     */
+    private void startGameplay(
+            Scene scene,
+            GameState state,
+            boolean resumed,
+            boolean extraRollPending) {
+        activeGameWasResumed = resumed;
         // Automatically save officially completed games.
         // FR-9.1, FR-9.7 | US-10
         GameHistorySaveController.register(
@@ -279,6 +654,8 @@ public class LudoApplication extends Application {
                 new StepsDice(),
                 () -> confirmReturnToMenu(scene, view));
 
+        controller.addEventListener(sound);
+
         controller.setLearningObserver(learningRepository.gameObserver(
                 () -> state.getActivePlayer().name(), failure -> {
                     System.getLogger(LudoApplication.class.getName()).log(
@@ -290,7 +667,17 @@ public class LudoApplication extends Application {
         controller.setOnGameOver(
                 result -> showResults(scene, view, result));
 
+        controller.setOnSaveGame(
+                snapshot -> savedGames.save(snapshot, Instant.now()));
+        if (resumed) {
+            view.setElapsedSeconds(state.getElapsedTime().toSeconds());
+            view.showExtraRoll(extraRollPending);
+            view.showGameMessage("Game resumed. "
+                    + state.getActivePlayer().name() + "'s turn");
+        }
+
         activeGameState = state;
+        activeController = controller;
         activeGameplayView = view;
         scene.setRoot(view.getRoot());
         view.startTimer();
@@ -354,12 +741,31 @@ public class LudoApplication extends Application {
         view.stopTimer();
         activeGameplayView = null;
         activeGameState = null;
+        discardSaveOfFinishedGame();
 
+        sound.play(SoundEffect.VICTORY);
         GameResultsView results = new GameResultsView(result);
         results.getMainMenuButton().setOnAction(
                 event -> showMainMenu(scene));
         scene.setRoot(results.getRoot());
     }
+    /**
+     * A finished match must not stay resumable. Only the save that this
+     * very match was resumed from is removed; the completed-game history is
+     * separate and untouched.
+     */
+    private void discardSaveOfFinishedGame() {
+        if (!activeGameWasResumed) {
+            return;
+        }
+        activeGameWasResumed = false;
+        try {
+            savedGames.delete();
+        } catch (IOException ignored) {
+            // A leftover save is harmless; it can be overwritten later.
+        }
+    }
+
     /**
      * Cleans up gameplay resources when closing.
      */
@@ -373,3 +779,4 @@ public class LudoApplication extends Application {
         launch(args);
     }
 }
+

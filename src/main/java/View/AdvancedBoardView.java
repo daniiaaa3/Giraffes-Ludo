@@ -60,6 +60,15 @@ public final class AdvancedBoardView extends StackPane {
     private final StackPane[][] cells;
     private final Pane movingLayer = new Pane();
 
+    private final PieceReactionManager reactions =
+            new PieceReactionManager(movingLayer, this::isAnimating);
+
+    /** @return the manager that gives the pieces their faces and reactions */
+    public PieceReactionManager getPieceReactions() {
+        return reactions;
+    }
+
+
     private final Set<BoardCell> sharedTrack = new HashSet<>();
     private final Map<BoardCell, PlayerColor> starts = new HashMap<>();
     // Inner-track start squares form the colored L beside each castle.
@@ -485,6 +494,7 @@ public final class AdvancedBoardView extends StackPane {
             throw new IllegalArgumentException("GameState cannot be null");
         }
         lastState = state;
+        reactions.beginRender();
         for (StackPane[] row : cells) {
             for (StackPane cell : row) {
                 cell.getChildren().removeIf(
@@ -567,7 +577,7 @@ public final class AdvancedBoardView extends StackPane {
                         event.consume();
                     });
                 }
-                pieceGroup.add(graphic, i % 2, i / 2);
+                reactions.decorate(piece, graphic, pieceGroup, i % 2, i / 2);
             }
             cells[pos.row()][pos.col()].getChildren().add(pieceGroup);
         }
@@ -608,6 +618,7 @@ public final class AdvancedBoardView extends StackPane {
 
         if (path.size() < 2) {
             renderPieces(state);
+            reactions.settled();
             if (onFinished != null) onFinished.run();
             return;
         }
@@ -616,6 +627,7 @@ public final class AdvancedBoardView extends StackPane {
         pendingCapturedPiece = captured;
         captureLanding = captured == null ? null : landing;
         animating = true;
+        reactions.willLand(piece);
 
         playPath(state, piece, path, Motion.STEP_MILLIS, () -> {
             if (captured == null) {
@@ -629,6 +641,7 @@ public final class AdvancedBoardView extends StackPane {
             contact.setOnFinished(event -> {
                 pendingCapturedPiece = null;
                 captureLanding = null;
+                reactions.captured(captured);
                 playPath(lastState, captured, List.of(landing, castleCell(captured)),
                         2 * Motion.STEP_MILLIS, () -> finishMove(onFinished));
             });
@@ -647,6 +660,7 @@ public final class AdvancedBoardView extends StackPane {
         flyer.setCenterX(centerX(path.get(0)));
         flyer.setCenterY(centerY(path.get(0)));
         movingLayer.getChildren().add(flyer);
+        Runnable removeFace = reactions.attachFlyerFace(piece, flyer);
 
         Timeline timeline = new Timeline();
         for (int i = 1; i < path.size(); i++) {
@@ -668,6 +682,7 @@ public final class AdvancedBoardView extends StackPane {
         timeline.setRate(Motion.speed());
         timeline.setOnFinished(event -> {
             movingLayer.getChildren().remove(flyer);
+            removeFace.run();
             movingPiece = null;
             afterPath.run();
         });
@@ -679,6 +694,7 @@ public final class AdvancedBoardView extends StackPane {
         captureLanding = null;
         renderPieces(lastState);
         animating = false;
+        reactions.settled();
         if (onFinished != null) onFinished.run();
     }
 

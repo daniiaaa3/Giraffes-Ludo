@@ -280,8 +280,8 @@ public final class GameHistoryView {
         TableColumn<GameHistoryRecord, Long> id =
                 column(
                         "Game #",
-                        55,
-                        70,
+                        78,
+                        92,
                         GameHistoryRecord::gameId);
 
         TableColumn<GameHistoryRecord, String> level =

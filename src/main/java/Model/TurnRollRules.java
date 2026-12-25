@@ -176,6 +176,20 @@ public class TurnRollRules {
     }
 
     /**
+     * Ends the active player's turn without a move, for example because a
+     * turn time limit ran out. Any pending move, bonus roll or six streak is
+     * dropped. A landing that is still being resolved must finish first.
+     */
+    void forfeitActiveTurn(PlayerEntry player) {
+        turnManager.requireActivePlayer(player);
+        if (phase == Phase.RESOLVING_LANDING) {
+            throw new IllegalStateException(
+                    "A move is still being resolved.");
+        }
+        passTurn(player);
+    }
+
+    /**
      * Ends the turn of the active player because that player has just
      * completed all pieces, even if a bonus roll was waiting (FR-6.7).
      */
@@ -276,6 +290,27 @@ public class TurnRollRules {
     }
    
  
+    /** @return true while an earned extra roll is waiting to be used */
+    boolean isBonusRollPending() {
+        return bonusRollPending;
+    }
+
+    /**
+     * Restores the turn state of a saved game. A save is only made while
+     * the game waits for a roll, so the phase is always AWAITING_ROLL.
+     */
+    void restoreAwaitingRoll(int savedConsecutiveSixes, boolean savedBonus) {
+        if (savedConsecutiveSixes < 0
+                || savedConsecutiveSixes >= MAX_CONSECUTIVE_SIXES) {
+            throw new IllegalArgumentException(
+                    "Saved count of sixes is out of range.");
+        }
+        this.phase = Phase.AWAITING_ROLL;
+        this.consecutiveSixes = savedConsecutiveSixes;
+        this.bonusAfterMove = false;
+        this.bonusRollPending = savedBonus;
+    }
+
     /**
      * Keeps the current player active while landing
      * effects are being resolved.

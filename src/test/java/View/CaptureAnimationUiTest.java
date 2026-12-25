@@ -187,11 +187,10 @@ public class CaptureAnimationUiTest {
 
             fixture.roll();
             Motion.setSpeed(0.5);
-            int highlighted = fixture.highlightedIndexAt(attackerPath.get(target - 3));
-            assertTrue(highlighted >= 0);
+            fixture.awaitHighlightedAt(attackerPath.get(target - 3));
             // Click and inspect the same FX turn before the first animation pulse.
             FxSupport.fx(() -> {
-                fixture.clickHighlighted(highlighted);
+                fixture.clickHighlightedAt(attackerPath.get(target - 3));
                 assertTrue(fixture.view.isAnimating());
                 assertTrue(fixture.rollButton().isDisabled());
                 assertEquals(attacker, fixture.state.getActivePlayer());

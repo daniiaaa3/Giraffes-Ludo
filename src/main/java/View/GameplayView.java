@@ -16,6 +16,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -56,6 +57,8 @@ public class GameplayView {
     private final Label extraRollBadge;
     private final Button rollButton;
     private final Button smartHintButton;
+    private final Button saveGameButton;
+    private final VBox rosterPanel;
     private final Button mainMenuButton;
     private final VBox rosterBox;
     private final List<RosterRow> rosterRows = new ArrayList<>();
@@ -69,12 +72,21 @@ public class GameplayView {
     private int elapsedSeconds = 0;
     private final Timeline timer;
     private final MovePreviewLayer movePreviewLayer;
+
     private final Popup boardGuidePopup = new Popup();
 
     private final PauseTransition movePreviewDelay =
             new PauseTransition(Duration.millis(350));
 
+    // Smart Turn Timer (Assignment 7, Bonus 4): a fast ticker
+    // that only asks the controller to look at the clock.
+    private final Timeline turnTicker;
 
+    private TurnTimerPanel turnTimerPanel;
+
+    private Runnable turnTick;
+
+    private Runnable turnSuspend;
     /** One player card in the roster. */
     private static final class RosterRow {
         final PlayerEntry player;
@@ -117,22 +129,31 @@ public class GameplayView {
         // the application-level return action.
         mainMenuButton = new Button("Main Menu");
         mainMenuButton.getStyleClass().add("gameplay-menu-button");
-        mainMenuButton.setMinWidth(130);
+        mainMenuButton.setMinWidth(Region.USE_PREF_SIZE);
         mainMenuButton.setDisable(true);
         UiEffects.interactive(mainMenuButton);
         smartHintButton = new Button("Smart Hint");
         smartHintButton.setId("smart-hint-button");
         smartHintButton.getStyleClass().add("gameplay-menu-button");
-        smartHintButton.setMinWidth(130);
+        smartHintButton.setMinWidth(Region.USE_PREF_SIZE);
         smartHintButton.setDisable(true);
 
         UiEffects.interactive(smartHintButton);
+        // Assignment 7, Bonus 1: enabled only at a stable checkpoint.
+        saveGameButton = new Button("Save Game");
+        saveGameButton.setId("save-game-button");
+        saveGameButton.getStyleClass().add("gameplay-menu-button");
+        saveGameButton.setMinWidth(Region.USE_PREF_SIZE);
+        saveGameButton.setDisable(true);
+        UiEffects.interactive(saveGameButton);
         Region navigationSpacer = new Region();
         HBox.setHgrow(navigationSpacer, Priority.ALWAYS);
+        turnChip.setMinWidth(Region.USE_PREF_SIZE);
+        timerChip.setMinWidth(Region.USE_PREF_SIZE);
         HBox topBar = new HBox(
-                14, turnChip, timerChip,
+                10, turnChip, timerChip,
                 navigationSpacer, smartHintButton,
-                mainMenuButton);
+                saveGameButton, mainMenuButton);
         topBar.setAlignment(Pos.CENTER_LEFT);
         topBar.getStyleClass().add("gameplay-top-bar");
         root.setTop(topBar);
@@ -142,7 +163,7 @@ public class GameplayView {
         rosterTitle.getStyleClass().add("panel-title");
         rosterBox = new VBox(10);
         rosterBox.setAlignment(Pos.TOP_CENTER);
-        VBox rosterPanel = new VBox(14, rosterTitle, rosterBox);
+        rosterPanel = new VBox(14, rosterTitle, rosterBox);
         rosterPanel.setAlignment(Pos.TOP_CENTER);
         rosterPanel.getStyleClass().add("side-panel");
         rosterPanel.setMinWidth(210);
@@ -230,8 +251,10 @@ public class GameplayView {
         diceSection.setMinWidth(210);
         diceSection.setPrefWidth(210);
         diceSection.setMaxWidth(210);
+        // Short windows scale the side panels down instead of overlapping.
         HBox gameArea = new HBox(
-                20, rosterPanel, boardViewport, diceSection);
+                20, new ScaleToFit(rosterPanel), boardViewport,
+                new ScaleToFit(diceSection));
         gameArea.setAlignment(Pos.CENTER);
         gameArea.setMinHeight(0);
         HBox.setHgrow(boardViewport, Priority.ALWAYS);
@@ -251,6 +274,22 @@ public class GameplayView {
         timer = new Timeline(new KeyFrame(
                 Duration.seconds(1), event -> updateTimer()));
         timer.setCycleCount(Timeline.INDEFINITE);
+        turnTicker = new Timeline(new KeyFrame(
+                Duration.millis(100), event -> {
+                    if (turnTick != null) {
+                        turnTick.run();
+                    }
+                }));
+        turnTicker.setCycleCount(Timeline.INDEFINITE);
+        // Never leave a ticker running once this screen has been replaced.
+        root.sceneProperty().addListener((o, was, now) -> {
+            if (now == null) {
+                turnTicker.stop();
+                if (turnTimerPanel != null) {
+                    turnTimerPanel.stop();
+                }
+            }
+        });
     }
     // ------------------------------------------------------ layout
     /**
@@ -282,20 +321,89 @@ public class GameplayView {
     /** Starts the game timer. */
     public void startTimer() {
         timer.play();
+        startTurnTicker();
     }
     /** Stops the game timer. */
     public void stopTimer() {
         timer.stop();
+        turnTicker.stop();
+        if (turnTimerPanel != null) {
+            turnTimerPanel.stop();
+        }
     }
     /** Pauses elapsed time during a leave-game confirmation. */
     public void pauseTimer() {
         timer.pause();
+        turnTicker.pause();
+        if (turnSuspend != null) {
+            turnSuspend.run();
+        }
     }
     /** Resumes elapsed time if the player stays in the game. */
     public void resumeTimer() {
         timer.play();
+        startTurnTicker();
+    }
+
+    private void startTurnTicker() {
+        if (turnTick != null) {
+            turnTicker.play();
+        }
+    }
+
+    // ------------------------------------------- Smart Turn Timer
+    /**
+     * Shows the countdown card and registers what the 100 ms ticker calls.
+     * Called once, only for matches that have a turn timer.
+     */
+    public void enableTurnTimer(Runnable tick, Runnable suspend) {
+        if (turnTimerPanel == null) {
+            turnTimerPanel = new TurnTimerPanel();
+            // Directly below the players, above any challenge card.
+            rosterPanel.getChildren().add(
+                    Math.min(2, rosterPanel.getChildren().size()),
+                    turnTimerPanel);
+        }
+        this.turnTick = tick;
+        this.turnSuspend = suspend;
+    }
+
+    /** Updates the countdown card (does nothing without a timer). */
+    public void showTurnTimer(Model.GameSetup.PlayerEntry player,
+            long remainingMs, double fraction, boolean warning, boolean paused) {
+        if (turnTimerPanel != null) {
+            turnTimerPanel.show(player.name(),
+                    PlayerPalette.hex(player.color()), remainingMs, fraction,
+                    warning, paused);
+        }
+    }
+
+    /** @return true if this match shows a turn timer */
+    public boolean hasTurnTimer() {
+        return turnTimerPanel != null;
+    }
+
+    /** True while the game window has a dialog or other window open on top. */
+    public boolean hasOtherWindowOpen() {
+        javafx.stage.Window mine = root.getScene() == null
+                ? null : root.getScene().getWindow();
+        for (javafx.stage.Window window : javafx.stage.Window.getWindows()) {
+            if (window != mine && window.isShowing()) {
+                return true;
+            }
+        }
+        return mine instanceof javafx.stage.Stage stage && stage.isIconified();
     }
     // -------------------------------------------- status and input
+    /**
+     * @return the reaction manager of the visible board (faces, reactions)
+     */
+    public PieceReactionManager getPieceReactions() {
+        return advancedBoardView == null
+                ? easyBoardView.getPieceReactions()
+                : advancedBoardView.getPieceReactions();
+    }
+
     /**
      * Reports whether a piece-movement animation is running.
      *
@@ -335,6 +443,44 @@ public class GameplayView {
     }
     public Button getSmartHintButton() {
         return smartHintButton;
+    }
+
+    /** Adds a card (such as the challenge progress) under the roster. */
+    public void addSidePanelCard(javafx.scene.Node card) {
+        rosterPanel.getChildren().add(card);
+    }
+
+    /** Hides Save Game in modes that cannot be saved (Challenge Mode). */
+    public void hideSaveGame() {
+        saveGameButton.setVisible(false);
+        saveGameButton.setManaged(false);
+    }
+
+    public Button getSaveGameButton() {
+        return saveGameButton;
+    }
+
+    /**
+     * Enables Save Game only when the game is at a stable checkpoint.
+     * While disabled, the tooltip explains when saving is possible.
+     */
+    public void setSaveEnabled(boolean enabled) {
+        saveGameButton.setDisable(!enabled);
+        saveGameButton.setTooltip(new Tooltip(enabled
+                ? "Save this game and continue it later from the main menu"
+                : "You can save while waiting for a dice roll, "
+                  + "not during a move, question or animation"));
+    }
+
+    /** Sets the on-screen timer, for example when a saved game resumes. */
+    public void setElapsedSeconds(long seconds) {
+        elapsedSeconds = (int) Math.max(0, Math.min(seconds, Integer.MAX_VALUE));
+        timerLabel.setText(String.format("Time %02d:%02d",
+                elapsedSeconds / 60, elapsedSeconds % 60));
+    }
+
+    public int getElapsedSeconds() {
+        return elapsedSeconds;
     }
 
     public void setSmartHintEnabled(boolean enabled) {

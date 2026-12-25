@@ -22,8 +22,17 @@ final class GameClock {
     private Instant stoppedAt;
 
     GameClock(InstantSource source) {
+        this(source, Duration.ZERO);
+    }
+
+    /** Creates a clock that already shows {@code alreadyElapsed} (resume). */
+    GameClock(InstantSource source, Duration alreadyElapsed) {
+        if (alreadyElapsed == null || alreadyElapsed.isNegative()) {
+            throw new IllegalArgumentException(
+                    "Elapsed time cannot be negative.");
+        }
         this.source = source;
-        this.startedAt = source.instant();
+        this.startedAt = source.instant().minus(alreadyElapsed);
     }
 
     void pause() {

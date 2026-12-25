@@ -53,6 +53,12 @@
 <groupId>org.apache.maven.plugins</groupId>
 <artifactId>maven-surefire-plugin</artifactId>
 <version>3.5.2</version>
+<configuration>
+<systemPropertyVariables>
+<!-- Keeps automated tests silent: no real audio device is used. -->
+<giraffes.sound.disabled>true</giraffes.sound.disabled>
+</systemPropertyVariables>
+</configuration>
 </plugin>
 <!-- 
                 Builds the runnable JAR: the game classes, its CSS and

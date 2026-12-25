@@ -38,3 +38,18 @@
 .ps-root .ps-empty-text { -fx-font-size: 16px; -fx-text-fill: #79556A; -fx-font-weight: bold; }
 .ps-root .ps-recent .history-table .column-header, .ps-root .ps-recent .history-table .filler { -fx-size: 31; }
 .ps-root .ps-recent .history-pill { -fx-padding: 3 6; }
+
+/* The editable player selector: one clean rounded field, no native inner box. */
+.ps-root .history-input .text-field {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-padding: 0 4 0 0;
+    -fx-text-fill: #592A42;
+}
+.ps-root .history-input .arrow-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0 4 0 6;
+}
+.ps-root .history-input .arrow { -fx-background-color: #A66C87; }

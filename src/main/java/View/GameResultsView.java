@@ -1,15 +1,17 @@
 package View;
 
+import Model.GameResult;
+import Model.GameSetup.PlayerEntry;
 import java.net.URL;
 import java.time.Duration;
 import java.util.List;
-
-import Model.GameResult;
-import Model.GameSetup.PlayerEntry;
+import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
+import javafx.animation.ParallelTransition;
 import javafx.animation.Timeline;
+import javafx.animation.TranslateTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
@@ -20,8 +22,11 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
 
 /**
  * The final results screen: finishing order, elapsed game time and
@@ -47,16 +52,17 @@ public class GameResultsView {
             throw new IllegalArgumentException("Result cannot be null.");
         }
 
-        Label title = new Label("Game Over");
-        title.getStyleClass().add("menu-title");
+        Label eyebrow = Theme.label("GIRAFFES LUDO  |  FINAL RESULTS", "pg-eyebrow");
+
+        Label title = Theme.label("Game Over", "pg-title");
 
         Label details = new Label("Difficulty: "
                 + displayName(result.difficulty().name())
                 + "    Game time: " + formatDuration(result.duration()));
         details.setId("result-details");
-        details.getStyleClass().add("menu-subtitle");
+        details.getStyleClass().add("pg-body");
 
-        VBox rows = new VBox(10);
+        VBox rows = new VBox(8);
         rows.setId("result-ranking");
         rows.setAlignment(Pos.CENTER_LEFT);
         rows.setMaxWidth(Double.MAX_VALUE);
@@ -65,13 +71,15 @@ public class GameResultsView {
             rows.getChildren().add(row(i + 1, ranking.get(i)));
         }
 
-        mainMenuButton.getStyleClass().add("primary-button");
-        mainMenuButton.setPrefWidth(230);
-        mainMenuButton.setMinHeight(44);
-        UiEffects.interactive(mainMenuButton);
+        mainMenuButton.getStyleClass().add("pg-btn-primary");
+        Theme.lift(mainMenuButton, 1.03);
+        mainMenuButton.setMinSize(190, 44);
 
-        // Keep the illustration next to the ranking so four players and
-        // the return button fit on the same screen.
+        Label congratulations = Theme.label("Congratulations from Gigi!", "pg-heading");
+        congratulations.setStyle("-fx-text-fill: #A54876;");
+
+        // The mascot stands beside the ranking so four players and the
+        // return button still fit on a short window.
         StackPane celebration = victoryMascot();
         HBox content = new HBox(22);
         content.setAlignment(Pos.CENTER);
@@ -81,29 +89,35 @@ public class GameResultsView {
         content.getChildren().add(rows);
         HBox.setHgrow(rows, Priority.ALWAYS);
 
-        Label congratulations = new Label("Congratulations from Gigi!");
-        congratulations.setStyle("-fx-font-size:18px;-fx-font-weight:bold;"
-                + "-fx-text-fill:#A54876;");
-
-        VBox card = new VBox(14, title, details, congratulations, content, mainMenuButton);
+        VBox card = new VBox(10, eyebrow, title, details, congratulations,
+                content, mainMenuButton);
+        VBox.setMargin(mainMenuButton, new Insets(8, 0, 0, 0));
         card.setAlignment(Pos.CENTER);
-        card.setPadding(new Insets(26));
-        card.setMaxSize(750, VBox.USE_PREF_SIZE);
-        card.getStyleClass().add("menu-card");
-        card.setStyle("-fx-padding:26;");
+        card.setPadding(new Insets(26, 36, 26, 36));
+        card.setMaxSize(760, VBox.USE_PREF_SIZE);
+        card.getStyleClass().add("pg-card");
 
-        root.setPadding(new Insets(18));
         root.getChildren().add(card);
-        root.getStyleClass().add("menu-root");
+        root.getStyleClass().add("pg-bg");
+
+        // A gentle entrance, like the Challenge Mode result card.
+        card.setOpacity(0);
+        card.setTranslateY(14);
+        FadeTransition fade = new FadeTransition(Motion.ms(320), card);
+        fade.setToValue(1);
+        TranslateTransition rise = new TranslateTransition(Motion.ms(320), card);
+        rise.setToY(0);
+        rise.setInterpolator(Interpolator.EASE_OUT);
+        new ParallelTransition(fade, rise).play();
     }
 
     private HBox row(int position, PlayerEntry player) {
-        StackPane avatar = AvatarImages.portrait(player.avatar(), position == 1 ? 50 : 42,
-                PlayerPalette.hex(player.color()));
+        StackPane avatar = AvatarImages.portrait(player.avatar(),
+                position == 1 ? 50 : 42, PlayerPalette.hex(player.color()));
 
         Label text = new Label(ordinal(position) + "  " + player.name()
                 + "  (" + PlayerPalette.displayName(player.color()) + ")");
-        text.getStyleClass().add("player-title");
+        text.getStyleClass().add("pg-heading");
         text.setWrapText(true);
         text.setMinWidth(0);
         text.setMaxWidth(Double.MAX_VALUE);
@@ -112,13 +126,11 @@ public class GameResultsView {
         HBox row = new HBox(12, avatar, text);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setMaxWidth(Double.MAX_VALUE);
-        row.setPadding(new Insets(7, 13, 7, 13));
+        row.setPadding(new Insets(6, 16, 6, 14));
+        row.getStyleClass().addAll("pg-card-soft", "result-row",
+                position == 1 ? "result-row-winner" : "result-row-other");
         if (position == 1) {
-            row.setStyle("-fx-background-color:#FFF5DF;-fx-background-radius:14;"
-                    + "-fx-border-color:#E8C77A;-fx-border-radius:14;");
-        } else {
-            row.setStyle("-fx-background-color:#FFF9FC;-fx-background-radius:12;"
-                    + "-fx-border-color:#EFDFE7;-fx-border-radius:12;");
+            row.getChildren().add(Theme.chip("Winner", "pg-chip-cream"));
         }
         return row;
     }
