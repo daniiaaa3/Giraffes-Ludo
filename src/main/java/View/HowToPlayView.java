@@ -1,5 +1,7 @@
 package View;
 
+import Model.GameTheme;
+
 import Model.GameDifficulty;
 import Model.GameState;
 import Model.MoveResult;
@@ -42,8 +44,8 @@ import java.util.Random;
  * AdvancedBoardView and DiceView. No duplicated board art or gameplay rules.
  */
 public final class HowToPlayView {
-    private static final String INK = "#512B45", MUTED = "#795C6D", ROSE = "#A54876";
-    private static final String BG = "#FDF3F8";
+    private static final String INK = "-edu-512b45", MUTED = "-edu-795c6d", ROSE = "-edu-a54876";
+    private static final String BG = "-edu-fdf3f8";
     private static final double BOARD_SIZE = 525;
     private final TrainingAcademy academy = new TrainingAcademy();
     private final BorderPane root = new BorderPane();
@@ -61,9 +63,10 @@ public final class HowToPlayView {
     private final Label feedback = text("", 14, MUTED, false);
     private final Label diceStatus = text("", 13, MUTED, true);
     private final Label specialName = text("Boost", 12, MUTED, true);
-    private final DiceView stepsDie = new DiceView();
-    private final DiceView specialDie = new DiceView();
-    private final VBox specialBox = new VBox(4, specialName, compactDie(specialDie));
+    private final GameTheme educationTheme;
+    private final DiceView stepsDie;
+    private final DiceView specialDie;
+    private final VBox specialBox;
     private final HBox diceRow = new HBox(14);
     private final HBox diceSection = new HBox(16);
     private final VBox actions = new VBox(9);
@@ -87,14 +90,27 @@ public final class HowToPlayView {
     private Timeline diceAnimation;
 
     public HowToPlayView(Runnable onBack) {
+        this(onBack, GameTheme.CLASSIC_PASTEL);
+    }
+
+    public HowToPlayView(Runnable onBack, GameTheme theme) {
+        educationTheme = Objects.requireNonNull(theme);
+        stepsDie = new DiceView(theme);
+        specialDie = new DiceView(theme);
+        specialBox = new VBox(4, specialName, compactDie(specialDie));
         Objects.requireNonNull(onBack);
         root.setStyle("-fx-background-color:" + BG + ";");
+        root.getStyleClass().add("education-theme-root");
+        if (theme == GameTheme.MIDNIGHT) {
+            root.getStyleClass().add("education-midnight");
+        }
+        GameThemeStyler.apply(root, theme);
         root.setPadding(new Insets(15, 20, 15, 20));
 
         Label title = text("How to play", 26, INK, true);
         Label subtitle = text("Learn with Gigi on the real board", 12, MUTED, false);
         VBox identity = new VBox(2, title, subtitle);
-        progress.setStyle("-fx-accent:#B95E88;");
+        progress.setStyle("-fx-accent:-edu-b95e88;");
         progress.setMaxWidth(Double.MAX_VALUE);
         VBox tracker = new VBox(5, progressLabel, progress);
         tracker.setPrefWidth(190);
@@ -110,7 +126,7 @@ public final class HowToPlayView {
         HBox playerChip = new HBox(7, activeDot, active);
         playerChip.setAlignment(Pos.CENTER);
         playerChip.setPadding(new Insets(7, 11, 7, 11));
-        playerChip.setStyle("-fx-background-color:#F8E9F0;-fx-background-radius:9;");
+        playerChip.setStyle("-fx-background-color:-edu-f8e9f0;-fx-background-radius:9;");
         HBox boardHeader = new HBox(10, difficulty, spring(), playerChip);
         boardHeader.setAlignment(Pos.CENTER_LEFT);
         boardViewport.setMinSize(0, 0);
@@ -132,7 +148,7 @@ public final class HowToPlayView {
         lessonPicker.setItems(FXCollections.observableArrayList(Lesson.values()));
         lessonPicker.setVisibleRowCount(12);
         lessonPicker.setMaxWidth(Double.MAX_VALUE);
-        lessonPicker.setStyle("-fx-background-color:white;-fx-border-color:#E3C9D8;-fx-border-radius:9;-fx-background-radius:9;-fx-font-size:13px;");
+        lessonPicker.setStyle("-fx-background-color:-edu-ffffff;-fx-border-color:-edu-e3c9d8;-fx-border-radius:9;-fx-background-radius:9;-fx-font-size:13px;");
         lessonPicker.setOnAction(e -> {
             if (!busy && !selectingLesson && lessonPicker.getValue() != null) {
                 academy.load(lessonPicker.getValue()); buildBoard(); refresh();
@@ -156,8 +172,8 @@ public final class HowToPlayView {
         diceSection.getChildren().addAll(diceRow, diceStatus);
         diceSection.setAlignment(Pos.CENTER_LEFT);
         diceSection.setPadding(new Insets(8, 14, 8, 14));
-        diceSection.setStyle("-fx-background-color:#FBF1F6;-fx-background-radius:12;"
-                +"-fx-border-color:#F0DEE7;-fx-border-radius:12;");
+        diceSection.setStyle("-fx-background-color:-edu-fbf1f6;-fx-background-radius:12;"
+                +"-fx-border-color:-edu-f0dee7;-fx-border-radius:12;");
 
         HBox dialogue = createInstructorDialogue();
         // Keep the dice directly below the conversation rather than pushing
@@ -169,9 +185,9 @@ public final class HowToPlayView {
         guideScroll.setFitToWidth(true);
         guideScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         guideScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        guideScroll.setStyle("-fx-background:white;-fx-background-color:transparent;-fx-border-color:transparent;");
+        guideScroll.setStyle("-fx-background:-edu-ffffff;-fx-background-color:transparent;-fx-border-color:transparent;");
         actions.setPadding(new Insets(11, 18, 13, 18));
-        actions.setStyle("-fx-background-color:white;-fx-border-color:#F1DFE8;-fx-border-width:1 0 0 0;-fx-background-radius:0 0 17 17;");
+        actions.setStyle("-fx-background-color:-edu-ffffff;-fx-border-color:-edu-f1dfe8;-fx-border-width:1 0 0 0;-fx-background-radius:0 0 17 17;");
         // The conversation and its dice scroll together if the window is
         // unusually small; the current playable action remains pinned.
         VBox rightCard = new VBox(guideScroll, actions);
@@ -298,8 +314,14 @@ public final class HowToPlayView {
     }
 
     private void styleSpeechBubble(boolean complete) {
-        speechCloud.setFill(Color.web(complete ? "#F2FBF5" : "#FFF7FB"));
-        speechCloud.setStroke(Color.web(complete ? "#A8D4B9" : "#DDA9C5"));
+        speechCloud.setFill(Color.web(complete
+                ? (educationTheme == GameTheme.MIDNIGHT ? "#223E35" : "#F2FBF5")
+                : (educationTheme == GameTheme.CLASSIC_PASTEL
+                    ? "#FFF7FB" : GameThemePalette.of(educationTheme).softSurface())));
+        speechCloud.setStroke(Color.web(complete
+                ? "#A8D4B9"
+                : (educationTheme == GameTheme.CLASSIC_PASTEL
+                    ? "#DDA9C5" : GameThemePalette.of(educationTheme).border())));
     }
 
     /**
@@ -415,11 +437,11 @@ public final class HowToPlayView {
     private void buildBoard() {
         GameState state = academy.practiceState();
         if (state.getDifficulty() == GameDifficulty.EASY) {
-            easyBoard = new EasyBoardView(); advancedBoard = null;
+            easyBoard = new EasyBoardView(educationTheme); advancedBoard = null;
             easyBoard.setOnPieceSelected(this::select);
             board = easyBoard;
         } else {
-            advancedBoard = new AdvancedBoardView(state); easyBoard = null;
+            advancedBoard = new AdvancedBoardView(state, educationTheme); easyBoard = null;
             advancedBoard.setOnPieceSelected(this::select);
             board = advancedBoard;
         }
@@ -467,7 +489,7 @@ public final class HowToPlayView {
         boolean complete = academy.phase() == Phase.COMPLETE;
         instruction.setText(complete ? "Well done! Lesson complete." : academy.guidance());
         instruction.setStyle("-fx-font-size:15px;-fx-font-weight:bold;-fx-text-fill:"
-                + (complete ? "#287D53" : INK) + ";");
+                + (complete ? "-edu-287d53" : INK) + ";");
         feedback.setText(academy.feedback());
         managed(feedback, !academy.feedback().isBlank());
         styleSpeechBubble(complete);
@@ -496,7 +518,7 @@ public final class HowToPlayView {
                 // The giraffe already confirms completion in the bubble;
                 // the footer provides Replay and Next lesson.
                 if (academy.completedCount() == Lesson.values().length) {
-                    Label all = text("All lessons completed. You're ready to play!", 13, "#287D53", false);
+                    Label all = text("All lessons completed. You're ready to play!", 13, "-edu-287d53", false);
                     all.setWrapText(true); actions.getChildren().add(all);
                 }
             }
@@ -653,7 +675,7 @@ public final class HowToPlayView {
         HBox item = new HBox(5, dot, l); item.setAlignment(Pos.CENTER_LEFT); return item;
     }
     private static String card() {
-        return "-fx-background-color:white;-fx-background-radius:17;-fx-border-color:#EED7E3;-fx-border-radius:17;"
+        return "-fx-background-color:-edu-ffffff;-fx-background-radius:17;-fx-border-color:-edu-eed7e3;-fx-border-radius:17;"
                 + "-fx-effect:dropshadow(gaussian,rgba(113,54,88,0.09),12,0.12,0,3);";
     }
     private static Label text(String s, int size, String color, boolean bold) {
@@ -664,8 +686,8 @@ public final class HowToPlayView {
     private static Button button(String name, boolean primary) {
         Button b=new Button(name); b.setMinHeight(primary?43:36);
         b.setStyle("-fx-font-size:14px;-fx-font-weight:bold;-fx-cursor:hand;-fx-background-radius:10;-fx-border-radius:10;-fx-padding:8 15;"
-                + "-fx-background-color:"+(primary?"linear-gradient(to bottom,#FBC1D7,#E995B7)":"#FFFFFF")+";"
-                + "-fx-text-fill:"+(primary?"#4E2340":INK)+";-fx-border-color:"+(primary?"#C96491":"#E7C5D5")+";");
+                + "-fx-background-color:"+(primary?"linear-gradient(to bottom,-edu-fbc1d7,-edu-e995b7)":"-edu-ffffff")+";"
+                + "-fx-text-fill:"+(primary?"-edu-4e2340":INK)+";-fx-border-color:"+(primary?"-edu-c96491":"-edu-e7c5d5")+";");
         UiEffects.interactive(b);
         return b;
     }

@@ -32,7 +32,19 @@ public final class BoardGuideCardView extends VBox {
     public BoardGuideCardView(
             GuideInfo info, Runnable onClose) {
 
-        CardDesign design = designFor(info.kind());
+        this(info, onClose, PopupTheme.classic());
+    }
+
+    public BoardGuideCardView(
+            GuideInfo info, Runnable onClose,
+            PopupTheme colors) {
+
+        CardDesign original = designFor(info.kind());
+
+        CardDesign design = new CardDesign(
+                colors.semanticAccent(original.accent()),
+                colors.semanticBackground(original.background()),
+                original.symbol());
 
         setId("board-guide-card");
 
@@ -64,7 +76,8 @@ public final class BoardGuideCardView extends VBox {
         symbol.setMaxSize(40, 40);
 
         symbol.setStyle(
-                "-fx-background-color: white;"
+                "-fx-background-color: "
+                        + colors.surface("#FFFFFF") + ";"
                 + "-fx-background-radius: 50;"
                 + "-fx-font-size: 23;"
                 + "-fx-text-fill: "
@@ -114,7 +127,7 @@ public final class BoardGuideCardView extends VBox {
 
         description.setStyle(
                 "-fx-font-size: 13;"
-                + "-fx-text-fill: #51404B;");
+                        + "-fx-text-fill: " + colors.text("#51404B") + ";");
 
         getChildren().addAll(header, description);
     }

@@ -1,0 +1,487 @@
+/* Default colors for Classic Pastel */
+
+.root {
+    -gt-heading: #512B45;
+    -gt-muted: #806B79;
+    -gt-eyebrow: #A66C87;
+    -gt-value: #8A3F65;
+    -gt-menu-tagline: #A05277;
+    -gt-menu-tile: #4B2542;
+}
+
+/* Main cards and gameplay panels */
+
+.game-theme-active .pg-card,
+.game-theme-active .gameplay-top-bar,
+.game-theme-active .side-panel,
+.game-theme-active .message-bar {
+    -fx-background-color: -gt-surface;
+    -fx-border-color: -gt-border;
+}
+
+.game-theme-active .pg-card-soft,
+.game-theme-active .turn-chip,
+.game-theme-active .timer-chip {
+    -fx-background-color: -gt-soft;
+    -fx-border-color: -gt-border;
+}
+
+/* Text */
+
+.game-theme-active .pg-title,
+.game-theme-active .pg-heading,
+.game-theme-active .panel-title,
+.game-theme-active .turn-label,
+.game-theme-active .timer-label,
+.game-theme-active .roster-name,
+.game-theme-active .dice-caption,
+.game-theme-active .message-text,
+.game-theme-active .pg-check {
+    -fx-text-fill: -gt-heading;
+}
+
+.game-theme-active .pg-body,
+.game-theme-active .pg-caption,
+.game-theme-active .pg-eyebrow {
+    -fx-text-fill: -gt-muted;
+}
+
+/* Player cards */
+
+.game-theme-active .roster-card {
+    -fx-background-color: -gt-soft;
+}
+
+/* Primary buttons */
+
+.game-theme-active .pg-btn-primary,
+.game-theme-active .roll-button,
+.game-theme-active .pg-seg:selected {
+    -fx-background-color: linear-gradient(
+        to bottom, -gt-accent, -gt-accent-end);
+    -fx-border-color: -gt-frame;
+    -fx-text-fill: -gt-accent-text;
+}
+
+.game-theme-active .pg-btn-primary:hover,
+.game-theme-active .roll-button:hover {
+    -fx-background-color: linear-gradient(
+        to bottom, -gt-accent-end, -gt-accent);
+}
+
+/* Secondary buttons */
+
+.game-theme-active .pg-btn-secondary,
+.game-theme-active .gameplay-menu-button,
+.game-theme-active .pg-tile,
+.game-theme-active .pg-seg {
+    -fx-background-color: -gt-surface;
+    -fx-border-color: -gt-border;
+    -fx-text-fill: -gt-heading;
+}
+
+.game-theme-active .pg-seg:selected {
+    -fx-background-color: -gt-accent;
+    -fx-border-color: -gt-frame;
+    -fx-text-fill: -gt-accent-text;
+}
+
+.game-theme-active .pg-btn-secondary:hover,
+.game-theme-active .gameplay-menu-button:hover,
+.game-theme-active .pg-tile:hover {
+    -fx-background-color: -gt-soft;
+    -fx-border-color: -gt-frame;
+}
+
+/* Settings controls */
+
+.game-theme-active .pg-check .box {
+    -fx-background-color: -gt-surface;
+    -fx-border-color: -gt-frame;
+}
+
+.game-theme-active .pg-check:selected .box {
+    -fx-background-color: -gt-accent;
+}
+
+.game-theme-active .pg-check:selected .mark {
+    -fx-background-color: -gt-accent-text;
+}
+
+.game-theme-active .pg-slider .track {
+    -fx-background-color: -gt-border;
+}
+
+.game-theme-active .pg-slider .thumb {
+    -fx-background-color: -gt-accent;
+    -fx-border-color: -gt-frame;
+}
+
+.game-theme-active .pg-scroll .scroll-bar .thumb {
+    -fx-background-color: -gt-frame;
+}
+
+.game-theme-active #settings-status {
+    -fx-background-color: #F0FDF4;
+    -fx-background-radius: 8;
+    -fx-padding: 4 8;
+}
+/* Setup, history, results and administration */
+
+.game-theme-active .menu-card,
+.game-theme-active .hero-card,
+.game-theme-active .setup-footer-bar,
+.game-theme-active .history-card,
+.game-theme-active .admin-login-card,
+.game-theme-active .admin-section-card {
+    -fx-background-color: -gt-surface;
+    -fx-border-color: -gt-border;
+}
+
+.game-theme-active .player-panel,
+.game-theme-active .player-number-badge,
+.game-theme-active .history-stat,
+.game-theme-active .history-count {
+    -fx-background-color: -gt-soft;
+}
+
+.game-theme-active .menu-title,
+.game-theme-active .setup-title,
+.game-theme-active .player-title,
+.game-theme-active .player-number,
+.game-theme-active .history-title,
+.game-theme-active .history-section-title,
+.game-theme-active .history-stat-value,
+.game-theme-active .history-empty-title,
+.game-theme-active .admin-title,
+.game-theme-active .admin-section-title {
+    -fx-text-fill: -gt-heading;
+}
+
+.game-theme-active .menu-subtitle,
+.game-theme-active .setup-subtitle,
+.game-theme-active .setup-eyebrow,
+.game-theme-active .setup-label,
+.game-theme-active .setup-hint,
+.game-theme-active .setup-color-caption,
+.game-theme-active .history-muted,
+.game-theme-active .history-stat-label,
+.game-theme-active .history-stat-caption,
+.game-theme-active .history-count,
+.game-theme-active .admin-subtitle,
+.game-theme-active .admin-field-label {
+    -fx-text-fill: -gt-muted;
+}
+
+/* Input fields */
+
+.game-theme-active .setup-name,
+.game-theme-active .setup-count,
+.game-theme-active .pg-field,
+.game-theme-active .pg-combo,
+.game-theme-active .history-input,
+.game-theme-active .admin-input {
+    -fx-background-color: -gt-surface;
+    -fx-border-color: -gt-border;
+    -fx-text-fill: -gt-heading;
+    -fx-prompt-text-fill: -gt-muted;
+}
+
+.game-theme-active .combo-box .list-cell {
+    -fx-text-fill: -gt-heading;
+    -fx-background-color: -gt-surface;
+}
+
+/* Navigation buttons */
+
+.game-theme-active .primary-button,
+.game-theme-active .admin-login-button {
+    -fx-background-color: linear-gradient(
+        to bottom, -gt-accent, -gt-accent-end);
+    -fx-border-color: -gt-frame;
+    -fx-text-fill: -gt-accent-text;
+}
+
+.game-theme-active .secondary-button,
+.game-theme-active .admin-back-button {
+    -fx-background-color: -gt-surface;
+    -fx-border-color: -gt-border;
+    -fx-text-fill: -gt-heading;
+}
+
+/* History tables */
+
+.game-theme-active.history-root .history-table {
+    -fx-background-color: -gt-surface;
+    -fx-border-color: -gt-border;
+}
+
+.game-theme-active.history-root .history-table .column-header-background {
+    -fx-background-color: -gt-soft;
+}
+
+.game-theme-active.history-root .history-table .column-header .label,
+.game-theme-active.history-root .history-table .table-cell {
+    -fx-text-fill: -gt-heading;
+}
+
+.game-theme-active.history-root .history-table .table-row-cell {
+    -fx-background-color: -gt-surface;
+    -fx-border-color: transparent transparent -gt-border transparent;
+}
+
+.game-theme-active.history-root .history-table .table-row-cell:odd {
+    -fx-background-color: -gt-soft;
+}
+
+.game-theme-active.history-root .history-table .table-row-cell:filled:selected {
+    -fx-background-color: -gt-soft;
+    -fx-border-color: -gt-frame;
+}
+
+/* Statistics and Trophy Room */
+
+.game-theme-active.ps-root .ps-chart,
+.game-theme-active.ps-root .ps-metric,
+.game-theme-active.tr-root .tr-metric,
+.game-theme-active.tr-root .tr-locked {
+    -fx-background-color: -gt-soft;
+    -fx-border-color: -gt-border;
+}
+
+.game-theme-active.ps-root .ps-metric-value,
+.game-theme-active.ps-root .ps-ring-value,
+.game-theme-active.ps-root .ps-level,
+.game-theme-active.tr-root .tr-metric-value,
+.game-theme-active.tr-root .tr-locked .tr-trophy-title {
+    -fx-text-fill: -gt-heading;
+}
+
+.game-theme-active.ps-root .ps-small,
+.game-theme-active.ps-root .ps-detail,
+.game-theme-active.tr-root .tr-small,
+.game-theme-active.tr-root .tr-detail,
+.game-theme-active.tr-root .tr-locked .tr-detail {
+    -fx-text-fill: -gt-muted;
+}
+/* Modal dialogs */
+
+.game-theme-active .game-dialog-card {
+    -fx-background-color: -gt-surface;
+    -fx-border-color: -gt-border;
+}
+
+.game-theme-active .dialog-heading {
+    -fx-text-fill: -gt-heading;
+}
+
+.game-theme-active .dialog-description,
+.game-theme-active .dialog-eyebrow {
+    -fx-text-fill: -gt-muted;
+}
+
+.game-theme-active .dialog-info .dialog-symbol-badge {
+    -fx-background-color: -gt-soft;
+}
+
+.game-theme-active .dialog-info .dialog-symbol {
+    -fx-text-fill: -gt-frame;
+}
+
+.game-theme-active .dialog-action,
+.game-theme-active .dialog-danger-action,
+.game-theme-active .dialog-error .dialog-action {
+    -fx-background-color: -gt-accent;
+    -fx-text-fill: -gt-accent-text;
+}
+
+.game-theme-active .dialog-action:hover,
+.game-theme-active .dialog-danger-action:hover,
+.game-theme-active .dialog-error .dialog-action:hover {
+    -fx-background-color: -gt-accent-end;
+}
+
+.game-theme-active .dialog-secondary-action {
+    -fx-background-color: -gt-soft;
+    -fx-border-color: -gt-border;
+    -fx-text-fill: -gt-heading;
+}
+
+.game-theme-active .dialog-secondary-action:hover {
+    -fx-background-color: -gt-surface;
+    -fx-border-color: -gt-frame;
+}
+/* Player setup theme */
+
+.game-theme-active .setup-avatar-button,
+.game-theme-active .color-choice {
+    -fx-background-color: -gt-surface;
+    -fx-border-color: -gt-border;
+}
+
+.game-theme-active .setup-avatar-button,
+.game-theme-active .color-choice-label,
+.game-theme-active .color-choice-check {
+    -fx-text-fill: -gt-heading;
+}
+
+.game-theme-active .setup-avatar-button:hover,
+.game-theme-active .color-choice:hover {
+    -fx-background-color: -gt-soft;
+    -fx-border-color: -gt-frame;
+}
+
+.game-theme-active .color-choice:selected {
+    -fx-background-color: -gt-soft;
+    -fx-border-width: 2.5;
+}
+
+.game-theme-active .player-panel {
+    -fx-border-color: -gt-border;
+}
+
+.game-theme-active .player-stripe {
+    -fx-background-color: -gt-accent;
+}
+
+.game-theme-active .player-color-status {
+    -fx-text-fill: -gt-muted;
+}
+
+/* Preserve player color identity */
+
+.game-theme-active .color-choice-red:selected,
+.game-theme-active .player-panel-red {
+    -fx-border-color: #E85561;
+}
+
+.game-theme-active .color-choice-blue:selected,
+.game-theme-active .player-panel-blue {
+    -fx-border-color: #4A90E2;
+}
+
+.game-theme-active .color-choice-green:selected,
+.game-theme-active .player-panel-green {
+    -fx-border-color: #49B77C;
+}
+
+.game-theme-active .color-choice-yellow:selected,
+.game-theme-active .player-panel-yellow {
+    -fx-border-color: #DBAF1A;
+}
+
+.game-theme-active .player-stripe-red {
+    -fx-background-color: #E85561;
+}
+
+.game-theme-active .player-stripe-blue {
+    -fx-background-color: #4A90E2;
+}
+
+.game-theme-active .player-stripe-green {
+    -fx-background-color: #49B77C;
+}
+
+.game-theme-active .player-stripe-yellow {
+    -fx-background-color: #F0C541;
+}
+
+/* Educational screens */
+
+.education-theme-root {
+    -edu-512b45: #512B45;
+    -edu-795c6d: #795C6D;
+    -edu-a54876: #A54876;
+    -edu-ffffff: #FFFFFF;
+    -edu-fdf3f8: #FDF3F8;
+    -edu-fff8fb: #FFF8FB;
+    -edu-fff9fc: #FFF9FC;
+    -edu-f8e9f0: #F8E9F0;
+    -edu-fbf1f6: #FBF1F6;
+    -edu-edd9e4: #EDD9E4;
+    -edu-eed8e3: #EED8E3;
+    -edu-e7c5d5: #E7C5D5;
+    -edu-eedce5: #EEDCE5;
+    -edu-e3c9d8: #E3C9D8;
+    -edu-f0dee7: #F0DEE7;
+    -edu-f1dfe8: #F1DFE8;
+    -edu-eed7e3: #EED7E3;
+    -edu-fbc1d7: #FBC1D7;
+    -edu-b95e88: #B95E88;
+    -edu-e995b7: #E995B7;
+    -edu-c96491: #C96491;
+    -edu-4e2340: #4E2340;
+    -edu-287d53: #287D53;
+    -edu-a23f4b: #A23F4B;
+    -edu-397aae: #397AAE;
+    -edu-ad7240: #AD7240;
+    -edu-945b2d: #945B2D;
+    -edu-9d691d: #9D691D;
+    -edu-eaf6ee: #EAF6EE;
+    -edu-e6f4e9: #E6F4E9;
+    -edu-fdecf0: #FDECF0;
+    -edu-fbe3e8: #FBE3E8;
+    -edu-fff1d2: #FFF1D2;
+    -edu-fff1d9: #FFF1D9;
+    -edu-a9d8bb: #A9D8BB;
+    -edu-f0b6c1: #F0B6C1;
+}
+
+.education-theme-root.game-theme-active {
+    -edu-512b45: -gt-heading;
+    -edu-795c6d: -gt-muted;
+    -edu-a54876: -gt-muted;
+    -edu-ffffff: -gt-surface;
+    -edu-fdf3f8: -gt-soft;
+    -edu-fff8fb: -gt-soft;
+    -edu-fff9fc: -gt-soft;
+    -edu-f8e9f0: -gt-soft;
+    -edu-fbf1f6: -gt-soft;
+    -edu-edd9e4: -gt-border;
+    -edu-eed8e3: -gt-border;
+    -edu-e7c5d5: -gt-border;
+    -edu-eedce5: -gt-border;
+    -edu-e3c9d8: -gt-border;
+    -edu-f0dee7: -gt-border;
+    -edu-f1dfe8: -gt-border;
+    -edu-eed7e3: -gt-border;
+    -edu-fbc1d7: -gt-accent;
+    -edu-b95e88: -gt-accent;
+    -edu-e995b7: -gt-accent-end;
+    -edu-c96491: -gt-frame;
+    -edu-4e2340: -gt-accent-text;
+}
+
+.education-theme-root.education-midnight {
+    -edu-287d53: #A5E0B8;
+    -edu-a23f4b: #FFB6BF;
+    -edu-397aae: #A7D8FF;
+    -edu-ad7240: #FFD1A3;
+    -edu-945b2d: #FFD1A3;
+    -edu-9d691d: #F5D890;
+    -edu-eaf6ee: #223E35;
+    -edu-e6f4e9: #223E35;
+    -edu-fdecf0: #472D3D;
+    -edu-fbe3e8: #472D3D;
+    -edu-fff1d2: #443D2D;
+    -edu-fff1d9: #443D2D;
+    -edu-a9d8bb: #79BB9B;
+    -edu-f0b6c1: #D08C9B;
+}
+
+.game-theme-active.education-theme-root .scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+
+/* Theme-aware turn timer */
+.game-theme-active .turn-timer-panel .pg-progress > .track {
+    -fx-background-color: -gt-border;
+}
+
+.game-theme-active .turn-timer-panel .pg-progress > .bar {
+    -fx-background-color: linear-gradient(to right, -gt-accent, -gt-accent-end);
+}
+
+.game-theme-active .turn-timer-warning .pg-progress > .bar {
+    -fx-background-color: linear-gradient(to right, #F3A0A8, #E9738C);
+}

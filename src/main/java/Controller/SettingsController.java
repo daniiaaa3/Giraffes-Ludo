@@ -3,6 +3,7 @@ package Controller;
 import Model.AnimationSpeed;
 import Model.TurnTimerOption;
 import Model.GameSettings;
+import Model.GameTheme;
 import Model.SettingsService;
 import Model.SoundEffect;
 import Model.SoundManager;
@@ -62,6 +63,17 @@ public class SettingsController {
             view.getTurnTimerButton(option).setOnAction(
                     event -> chooseTimer(option));
         }
+        for (GameTheme theme : GameTheme.values()) {
+
+            view.getThemeButton(theme).setOnAction(event -> {
+
+                if (!updatingView) {
+                    service.setTheme(theme);
+                    reportSaved();
+                }
+            });
+        }
+
         view.getResetButton().setOnAction(event -> {
             service.resetToDefaults();
             reportSaved();

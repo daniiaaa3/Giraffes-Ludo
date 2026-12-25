@@ -200,6 +200,12 @@ public final class GameDialog {
                     "Missing stylesheet: /styles/game-dialog.css");
         }
         popupScene.getStylesheets().add(css.toExternalForm());
+        GameThemeStyler.apply(
+                root, GameThemeStyler.themeOf(owner));
+
+
+        root.setStyle(root.getStyle()
+                + "-fx-background-color: transparent;");
         popupScene.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ESCAPE) {
                 popup.close();

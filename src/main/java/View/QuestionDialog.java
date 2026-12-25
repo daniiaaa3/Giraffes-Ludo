@@ -46,11 +46,11 @@ import javafx.stage.Window;
  */
 public final class QuestionDialog {
 
-    private static final String INK = "#55354B";
-    private static final String MUTED = "#8D7385";
-    private static final String PINK = "#B3558E";
-    private static final String BORDER = "#EBD8E3";
-    private static final String PANEL = "#FFFAFD";
+	private static final String INK = "-popup-ink";
+	private static final String MUTED = "-popup-muted";
+	private static final String PINK = "-popup-primary";
+	private static final String BORDER = "-popup-border";
+	private static final String PANEL = "-popup-panel";
 
     private static final double OPTION_WIDTH = 510;
     private static final double CONTENT_WIDTH = 532;
@@ -98,6 +98,7 @@ public final class QuestionDialog {
             Question question, Window owner) {
 
         Dialog<QuestionResultEvent> dialog = new Dialog<>();
+        PopupTheme colors = PopupTheme.from(owner);
 
         dialog.setTitle("Giraffes Ludo - Question");
         dialog.initStyle(StageStyle.TRANSPARENT);
@@ -113,7 +114,19 @@ public final class QuestionDialog {
         pane.setMinWidth(620);
 
         pane.setStyle(
-                "-fx-background-color: " + PANEL + ";"
+                "-popup-ink: " + colors.text("#55354B") + ";"
+                + "-popup-muted: " + colors.muted("#8D7385") + ";"
+                + "-popup-primary: " + colors.primary("#B3558E") + ";"
+                + "-popup-border: " + colors.border("#EBD8E3") + ";"
+                + "-popup-panel: " + colors.surface("#FFFAFD") + ";"
+                + "-popup-surface: " + colors.surface("#FFFFFF") + ";"
+                + "-popup-hover: " + colors.soft("#FFF1F8") + ";"
+                + "-popup-action-text: " + colors.actionText("#FFFFFF") + ";"
+                + "-popup-correct: " + colors.semanticBackground("#E6F5EC") + ";"
+                + "-popup-wrong: " + colors.semanticBackground("#FFF0F3") + ";"
+                + "-popup-correct-border: " + colors.semanticAccent("#4CA47A") + ";"
+                + "-popup-wrong-border: " + colors.semanticAccent("#D8748C") + ";"
+                + "-fx-background-color: " + PANEL + ";"
                 + "-fx-background-radius: 22;"
                 + "-fx-border-color: " + BORDER + ";"
                 + "-fx-border-radius: 22;"
@@ -135,7 +148,7 @@ public final class QuestionDialog {
         continueButton.setStyle(primaryButtonStyle());
 
         QuestionCardView questionCard =
-                new QuestionCardView(question);
+                new QuestionCardView(question, colors);
 
         Label chooseLabel =
                 new Label("SELECT YOUR ANSWER");
@@ -154,7 +167,7 @@ public final class QuestionDialog {
                 new AtomicReference<>();
 
         QuestionResultCardView feedbackCard =
-                new QuestionResultCardView();
+                new QuestionResultCardView(colors);
 
         /*
          * Observer Design Pattern:
@@ -244,19 +257,25 @@ public final class QuestionDialog {
             option.setMaxHeight(optionHeight);
 
             option.setStyle(
-                    answerStyle("#FFFFFF", BORDER));
+                    answerStyle(
+                            colors.surface("#FFFFFF"),
+                            colors.border("#EBD8E3")));
 
             option.setOnMouseEntered(event -> {
                 if (submitted.get() == null) {
                     option.setStyle(
-                            answerStyle("#FFF1F8", PINK));
+                            answerStyle(
+                                    colors.soft("#FFF1F8"),
+                                    colors.primary("#B3558E")));
                 }
             });
 
             option.setOnMouseExited(event -> {
                 if (submitted.get() == null) {
                     option.setStyle(
-                            answerStyle("#FFFFFF", BORDER));
+                            answerStyle(
+                                    colors.surface("#FFFFFF"),
+                                    colors.border("#EBD8E3")));
                 }
             });
 
@@ -292,13 +311,13 @@ public final class QuestionDialog {
 
                         button.setStyle(
                                 answerStyle(
-                                        "#E6F5EC", "#4CA47A"));
+                                        "-popup-correct", "-popup-correct-border"));
 
                     } else if (j == selectedIndex) {
 
                         button.setStyle(
                                 answerStyle(
-                                        "#FFF0F3", "#D8748C"));
+                                        "-popup-wrong", "-popup-wrong-border"));
 
                     } else {
 
@@ -487,7 +506,7 @@ public final class QuestionDialog {
         return "-fx-background-color: " + PINK + ";"
                 + "-fx-background-radius: 12;"
                 + "-fx-background-insets: 0;"
-                + "-fx-text-fill: white;"
+                + "-fx-text-fill: -popup-action-text;"
                 + "-fx-font-size: 13px;"
                 + "-fx-font-weight: bold;"
                 + "-fx-padding: 10 26;";

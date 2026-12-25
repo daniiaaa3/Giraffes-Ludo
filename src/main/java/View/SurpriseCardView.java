@@ -32,6 +32,7 @@ public final class SurpriseCardView extends StackPane {
     private final VBox cardFront;
 
     private final SurpriseEvent event;
+    private final PopupTheme colors;
 
     private boolean revealed;
     private boolean revealing;
@@ -49,11 +50,27 @@ public final class SurpriseCardView extends StackPane {
     public SurpriseCardView(
             SurpriseEvent event, String message) {
 
+        this(event, message, PopupTheme.classic());
+    }
+
+    public SurpriseCardView(
+            SurpriseEvent event, String message,
+            PopupTheme colors) {
+
+        this.colors = colors;
+
         this.event = Objects.requireNonNull(event);
 
         Objects.requireNonNull(message);
 
-        CardDesign design = designFor(event);
+        CardDesign original = designFor(event);
+
+        CardDesign design = new CardDesign(
+                original.title(),
+                original.symbol(),
+                colors.semanticAccent(original.accent()),
+                colors.semanticBackground(original.background()),
+                original.category());
 
         setId("surprise-card");
 
@@ -140,16 +157,21 @@ public final class SurpriseCardView extends StackPane {
     private VBox createCardBack() {
 
         Label brand = createLabel(
-                "GIRAFFES LUDO", 12, "#EBD4AA");
+                "GIRAFFES LUDO", 12,
+                colors.muted("#EBD4AA"));
 
         Label symbol = createSymbol(
-                "?", "#F5DDA8", "#75445F");
+                "?",
+                colors.text("#F5DDA8"),
+                colors.soft("#75445F"));
 
         Label title = createLabel(
-                "SURPRISE!", 28, "#FFFFFF");
+                "SURPRISE!", 28,
+                colors.text("#FFFFFF"));
 
         Label subtitle = createLabel(
-                "A mystery awaits", 13, "#EBD4AA");
+                "A mystery awaits", 13,
+                colors.muted("#EBD4AA"));
 
         VBox back = new VBox(
                 18, brand, symbol, title, subtitle);
@@ -157,15 +179,18 @@ public final class SurpriseCardView extends StackPane {
         back.setId("surprise-card-back");
 
         back.setAlignment(Pos.CENTER);
-
         back.setPadding(new Insets(20));
 
+        String background =
+                "linear-gradient(to bottom right, "
+                + colors.soft("#985B83") + ", "
+                + colors.surface("#49263E") + ")";
+
         back.setStyle(
-                "-fx-background-color: "
-                + "linear-gradient(to bottom right,"
-                + "#985B83, #49263E);"
+                "-fx-background-color: " + background + ";"
                 + "-fx-background-radius: 22;"
-                + "-fx-border-color: #DFB979;"
+                + "-fx-border-color: "
+                + colors.primary("#DFB979") + ";"
                 + "-fx-border-width: 2;"
                 + "-fx-border-radius: 22;");
 
@@ -189,12 +214,12 @@ public final class SurpriseCardView extends StackPane {
         Label symbol = createSymbol(
                 design.symbol(),
                 design.accent(),
-                "#FFFFFF");
+                colors.surface("#FFFFFF"));
 
         Label title = createLabel(
                 design.title(),
                 23,
-                "#592A42");
+                colors.text("#592A42"));
 
         title.setId("surprise-card-title");
 

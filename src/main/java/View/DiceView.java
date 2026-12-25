@@ -28,12 +28,30 @@ public class DiceView extends StackPane {
     private static final double PIP_RADIUS = 6;
 
     private final GridPane pipGrid;
+    private final String pipColor;
     private final Random animationRandom = new Random();
 
     private boolean rolling = false;
 
 
     public DiceView() {
+        this(Model.GameTheme.CLASSIC_PASTEL);
+    }
+
+    public DiceView(Model.GameTheme theme) {
+
+        GameThemePalette palette = GameThemePalette.of(theme);
+
+        boolean classic =
+                theme == Model.GameTheme.CLASSIC_PASTEL;
+
+        pipColor = classic
+                ? "#63324F"
+                : palette.text();
+
+        String borderColor = classic
+                ? "#D88CAD"
+                : palette.frame();
 
         setMinSize(DICE_SIZE, DICE_SIZE);
         setPrefSize(DICE_SIZE, DICE_SIZE);
@@ -42,14 +60,16 @@ public class DiceView extends StackPane {
         setAlignment(Pos.CENTER);
 
         setStyle(
-                "-fx-background-color: white;"
+                "-fx-background-color: " + palette.surface() + ";"
                 + "-fx-background-radius: 18;"
-                + "-fx-border-color: #D88CAD;"
+                + "-fx-border-color: " + borderColor + ";"
                 + "-fx-border-width: 2;"
                 + "-fx-border-radius: 18;"
                 + "-fx-effect: dropshadow(gaussian, "
-                + "rgba(110, 45, 80, 0.22), "
-                + "12, 0.2, 0, 5);"
+                + (classic
+                        ? "rgba(110, 45, 80, 0.22)"
+                        : palette.frame() + "44")
+                + ", 12, 0.2, 0, 5);"
         );
 
         pipGrid = new GridPane();
@@ -124,7 +144,7 @@ public class DiceView extends StackPane {
 
         Circle pip = new Circle(PIP_RADIUS);
 
-        pip.setFill(Color.web("#63324F"));
+        pip.setFill(Color.web(pipColor));
 
         pipGrid.add(pip, column, row);
     }

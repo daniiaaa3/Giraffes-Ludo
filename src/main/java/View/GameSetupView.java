@@ -294,9 +294,7 @@ public class GameSetupView {
         selectedAvatars.add(defaultAvatar);
         Button avatarButton = new Button("Avatar");
         avatarButton.setGraphic(AvatarImages.portrait(defaultAvatar, 38, "#E8C4D5"));
-        avatarButton.setStyle("-fx-background-color: white;-fx-border-color:#E9C8D7;"
-                + "-fx-border-radius:10;-fx-background-radius:10;-fx-padding:4 8;"
-                + "-fx-font-weight:bold;-fx-text-fill:#653B50;-fx-cursor:hand;");
+        avatarButton.getStyleClass().add("setup-avatar-button");
         avatarButton.setMinWidth(Region.USE_PREF_SIZE);
         avatarButton.setTooltip(new Tooltip("Change animal avatar (" + defaultAvatar.displayName() + ")"));
         avatarButton.setAccessibleText("Change avatar for Player " + (index + 1));
