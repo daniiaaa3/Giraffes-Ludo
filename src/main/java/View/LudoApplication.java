@@ -26,6 +26,11 @@ import Model.GameDifficulty;
 import Model.GameEventListener;
 import Model.LearningRepository;
 import Model.GameSetup;
+import Model.SoloMatch;
+import Model.SoloMatchRepository;
+import Model.MatchReview;
+import Model.MatchReviewRepository;
+import Model.TurnTimerOption;
 import Model.GameSetup.PlayerEntry;
 import Model.GameResult;
 import Model.GameSnapshot;
@@ -85,6 +90,13 @@ public class LudoApplication extends Application {
                             "settings.properties")));
     private final SoundManager sound =
             new SoundManager(settings, new ClipSoundOutput());
+    // Solo checkpoints/history have their own database and never enter
+    // the normal match history, tournament archive or multiplayer leaderboard.
+    private final SoloMatchRepository soloRepository = new SoloMatchRepository(
+            Path.of(System.getProperty("user.home"), ".giraffes-ludo", "solo.db"));
+    private final MatchReviewRepository reviewRepository = new MatchReviewRepository(
+            Path.of(System.getProperty("user.home"), ".giraffes-ludo", "match-reviews.db"));
+    private java.util.UUID lastRecordedReviewId;
     private boolean activeGameWasResumed;
     private Model.TournamentSession activeTournament;
     private final Model.TournamentHistoryRepository tournamentHistory =
@@ -159,7 +171,201 @@ public class LudoApplication extends Application {
         view.getHowToPlayButton().setOnAction(event -> showHowToPlay(scene));
         view.getLearningLabButton().setOnAction(event -> showLearningLab(scene));
         view.getTournamentButton().setOnAction(event -> showTournamentSetup(scene));
+        view.getSoloButton().setOnAction(event -> showSoloSetup(scene));
+        view.getReviewButton().setOnAction(event -> showReviewArchive(scene));
         scene.setRoot(view.getRoot());
+    }
+
+    // ------------------------------------------------------------------
+    // Play Against Gigi: human vs local computer
+    // ------------------------------------------------------------------
+    private void showReviewArchive(Scene scene) {
+        MatchReviewArchiveView archive = new MatchReviewArchiveView(reviewRepository,
+                () -> showMainMenu(scene));
+        scene.setRoot(archive.getRoot());
+    }
+
+    /**
+     * Record only completed standard, solo and tournament rounds. A
+     * resumed match is explicitly a segment starting at the checkpoint.
+     * Recording never touches the normal save or learning repositories.
+     */
+    private void attachMatchReview(Scene scene, GameplayController controller, GameState state,
+                                   MatchReview.Mode mode, String title, int botSeat, boolean resumed) {
+        lastRecordedReviewId = null;
+        try {
+            controller.enableMatchReview(new MatchReview.Recorder(state, mode, title, botSeat, resumed),
+                    recording -> {
+                        try {
+                            reviewRepository.save(recording);
+                            lastRecordedReviewId = recording.summary().id();
+                        } catch (IOException | RuntimeException failure) {
+                            System.getLogger(LudoApplication.class.getName()).log(
+                                    System.Logger.Level.WARNING, "Could not save match replay", failure);
+                            Platform.runLater(() -> GameDialog.showError(scene.getWindow(),
+                                    "Replay not saved",
+                                    "The match finished normally but its replay could not be archived."));
+                        }
+                    });
+        } catch (RuntimeException failure) {
+            System.getLogger(LudoApplication.class.getName()).log(
+                    System.Logger.Level.WARNING, "Replay recording could not start", failure);
+        }
+    }
+
+    private void attachResultReview(Scene scene, javafx.scene.control.Button button,
+                                    javafx.scene.Parent results) {
+        java.util.UUID reviewId = lastRecordedReviewId;
+        button.setVisible(reviewId != null);
+        button.setManaged(reviewId != null);
+        if (reviewId == null) return;
+        button.setOnAction(e -> {
+            try {
+                MatchReview.Recording recording = reviewRepository.load(reviewId)
+                        .orElseThrow(() -> new IOException("Replay not found."));
+                MatchReviewView replay = new MatchReviewView(recording, () -> scene.setRoot(results));
+                scene.setRoot(replay.getRoot());
+            } catch (IOException | RuntimeException failure) {
+                GameDialog.showError(scene.getWindow(), "Replay unavailable",
+                        "The completed match result is still available.");
+            }
+        });
+    }
+
+    private void showSoloSetup(Scene scene) {
+        SoloSetupView lobby = new SoloSetupView(settings.getSettings().turnTimer());
+        try {
+            lobby.showSaved(soloRepository.load().orElse(null));
+        } catch (IOException | RuntimeException failure) {
+            lobby.showSaveWarning("Saved solo match unavailable. A new match can still be started.");
+        }
+        lobby.getBackButton().setOnAction(event -> showMainMenu(scene));
+        lobby.getHistoryButton().setOnAction(event ->
+                showSoloHistory(scene, () -> scene.setRoot(lobby.getRoot())));
+        lobby.getStartButton().setOnAction(event -> {
+            try {
+                SoloMatch match = lobby.createMatch();
+                startSolo(scene, match, match.newGame(new Random(), lobby.getTurnTimer()), false);
+            } catch (RuntimeException error) {
+                lobby.showError(error.getMessage() == null ? "Could not start the solo match." : error.getMessage());
+            }
+        });
+        lobby.getResumeButton().setOnAction(event -> {
+            try {
+                SoloMatchRepository.SavedMatch saved = soloRepository.load()
+                        .orElseThrow(() -> new IOException("No saved solo match."));
+                startSolo(scene, saved.match(), GameState.restore(saved.snapshot()), true);
+            } catch (IOException | RuntimeException error) {
+                lobby.showSaveWarning("Could not resume the saved match. Your saved data was not changed.");
+            }
+        });
+        scene.setRoot(lobby.getRoot());
+    }
+
+    private void startSolo(Scene scene, SoloMatch match, GameState state, boolean resumed) {
+        GameplayView view = new GameplayView(state);
+        GameplayController controller = new GameplayController(view, state, new StepsDice(),
+                () -> leaveSolo(scene, view));
+        attachMatchReview(scene, controller, state, MatchReview.Mode.SOLO,
+                "Against Gigi · " + match.skill(), 1, resumed);
+        SoloOpponentPanel panel = new SoloOpponentPanel(match);
+        view.addSidePanelCard(panel.getRoot());
+        controller.addEventListener(sound);
+        Model.QuestionObserver recordHuman = learningRepository.gameObserver(
+                () -> match.human().name(), failure -> {
+                    System.getLogger(LudoApplication.class.getName()).log(System.Logger.Level.WARNING,
+                            "Could not record solo learning progress", failure);
+                    Platform.runLater(() -> view.showGameMessage("Learning progress could not be saved."));
+                });
+        controller.setLearningObserver(event -> {
+            if (!match.isOpponent(state.getActivePlayer())) recordHuman.onQuestionAnswered(event);
+        });
+        controller.setOnSaveGame(snapshot -> soloRepository.save(match, snapshot, Instant.now()));
+        controller.setOnGameOver(result -> showSoloResult(scene, view, match, result,
+                TurnTimerOption.fromSeconds(state.getTurnTimerSeconds())));
+        if (resumed) {
+            view.setElapsedSeconds(state.getElapsedTime().toSeconds());
+            view.showExtraRoll(state.isBonusRollPending());
+            view.showGameMessage("Solo match resumed. " + state.getActivePlayer().name() + "'s turn.");
+        }
+        activeGameWasResumed = false;
+        activeGameState = state;
+        activeController = controller;
+        activeGameplayView = view;
+        scene.setRoot(view.getRoot());
+        controller.enableSolo(match, new Random(), panel::show);
+        view.startTimer();
+    }
+
+    private void leaveSolo(Scene scene, GameplayView view) {
+        if (activeGameplayView != view || activeController == null) return;
+        GameplayController controller = activeController;
+        controller.suspendSolo();
+        view.pauseTimer();
+        pauseGameClock();
+        boolean leave = false;
+        try {
+            leave = GameDialog.confirmLeaveGame(scene.getWindow());
+        } finally {
+            if (!leave) {
+                resumeGameClock();
+                view.resumeTimer();
+                controller.resumeSolo();
+            }
+        }
+        if (!leave) return;
+        controller.disposeSolo();
+        view.stopTimer();
+        activeGameplayView = null;
+        activeGameState = null;
+        activeController = null;
+        showMainMenu(scene);
+    }
+
+    private void showSoloResult(Scene scene, GameplayView view, SoloMatch match,
+                                GameResult result, TurnTimerOption timer) {
+        if (activeGameplayView != view) return;
+        activeController.disposeSolo();
+        view.stopTimer();
+        activeGameplayView = null;
+        activeGameState = null;
+        activeController = null;
+        sound.play(match.humanWon(result) ? SoundEffect.VICTORY : SoundEffect.DEFEAT);
+        SoloResultsView results = new SoloResultsView(match, result);
+        attachResultReview(scene, results.getReplayButton(), results.getRoot());
+        Runnable archive = () -> {
+            try {
+                soloRepository.complete(match, result);
+                results.showArchiveStatus(true);
+            } catch (IOException | RuntimeException failure) {
+                results.showArchiveStatus(false);
+            }
+        };
+        archive.run();
+        results.getRetryButton().setOnAction(e -> archive.run());
+        results.getMenuButton().setOnAction(e -> showMainMenu(scene));
+        results.getHistoryButton().setOnAction(e ->
+                showSoloHistory(scene, () -> scene.setRoot(results.getRoot())));
+        results.getRematchButton().setOnAction(e -> {
+            SoloMatch next = SoloMatch.create(match.human().name(), match.human().color(),
+                    match.human().avatar(), match.board(), match.skill());
+            startSolo(scene, next, next.newGame(new Random(), timer), false);
+        });
+        scene.setRoot(results.getRoot());
+    }
+
+    private void showSoloHistory(Scene scene, Runnable back) {
+        List<SoloMatchRepository.Result> data;
+        String warning = null;
+        try {
+            data = soloRepository.history();
+        } catch (IOException | RuntimeException failure) {
+            data = List.of();
+            warning = "Solo history could not be opened. Your records were not changed.";
+        }
+        SoloHistoryView history = new SoloHistoryView(data, warning);
+        history.getBackButton().setOnAction(e -> back.run());
+        scene.setRoot(history.getRoot());
     }
 
     // ------------------------------------------------------------------
@@ -491,6 +697,8 @@ public class LudoApplication extends Application {
                         activeController = null;
                     }
                 });
+        attachMatchReview(scene, controller, state, MatchReview.Mode.TOURNAMENT,
+                "Tournament round " + round, -1, false);
         // Tournament rounds do not overwrite standard saves or the ordinary
         // match history. Completed tournaments have their own archive.
         view.hideSaveGame();
@@ -654,6 +862,8 @@ public class LudoApplication extends Application {
                 new StepsDice(),
                 () -> confirmReturnToMenu(scene, view));
 
+        attachMatchReview(scene, controller, state, MatchReview.Mode.MULTIPLAYER,
+                "Local multiplayer", -1, resumed);
         controller.addEventListener(sound);
 
         controller.setLearningObserver(learningRepository.gameObserver(
@@ -745,6 +955,7 @@ public class LudoApplication extends Application {
 
         sound.play(SoundEffect.VICTORY);
         GameResultsView results = new GameResultsView(result);
+        attachResultReview(scene, results.getReplayButton(), results.getRoot());
         results.getMainMenuButton().setOnAction(
                 event -> showMainMenu(scene));
         scene.setRoot(results.getRoot());
@@ -771,6 +982,7 @@ public class LudoApplication extends Application {
      */
     @Override
     public void stop() {
+        if (activeController != null) activeController.disposeSolo();
         if (activeGameplayView != null) {
             activeGameplayView.stopTimer();
         }
