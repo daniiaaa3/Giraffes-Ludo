@@ -69,6 +69,11 @@ final class Theme {
     }
 
     static void scale(Node node, double target) {
+        if (ReducedMotion.isEnabled(node)) {
+            node.setScaleX(1.0);
+            node.setScaleY(1.0);
+            return;
+        }
         ScaleTransition animation = new ScaleTransition(Motion.ms(130), node);
         animation.setToX(target);
         animation.setToY(target);

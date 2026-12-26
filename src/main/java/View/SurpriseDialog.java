@@ -447,6 +447,7 @@ public static void show(
     private static <T> Optional<T> showWithBackdrop(
             Dialog<T> dialog, Window owner) {
  LargeText.inherit(owner, dialog.getDialogPane());
+ ReducedMotion.inherit(owner, dialog.getDialogPane());
         if (owner == null
                 || owner.getScene() == null
                 || !(owner.getScene().getRoot() instanceof Pane pane)) {

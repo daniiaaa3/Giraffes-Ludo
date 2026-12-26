@@ -187,6 +187,22 @@ public class DiceView extends StackPane {
         }
 
         rolling = true;
+        if (ReducedMotion.isEnabled(this)) {
+
+            setRotate(0);
+            setValue(finalValue);
+
+            javafx.application.Platform.runLater(() -> {
+
+                rolling = false;
+
+                if (onFinished != null) {
+                    onFinished.run();
+                }
+            });
+
+            return;
+        }
 
         Timeline rollingTimeline = new Timeline(
                 new KeyFrame(

@@ -322,7 +322,24 @@ public final class SurpriseCardView extends StackPane {
         }
 
         revealing = true;
+        if (ReducedMotion.isEnabled(this)) {
 
+            cardBack.setVisible(false);
+            cardFront.setVisible(true);
+
+            setScaleX(1.0);
+
+            revealed = true;
+            revealing = false;
+
+            setAccessibleText(designFor(event).title());
+
+            if (onFinished != null) {
+                onFinished.run();
+            }
+
+            return;
+        }
         revealAnimation = new Timeline(
 
                 new KeyFrame(

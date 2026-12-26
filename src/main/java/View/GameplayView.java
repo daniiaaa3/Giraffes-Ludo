@@ -761,7 +761,14 @@ public void showRecommendedPiece(
                 pulse.setFromX(1); pulse.setFromY(1);
                 pulse.setToX(1.12); pulse.setToY(1.12);
                 pulse.setAutoReverse(true); pulse.setCycleCount(2);
-                pulse.play();
+                if (row.avatar.getScene() == null) {
+
+                    ReducedMotion.playDecorative(row.avatar, pulse);
+
+                } else if (!ReducedMotion.isEnabled(row.avatar)) {
+
+                    pulse.play();
+                }
             }
         }
     }
@@ -917,7 +924,8 @@ public void showRecommendedPiece(
                 boardView.getScene().getWindow(),
                 anchor.getX(),
                 anchor.getY());
-
+        ReducedMotion.inherit(
+                boardView.getScene().getWindow(), card);
         card.playReveal();
     }
 

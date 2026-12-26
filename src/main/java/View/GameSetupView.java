@@ -484,6 +484,11 @@ public class GameSetupView {
      * @param tile the color tile selected by the user
      */
     private void playColorSelectionAnimation(ToggleButton tile) {
+        if (ReducedMotion.isEnabled(tile)) {
+            tile.setScaleX(1);
+            tile.setScaleY(1);
+            return;
+        }
         ScaleTransition pop = new ScaleTransition(animationDuration(95), tile);
         pop.setToX(1.045);
         pop.setToY(1.045);
@@ -512,6 +517,11 @@ public class GameSetupView {
      * @param scale target scale factor
      */
     private void animateButton(Button button, double scale) {
+        if (ReducedMotion.isEnabled(button)) {
+            button.setScaleX(1);
+            button.setScaleY(1);
+            return;
+        }
         ScaleTransition transition = new ScaleTransition(
                 animationDuration(135), button);
         transition.setToX(scale);
@@ -535,7 +545,8 @@ public class GameSetupView {
         slide.setFromY(10);
         slide.setToY(0);
 
-        new ParallelTransition(fade, slide).play();
+        ReducedMotion.playDecorative(
+                card, new ParallelTransition(fade, slide));
     }
 
     /**
@@ -552,6 +563,12 @@ public class GameSetupView {
             playerCard.setManaged(active);
 
             if (active && !wasManaged) {
+                if (playerCard.getScene() == null
+                        || ReducedMotion.isEnabled(playerCard)) {
+
+                    playerCard.setOpacity(1);
+                    continue;
+                }
                 FadeTransition reveal = new FadeTransition(
                         animationDuration(230), playerCard);
                 reveal.setFromValue(0);

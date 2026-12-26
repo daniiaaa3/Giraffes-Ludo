@@ -43,6 +43,9 @@ public final class PieceAnimationController {
 
     /** Two quick hops with a squash on every landing. */
     void bounce(ExpressivePieceView piece, double height, int hops) {
+        if (ReducedMotion.isEnabled(layer)) {
+            return;
+        }
         Node node = piece.getBody();
         Timeline t = new Timeline();
         double step = 190;
@@ -74,6 +77,9 @@ public final class PieceAnimationController {
 
     /** A single small squash, used when a piece settles on its square. */
     void squash(ExpressivePieceView piece) {
+        if (ReducedMotion.isEnabled(layer)) {
+            return;
+        }
         Node node = piece.getBody();
         Timeline t = new Timeline(
                 new KeyFrame(Duration.ZERO,
@@ -92,6 +98,9 @@ public final class PieceAnimationController {
 
     /** A slow droop and a small shake for sad or disappointed pieces. */
     void droop(ExpressivePieceView piece) {
+        if (ReducedMotion.isEnabled(layer)) {
+            return;
+        }
         Node node = piece.getBody();
         Timeline t = new Timeline(
                 new KeyFrame(Duration.ZERO,
@@ -110,6 +119,9 @@ public final class PieceAnimationController {
 
     /** Six small four-point stars that burst outwards and fade. */
     void sparkle(double x, double y, Color color) {
+        if (ReducedMotion.isEnabled(layer)) {
+            return;
+        }
         for (int i = 0; i < 6; i++) {
             double angle = Math.toRadians(i * 60 + 15);
             Polygon star = star(4.5, color);
@@ -143,6 +155,9 @@ public final class PieceAnimationController {
 
     /** Lightweight confetti: a dozen small rectangles drifting down. */
     void confetti(double x, double y) {
+        if (ReducedMotion.isEnabled(layer)) {
+            return;
+        }
         Color[] palette = {Color.web("#F472B6"), Color.web("#A78BFA"),
                 Color.web("#FBBF24"), Color.web("#34D399"),
                 Color.web("#60A5FA")};
@@ -175,6 +190,9 @@ public final class PieceAnimationController {
 
     /** A tiny crown that pops above the piece, bobs and fades out. */
     void crown(double x, double y, double pieceRadius) {
+        if (ReducedMotion.isEnabled(layer)) {
+            return;
+        }
         double w = pieceRadius * 1.2;
         double h = pieceRadius * 0.8;
         Polygon crown = new Polygon(

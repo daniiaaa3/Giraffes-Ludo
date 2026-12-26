@@ -382,6 +382,15 @@ public final class QuestionDialog {
 
         dialog.setOnShown(event -> {
 
+            if (ReducedMotion.isEnabledFor(owner)) {
+
+                pane.setOpacity(1);
+                pane.setScaleX(1);
+                pane.setScaleY(1);
+
+                return;
+            }
+
             pane.setOpacity(0);
             pane.setScaleX(0.97);
             pane.setScaleY(0.97);
@@ -404,6 +413,7 @@ public final class QuestionDialog {
                     fade, scale).play();
         });
         LargeText.inherit(owner, pane);
+        ReducedMotion.inherit(owner, pane);
         return dialog;
 
     }

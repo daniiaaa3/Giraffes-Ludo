@@ -935,6 +935,23 @@ public class EasyBoardView extends StackPane {
     void animateMove(GameState gameState, Piece piece, int fromProgress,
             Piece captured, Runnable onFinished) {
         if (animating) return;
+        if (ReducedMotion.isEnabled(this)) {
+
+            animating = true;
+
+            reactions.willLand(piece);
+
+            if (captured != null) {
+                reactions.captured(captured);
+            }
+
+            lastState = gameState;
+
+            javafx.application.Platform.runLater(
+                    () -> finishMove(onFinished));
+
+            return;
+        }
 
         List<BoardCell> path = new ArrayList<>();
         int toProgress = piece.getProgress();
@@ -1461,6 +1478,12 @@ public class EasyBoardView extends StackPane {
      */
 
     private void animateSelectablePiece(Circle piece, double size) {
+
+        if (ReducedMotion.isEnabled(this)) {
+            piece.setScaleX(1.0);
+            piece.setScaleY(1.0);
+            return;
+        }
 
         ScaleTransition animation = new ScaleTransition(
 

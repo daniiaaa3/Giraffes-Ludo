@@ -72,8 +72,31 @@ public final class PieceReactionManager {
         layer.sceneProperty().addListener((obs, old, scene) -> {
             if (scene == null) {
                 shutDown();
-            } else if (enabled) {
-                blinkTimer.play();
+            }
+        });
+
+        ReducedMotion.observe(layer, reduced -> {
+
+            blinkTimer.stop();
+            blink.set(1.0);
+
+            if (reduced) {
+
+                animations.stopAll();
+
+                live.values().forEach(view -> {
+
+                    Node body = view.getBody();
+
+                    body.setTranslateY(0);
+                    body.setScaleX(1);
+                    body.setScaleY(1);
+                    body.setRotate(0);
+                });
+
+            } else if (layer.getScene() != null && enabled) {
+
+                blinkTimer.playFromStart();
             }
         });
     }

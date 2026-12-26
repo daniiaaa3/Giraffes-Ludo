@@ -190,6 +190,7 @@ final class AvatarImages {
         });
         popup.setScene(scene);
         LargeText.inherit(owner, root);
+        ReducedMotion.inherit(owner, root);
 
         card.setOpacity(0);
         card.setScaleX(0.97);
@@ -200,6 +201,16 @@ final class AvatarImages {
                 popup.setY(owner.getY() + (owner.getHeight() - popup.getHeight()) / 2);
             } else {
                 popup.centerOnScreen();
+            }
+            if (ReducedMotion.isEnabledFor(owner)) {
+
+                card.setOpacity(1);
+                card.setScaleX(1);
+                card.setScaleY(1);
+
+                Platform.runLater(apply::requestFocus);
+
+                return;
             }
             FadeTransition fade = new FadeTransition(Motion.ms(180), card);
             fade.setToValue(1);

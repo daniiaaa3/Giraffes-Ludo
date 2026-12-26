@@ -110,11 +110,16 @@ public class GameResultsView {
         card.setOpacity(0);
         card.setTranslateY(14);
         FadeTransition fade = new FadeTransition(Motion.ms(320), card);
+        fade.setFromValue(0);
         fade.setToValue(1);
+
         TranslateTransition rise = new TranslateTransition(Motion.ms(320), card);
+        rise.setFromY(14);
         rise.setToY(0);
         rise.setInterpolator(Interpolator.EASE_OUT);
-        new ParallelTransition(fade, rise).play();
+
+        ReducedMotion.playDecorative(
+                card, new ParallelTransition(fade, rise));
     }
 
     private HBox row(int position, PlayerEntry player) {
@@ -185,16 +190,7 @@ public class GameResultsView {
                         new KeyValue(giraffe.translateYProperty(), 0, Interpolator.EASE_BOTH),
                         new KeyValue(giraffe.scaleXProperty(), 1, Interpolator.EASE_BOTH),
                         new KeyValue(giraffe.scaleYProperty(), 1, Interpolator.EASE_BOTH)));
-        stage.sceneProperty().addListener((obs, oldScene, newScene) -> {
-            victory.stop();
-            giraffe.setOpacity(1);
-            giraffe.setTranslateY(0);
-            giraffe.setScaleX(1);
-            giraffe.setScaleY(1);
-            if (newScene != null) {
-                victory.playFromStart();
-            }
-        });
+        ReducedMotion.playDecorative(giraffe, victory);
         return stage;
     }
 

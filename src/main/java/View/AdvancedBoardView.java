@@ -491,6 +491,11 @@ public final class AdvancedBoardView extends StackPane {
     }
 
     private void animateSelectablePiece(Circle piece, double scale) {
+        if (ReducedMotion.isEnabled(this)) {
+            piece.setScaleX(1.0);
+            piece.setScaleY(1.0);
+            return;
+        }
         ScaleTransition transition = new ScaleTransition(
                 Duration.millis(125), piece);
         transition.setToX(scale);
@@ -641,6 +646,23 @@ public final class AdvancedBoardView extends StackPane {
     void animateMove(GameState state, Piece piece, int fromProgress,
             Piece captured, Runnable onFinished) {
         if (animating) return;
+        if (ReducedMotion.isEnabled(this)) {
+
+            animating = true;
+
+            reactions.willLand(piece);
+
+            if (captured != null) {
+                reactions.captured(captured);
+            }
+
+            lastState = state;
+
+            javafx.application.Platform.runLater(
+                    () -> finishMove(onFinished));
+
+            return;
+        }
 
         List<BoardCell> path = new ArrayList<>();
         int toProgress = piece.getProgress();
