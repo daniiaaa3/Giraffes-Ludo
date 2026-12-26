@@ -228,6 +228,7 @@ public class GameplayController {
     // US-09 / FR-8.4: told once, after the last move has been resolved.
     private Consumer<GameResult> onGameOver;
     private SaveGameHandler saveHandler;
+    private String saveSuccessMessage;
     private boolean diceRolling;
     private final List<GameEventListener> eventListeners = new ArrayList<>();
     private final Map<PlayerEntry, Integer> reportedTurns = new HashMap<>();
@@ -471,7 +472,13 @@ private void handleSmartHint() {
 
     /** Registers where "Save Game" writes to; without it saving is off. */
     public void setOnSaveGame(SaveGameHandler handler) {
+        setOnSaveGame(handler, null);
+    }
+
+    /** A mode may supply its own navigation hint without altering save rules. */
+    public void setOnSaveGame(SaveGameHandler handler, String successMessage) {
         this.saveHandler = handler;
+        this.saveSuccessMessage = successMessage;
         refreshView();
     }
 
@@ -491,7 +498,8 @@ private void handleSmartHint() {
             }
             saveHandler.save(gameState.createSnapshot());
             view.showGameMessage(
-                    soloMatch == null
+                    saveSuccessMessage != null ? saveSuccessMessage
+                    : soloMatch == null
                     ? "Game saved. Choose Continue Game in the main menu to resume it later"
                     : "Solo match saved. Open Play Against Gigi → Resume Solo Match later");
         } catch (IOException | RuntimeException error) {
