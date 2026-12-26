@@ -1,6 +1,7 @@
 package View;
 
 import Model.AnimationSpeed;
+import Model.AccessibilitySettings;
 import Model.GameSettings;
 import Model.GameTheme;
 import javafx.scene.layout.GridPane;
@@ -47,6 +48,21 @@ public class SettingsView {
     private final Button resetButton = Theme.secondary("Reset to Defaults");
     private final Button backButton = Theme.primary("Back to Main Menu");
     private final Label statusLabel = new Label();
+
+    private final CheckBox playerSymbols = accessibilityCheck(
+            "accessibility-player-symbols", "Player symbols");
+
+    private final CheckBox highContrast = accessibilityCheck(
+            "accessibility-high-contrast", "High contrast");
+
+    private final CheckBox largeText = accessibilityCheck(
+            "accessibility-large-text", "Large text");
+
+    private final CheckBox keyboardNavigation = accessibilityCheck(
+            "accessibility-keyboard-navigation", "Keyboard navigation");
+
+    private final CheckBox reducedMotion = accessibilityCheck(
+            "accessibility-reduced-motion", "Reduced motion");
 
     private final java.util.Map<GameTheme, ThemePreviewCard>
             themeCards = new java.util.EnumMap<>(GameTheme.class);
@@ -169,6 +185,22 @@ public class SettingsView {
                 "Choose your game theme.",
                 themeGrid);
 
+        VBox accessibilitySection = section(
+                "Accessibility",
+                "Choose the options that make the game easier to use.",
+                accessibilityRow(playerSymbols,
+                        "Identify players using distinct symbols."),
+                accessibilityRow(highContrast,
+                        "Improve contrast between text and backgrounds."),
+                accessibilityRow(largeText,
+                        "Increase interface text size."),
+                accessibilityRow(keyboardNavigation,
+                        "Roll dice and select pieces using the keyboard."),
+                accessibilityRow(reducedMotion,
+                        "Reduce non-essential visual animations."));
+
+        accessibilitySection.setId("accessibility-section");
+
         statusLabel.setId("settings-status");
         statusLabel.setStyle("-fx-text-fill: #1E8E5A; -fx-font-size: 12px;"
                 + " -fx-font-weight: bold;");
@@ -184,7 +216,7 @@ public class SettingsView {
         footer.setAlignment(Pos.CENTER_LEFT);
 
         VBox card = new VBox(12, eyebrow, title, hint,
-                appearanceSection, soundSection,
+                appearanceSection, accessibilitySection, soundSection,
                 animationSection, timerSection, footer);
         card.setPadding(new Insets(22, 34, 22, 34));
         card.setMaxWidth(680);
@@ -201,6 +233,29 @@ public class SettingsView {
                 "menu-root", "pg-bg", "theme-settings");
         root.setStyle("-fx-background-color: linear-gradient(from 0% 0% to 100% 100%,"
                 + " #FFF0F7 0%, #F7EEFB 52%, #FFF7EC 100%);");
+    }
+
+    private static CheckBox accessibilityCheck(
+            String id, String title) {
+
+        CheckBox check = new CheckBox(title);
+        check.setId(id);
+        check.getStyleClass().add("pg-check");
+        check.setWrapText(true);
+        check.setAccessibleText(title);
+        return check;
+    }
+
+    private static VBox accessibilityRow(
+            CheckBox check, String description) {
+
+        Label hint = Theme.label(description, "pg-caption");
+        hint.setWrapText(true);
+        hint.setPadding(new Insets(0, 0, 0, 25));
+
+        check.setAccessibleHelp(description);
+
+        return new VBox(4, check, hint);
     }
 
     private static VBox section(String name, String description,
@@ -239,6 +294,14 @@ public class SettingsView {
 
     /** Shows the given settings in the controls. */
     public void showSettings(GameSettings settings) {
+        AccessibilitySettings accessibility = settings.accessibility();
+
+        playerSymbols.setSelected(accessibility.playerSymbols());
+        highContrast.setSelected(accessibility.highContrast());
+        largeText.setSelected(accessibility.largeText());
+        keyboardNavigation.setSelected(accessibility.keyboardNavigation());
+        reducedMotion.setSelected(accessibility.reducedMotion());
+
         soundCheckBox.setSelected(settings.soundEnabled());
         volumeSlider.setValue(settings.volume());
         volumeValue.setText(settings.volume() + "%");
@@ -295,6 +358,21 @@ public class SettingsView {
 
     public ThemePreviewCard getThemeButton(GameTheme theme) {
         return themeCards.get(theme);
+    }
+
+    public java.util.List<CheckBox> getAccessibilityControls() {
+        return java.util.List.of(
+                playerSymbols, highContrast, largeText,
+                keyboardNavigation, reducedMotion);
+    }
+
+    public AccessibilitySettings getSelectedAccessibility() {
+        return new AccessibilitySettings(
+                playerSymbols.isSelected(),
+                highContrast.isSelected(),
+                largeText.isSelected(),
+                keyboardNavigation.isSelected(),
+                reducedMotion.isSelected());
     }
 
     public Button getResetButton() {

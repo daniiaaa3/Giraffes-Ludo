@@ -74,6 +74,16 @@ public class SettingsController {
             });
         }
 
+        for (var control : view.getAccessibilityControls()) {
+            control.setOnAction(event -> {
+                if (!updatingView) {
+                    service.setAccessibility(
+                            view.getSelectedAccessibility());
+                    reportSaved();
+                }
+            });
+        }
+
         view.getResetButton().setOnAction(event -> {
             service.resetToDefaults();
             reportSaved();
