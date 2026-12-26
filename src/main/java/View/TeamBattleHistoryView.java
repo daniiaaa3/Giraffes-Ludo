@@ -38,6 +38,7 @@ public final class TeamBattleHistoryView {
     private final ComboBox<String> difficulty = new ComboBox<>();
     private final ComboBox<String> order = new ComboBox<>();
     private final Label count = Theme.label("", "pg-body");
+    private final Button statistics = Theme.primary("Team Statistics");
     private final List<TeamBattleHistoryRecord> records;
     private final Consumer<TeamBattleHistoryRecord> open;
     private final DateTimeFormatter date = DateTimeFormatter
@@ -115,7 +116,8 @@ public final class TeamBattleHistoryView {
         Button backButton = Theme.secondary("Back");
         backButton.setId("team-history-back");
         backButton.setOnAction(event -> back.run());
-        HBox footerBar = new HBox(backButton);
+        statistics.setId("team-history-statistics");
+        HBox footerBar = new HBox(12, statistics, backButton);
         footerBar.setAlignment(Pos.CENTER_RIGHT);
         footerBar.setMaxWidth(900);
         StackPane footer = new StackPane(footerBar);
@@ -243,5 +245,6 @@ public final class TeamBattleHistoryView {
         return String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60);
     }
 
+    public Button getStatisticsButton() { return statistics; }
     public Parent getRoot() { return root; }
 }

@@ -776,6 +776,14 @@ public class LudoApplication extends Application {
             detail.getMenuButton().setOnAction(event -> scene.setRoot(archiveRoot));
             scene.setRoot(detail.getRoot());
         });
+        // Statistics use the same immutable archive snapshot and return to the same filtered list.
+        final var statisticsData = data;
+        final String statisticsWarning = warning;
+        view.getStatisticsButton().setOnAction(event -> {
+            TeamBattleStatisticsView statistics = new TeamBattleStatisticsView(
+                    statisticsData, statisticsWarning, () -> scene.setRoot(view.getRoot()));
+            scene.setRoot(statistics.getRoot());
+        });
         scene.setRoot(view.getRoot());
     }
 

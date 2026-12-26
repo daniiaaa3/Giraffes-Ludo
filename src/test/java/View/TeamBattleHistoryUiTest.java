@@ -177,6 +177,64 @@ class TeamBattleHistoryUiTest {
         });
     }
 
+    @Test void statisticsUsesRealArchiveAndDifficultyAndSearchFilters() throws Exception {
+        seed();
+        openLobby();
+        openArchive();
+        FxSupport.fx(() -> search().setText("Yara"));
+        Parent historyRoot = FxSupport.fx(() -> scene.getRoot());
+        FxSupport.click(scene.getRoot(), "Team Statistics");
+        FxSupport.settle(scene);
+        FxSupport.fx(() -> {
+            assertEquals("team-battle-statistics-screen", scene.getRoot().getId());
+            assertEquals("3", ((Label) id("team-stats-matches")).getText());
+            assertEquals("6", ((Label) id("team-stats-teams")).getText());
+            assertEquals("20:00", ((Label) id("team-stats-average-duration")).getText());
+            assertEquals("1", ((Label) id("team-stats-difficulty-count-hard")).getText());
+            combo("team-stats-difficulty").setValue("Hard");
+            assertEquals("1", ((Label) id("team-stats-matches")).getText());
+            assertEquals("2", ((Label) id("team-stats-teams")).getText());
+            assertEquals("0", ((Label) id("team-stats-difficulty-count-easy")).getText());
+            ((TextField) id("team-stats-search")).setText("Giraffes");
+            assertEquals(1, FxSupport.find(scene.getRoot(),
+                    n -> n.getStyleClass().contains("team-stats-row")).size());
+            ((TextField) id("team-stats-search")).setText("not a team");
+            assertNotNull(id("team-stats-empty"));
+        });
+        FxSupport.click(scene.getRoot(), "Back to Team Battle History");
+        FxSupport.fx(() -> {
+            assertSame(historyRoot, scene.getRoot());
+            assertEquals("Yara", search().getText());
+        });
+        assertEquals(3, archive().loadAll().records().size());
+    }
+
+    @Test void emptyStatisticsShowsZeroRatherThanInventedData() throws Exception {
+        openLobby();
+        openArchive();
+        FxSupport.click(scene.getRoot(), "Team Statistics");
+        FxSupport.settle(scene);
+        FxSupport.fx(() -> {
+            assertEquals("0", ((Label) id("team-stats-matches")).getText());
+            assertEquals("0", ((Label) id("team-stats-teams")).getText());
+            assertEquals("—", ((Label) id("team-stats-average-duration")).getText());
+            assertNotNull(id("team-stats-empty"));
+        });
+    }
+
+    @Test void statisticsWarnsOfUnreadableRecordsAndCountsOnlyValidMatches() throws Exception {
+        seed();
+        Files.writeString(folder().resolve(UUID.randomUUID() + ".properties"), "bad=data");
+        openLobby();
+        openArchive();
+        FxSupport.click(scene.getRoot(), "Team Statistics");
+        FxSupport.settle(scene);
+        FxSupport.fx(() -> {
+            assertEquals("3", ((Label) id("team-stats-matches")).getText());
+            assertTrue(((Label) id("team-stats-warning")).getText().contains("1 archive file"));
+        });
+    }
+
     private void openLobby() throws Exception {
         FxSupport.click(scene.getRoot(), "Team Battle");
         FxSupport.settle(scene);
