@@ -54,7 +54,8 @@ public final class AdvancedBoardView extends StackPane {
     private static final String PIECES_TAG = "advanced-pieces";
 
     private final GameBoardTopology topology;
-    private final GameThemePalette palette;
+    private GameThemePalette palette;
+    private boolean highContrast;
     private final int size;
     private final int inset;
     private final double cellSize;
@@ -133,7 +134,10 @@ public final class AdvancedBoardView extends StackPane {
         movingLayer.setPrefSize(BOARD_PIXELS, BOARD_PIXELS);
         movingLayer.setMaxSize(BOARD_PIXELS, BOARD_PIXELS);
 
-        getChildren().addAll(artwork, grid, movingLayer);
+        getChildren().addAll(artwork,
+                PlayerSymbols.boardMarks(size,
+                        color -> topology.getPlayerPath(color).get(0)),
+                grid, movingLayer);
         setAlignment(Pos.CENTER);
         setMinSize(BOARD_PIXELS, BOARD_PIXELS);
         setPrefSize(BOARD_PIXELS, BOARD_PIXELS);
@@ -145,6 +149,18 @@ public final class AdvancedBoardView extends StackPane {
         boardShadow.setColor(Color.rgb(105, 54, 85, 0.18));
         setEffect(boardShadow);
         renderPieces(state);
+        HighContrast.observe(this, enabled -> {
+
+            if (highContrast == enabled) {
+                return;
+            }
+
+            highContrast = enabled;
+
+            palette = GameThemePalette.of(theme, enabled);
+
+            paintBoard(artwork.getGraphicsContext2D());
+        });
     }
 
     /** Uses exactly the same track and special-square locations as GameState. */
@@ -286,7 +302,9 @@ public final class AdvancedBoardView extends StackPane {
         gc.fillRoundRect(innerX, innerY + 3, inner, inner, radius, radius);
         gc.setFill(Color.web(palette.surface()));
         gc.fillRoundRect(innerX, innerY, inner, inner, radius, radius);
-        gc.setStroke(base.interpolate(Color.WHITE, 0.47));
+        gc.setStroke(highContrast
+                ? Color.web(palette.frame())
+                : base.interpolate(Color.WHITE, 0.47));
         gc.setLineWidth(2);
         gc.strokeRoundRect(innerX + 1, innerY + 1,
                 inner - 2, inner - 2, radius, radius);
@@ -299,7 +317,9 @@ public final class AdvancedBoardView extends StackPane {
                 gc.setFill(base.interpolate(Color.web(palette.surface()), 0.86));
                 gc.fillOval(cx - dockRadius, cy - dockRadius,
                         dockRadius * 2, dockRadius * 2);
-                gc.setStroke(base.interpolate(Color.WHITE, 0.30));
+                gc.setStroke(highContrast
+                        ? Color.web(palette.frame())
+                        : base.interpolate(Color.WHITE, 0.30));
                 gc.setLineWidth(1.7);
                 gc.strokeOval(cx - dockRadius, cy - dockRadius,
                         dockRadius * 2, dockRadius * 2);
@@ -400,6 +420,15 @@ public final class AdvancedBoardView extends StackPane {
         marker.setFont(Font.font(fontFamily, FontWeight.EXTRA_BOLD,
                 Math.max(12, cellSize * 0.55)));
         marker.setTextFill(textColor);
+        if ("#".equals(symbol)) {
+            marker.getStyleClass().add("start-marker");
+
+        } else if ("➜".equals(symbol)) {
+            marker.getStyleClass().add("board-arrow-marker");
+
+        } else if ("★".equals(symbol) || "?".equals(symbol)) {
+            marker.getStyleClass().add("board-special-marker");
+        }
         if (starts.containsKey(position)) {
             marker.setEffect(new DropShadow(2.5, 0, 1,
                     Color.rgb(60, 30, 50, 0.55)));
@@ -462,6 +491,11 @@ public final class AdvancedBoardView extends StackPane {
     }
 
     private void animateSelectablePiece(Circle piece, double scale) {
+        if (ReducedMotion.isEnabled(this)) {
+            piece.setScaleX(1.0);
+            piece.setScaleY(1.0);
+            return;
+        }
         ScaleTransition transition = new ScaleTransition(
                 Duration.millis(125), piece);
         transition.setToX(scale);
@@ -559,6 +593,13 @@ public final class AdvancedBoardView extends StackPane {
                         graphic.setAccessibleText(
                                 "Recommended piece " + (piece.getId() + 1));
                     }
+                    KeyboardNavigation.registerPiece(
+                            graphic, piece, () -> {
+
+                                if (!animating && onPieceSelected != null) {
+                                    onPieceSelected.accept(piece);
+                                }
+                            });
                     graphic.setOnMouseEntered(event -> {
 
                         animateSelectablePiece(graphic, 1.14);
@@ -605,6 +646,23 @@ public final class AdvancedBoardView extends StackPane {
     void animateMove(GameState state, Piece piece, int fromProgress,
             Piece captured, Runnable onFinished) {
         if (animating) return;
+        if (ReducedMotion.isEnabled(this)) {
+
+            animating = true;
+
+            reactions.willLand(piece);
+
+            if (captured != null) {
+                reactions.captured(captured);
+            }
+
+            lastState = state;
+
+            javafx.application.Platform.runLater(
+                    () -> finishMove(onFinished));
+
+            return;
+        }
 
         List<BoardCell> path = new ArrayList<>();
         int toProgress = piece.getProgress();

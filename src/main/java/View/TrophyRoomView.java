@@ -613,7 +613,8 @@ public final class TrophyRoomView {
         bestStreak.setText(
                 Integer.toString(
                         player.longestWinStreak()));
-        boolean animate = root.getScene() != null;
+        boolean animate = root.getScene() != null
+                && !ReducedMotion.isEnabled(root);
         List<KeyValue> targets =
                 new ArrayList<>();
         xpBar.setProgress(

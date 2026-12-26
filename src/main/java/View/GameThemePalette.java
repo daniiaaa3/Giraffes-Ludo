@@ -21,6 +21,40 @@ public record GameThemePalette(
         String track,
         String grid,
         String frame) {
+	public static GameThemePalette of(
+	        GameTheme theme, boolean highContrast) {
+
+	    if (!highContrast) {
+	        return of(theme);
+	    }
+
+	    if (theme == GameTheme.MIDNIGHT) {
+	        return new GameThemePalette(
+	                "#000000", "#000000",
+	                "#111111", "#202020",
+	                "#FFFFFF", "#E4E4E4",
+	                "#E1CDFF", "#E1CDFF", "#000000",
+	                "#D0D0D0",
+	                "#111111", "#1C1C1C",
+	                "#C2C2C2", "#FFFFFF");
+	    }
+
+	    String accent = switch (theme) {
+	        case CLASSIC_PASTEL -> "#8B174C";
+	        case SAFARI_ADVENTURE -> "#68470C";
+	        case OCEAN_BREEZE -> "#00556B";
+	        case MIDNIGHT -> "#000000";
+	    };
+
+	    return new GameThemePalette(
+	            "#FFFFFF", "#FFFFFF",
+	            "#FFFFFF", "#F2F2F2",
+	            "#111111", "#303030",
+	            accent, accent, "#FFFFFF",
+	            "#202020",
+	            "#FFFFFF", "#FFFFFF",
+	            "#404040", "#101010");
+	}
 
     public static GameThemePalette of(GameTheme theme) {
 

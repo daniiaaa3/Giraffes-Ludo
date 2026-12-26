@@ -133,6 +133,14 @@ public final class BoardGuideCardView extends VBox {
     }
 
     public void playReveal() {
+        if (ReducedMotion.isEnabled(this)) {
+
+            setOpacity(1);
+            setScaleX(1);
+            setScaleY(1);
+
+            return;
+        }
 
         FadeTransition fade =
                 new FadeTransition(Motion.ms(160), this);

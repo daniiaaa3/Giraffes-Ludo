@@ -126,15 +126,25 @@ public final class TeamBattleResultsView {
     }
 
     private void reveal(javafx.scene.Node node, double delay) {
-        node.setOpacity(0);
-        node.setTranslateY(12);
-        FadeTransition fade = new FadeTransition(Motion.ms(300), node);
+
+        FadeTransition fade =
+                new FadeTransition(Motion.ms(300), node);
+
+        fade.setFromValue(0);
         fade.setToValue(1);
-        TranslateTransition slide = new TranslateTransition(Motion.ms(320), node);
+
+        TranslateTransition slide =
+                new TranslateTransition(Motion.ms(320), node);
+
+        slide.setFromY(12);
         slide.setToY(0);
-        ParallelTransition sequence = new ParallelTransition(fade, slide);
+
+        ParallelTransition sequence =
+                new ParallelTransition(fade, slide);
+
         sequence.setDelay(Motion.ms(delay));
-        sequence.play();
+
+        ReducedMotion.playDecorative(node, sequence);
     }
 
     private static String formatDuration(java.time.Duration duration) {

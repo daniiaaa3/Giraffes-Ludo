@@ -68,6 +68,11 @@ public static void show(
     SurpriseCardView card =
             new SurpriseCardView(
                     event, message, PopupTheme.from(owner));
+    if (LargeText.isEnabledFor(owner)) {
+        card.setMinSize(350, 340);
+        card.setPrefSize(350, 340);
+        card.setMaxSize(350, 340);
+    }
 
     VBox content = new VBox(
             16,
@@ -326,7 +331,9 @@ public static void show(
                         .toExternalForm());
 
         GameThemeStyler.apply(
-                pane, GameThemeStyler.themeOf(owner));
+                pane,
+                GameThemeStyler.themeOf(owner),
+                GameThemeStyler.highContrastOf(owner));
 
         PopupTheme colors = PopupTheme.from(owner);
 
@@ -439,7 +446,8 @@ public static void show(
     }
     private static <T> Optional<T> showWithBackdrop(
             Dialog<T> dialog, Window owner) {
-
+ LargeText.inherit(owner, dialog.getDialogPane());
+ ReducedMotion.inherit(owner, dialog.getDialogPane());
         if (owner == null
                 || owner.getScene() == null
                 || !(owner.getScene().getRoot() instanceof Pane pane)) {

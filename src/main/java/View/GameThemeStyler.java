@@ -2,6 +2,7 @@ package View;
 
 import Model.GameTheme;
 import javafx.scene.Parent;
+import javafx.stage.Window;
 
 public final class GameThemeStyler {
 
@@ -9,11 +10,20 @@ public final class GameThemeStyler {
     }
 
     public static void apply(Parent root, GameTheme theme) {
+        apply(root, theme, false);
+    }
+
+    public static void apply(
+            Parent root, GameTheme theme, boolean highContrast) {
 
         if (root == null || theme == null) {
             return;
         }
+
         root.getProperties().put("active-game-theme", theme);
+
+        root.getProperties().put(
+                "high-contrast-active", highContrast);
 
         var stylesheet = GameThemeStyler.class
                 .getResource("/styles/game-themes.css");
@@ -30,9 +40,10 @@ public final class GameThemeStyler {
         root.getProperties().putIfAbsent(
                 "original-theme-style", root.getStyle());
 
-        root.getStyleClass().remove("game-theme-active");
+        root.getStyleClass().removeAll(
+                "game-theme-active", "high-contrast-active");
 
-        if (theme == GameTheme.CLASSIC_PASTEL) {
+        if (theme == GameTheme.CLASSIC_PASTEL && !highContrast) {
 
             root.setStyle((String) root.getProperties()
                     .get("original-theme-style"));
@@ -40,9 +51,14 @@ public final class GameThemeStyler {
             return;
         }
 
-        GameThemePalette p = GameThemePalette.of(theme);
+        GameThemePalette p =
+                GameThemePalette.of(theme, highContrast);
 
         root.getStyleClass().add("game-theme-active");
+
+        if (highContrast) {
+            root.getStyleClass().add("high-contrast-active");
+        }
 
         root.setStyle(
                 "-fx-background-color: linear-gradient("
@@ -64,7 +80,8 @@ public final class GameThemeStyler {
                 + "-gt-menu-tagline: " + p.mutedText() + ";"
                 + "-gt-menu-tile: " + p.text() + ";");
     }
-    public static GameTheme themeOf(javafx.stage.Window owner) {
+
+    public static GameTheme themeOf(Window owner) {
 
         if (owner != null && owner.getScene() != null) {
 
@@ -79,5 +96,17 @@ public final class GameThemeStyler {
         }
 
         return GameTheme.CLASSIC_PASTEL;
+    }
+
+    public static boolean highContrastOf(Window owner) {
+
+        if (owner == null || owner.getScene() == null) {
+            return false;
+        }
+
+        return Boolean.TRUE.equals(owner.getScene()
+                .getRoot()
+                .getProperties()
+                .get("high-contrast-active"));
     }
 }

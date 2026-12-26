@@ -201,7 +201,9 @@ public final class GameDialog {
         }
         popupScene.getStylesheets().add(css.toExternalForm());
         GameThemeStyler.apply(
-                root, GameThemeStyler.themeOf(owner));
+                root,
+                GameThemeStyler.themeOf(owner),
+                GameThemeStyler.highContrastOf(owner));
 
 
         root.setStyle(root.getStyle()
@@ -213,6 +215,8 @@ public final class GameDialog {
             }
         });
         popup.setScene(popupScene);
+        LargeText.inherit(owner, root);
+        ReducedMotion.inherit(owner, root);
 
         // Animate gently rather than abruptly appearing.
         card.setOpacity(0);
@@ -226,6 +230,17 @@ public final class GameDialog {
                         + (owner.getWidth() - popup.getWidth()) / 2);
                 popup.setY(owner.getY()
                         + (owner.getHeight() - popup.getHeight()) / 2);
+            }
+            if (ReducedMotion.isEnabledFor(owner)) {
+
+                card.setOpacity(1);
+                card.setScaleX(1);
+                card.setScaleY(1);
+                card.setTranslateY(0);
+
+                Platform.runLater(closeButton::requestFocus);
+
+                return;
             }
 
             FadeTransition fade = new FadeTransition(

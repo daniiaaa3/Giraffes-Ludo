@@ -185,7 +185,7 @@ public final class TournamentStandingsView {
         slide.setToX(0);
         ParallelTransition motion = new ParallelTransition(fade, slide);
         motion.setDelay(Motion.ms(delay));
-        motion.play();
+        ReducedMotion.playDecorative(node, motion);
     }
 
     public void showArchiveStatus(boolean success, String message) {

@@ -139,14 +139,48 @@ public class LudoApplication extends Application {
                 (observable, previous, current) ->
                         GameThemeStyler.apply(
                                 current,
-                                settings.getSettings().theme()));
+                                settings.getSettings().theme(),
+                                settings.getSettings()
+                                        .accessibility().highContrast()));
 
         settings.addListener(current ->
                 GameThemeStyler.apply(
                         scene.getRoot(),
-                        current.theme()));
+                        current.theme(),
+                        current.accessibility().highContrast()));
+        HighContrast.setEnabled(scene,
+                settings.getSettings().accessibility().highContrast());
 
+        settings.addListener(current ->
+                HighContrast.setEnabled(scene,
+                        current.accessibility().highContrast()));
+        LargeText.setEnabled(scene,
+                settings.getSettings().accessibility().largeText());
+
+        settings.addListener(current ->
+                LargeText.setEnabled(scene,
+                        current.accessibility().largeText()));
+        KeyboardNavigation.setEnabled(scene,
+                settings.getSettings().accessibility().keyboardNavigation());
+
+        settings.addListener(current ->
+                KeyboardNavigation.setEnabled(scene,
+                        current.accessibility().keyboardNavigation()));
+        ReducedMotion.setEnabled(scene,
+                settings.getSettings()
+                        .accessibility().reducedMotion());
+
+        settings.addListener(current ->
+                ReducedMotion.setEnabled(scene,
+                        current.accessibility().reducedMotion()));
         showMainMenu(scene);
+        PlayerSymbols.setEnabled(scene,
+                settings.getSettings().accessibility().playerSymbols());
+
+        settings.addListener(current ->
+                PlayerSymbols.setEnabled(scene,
+                        current.accessibility().playerSymbols()));
+
         primaryStage.setTitle("Giraffes Ludo");
         primaryStage.setScene(scene);
         primaryStage.setMinWidth(850);
