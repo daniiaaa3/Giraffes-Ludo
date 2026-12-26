@@ -588,6 +588,13 @@ public final class AdvancedBoardView extends StackPane {
                         graphic.setAccessibleText(
                                 "Recommended piece " + (piece.getId() + 1));
                     }
+                    KeyboardNavigation.registerPiece(
+                            graphic, piece, () -> {
+
+                                if (!animating && onPieceSelected != null) {
+                                    onPieceSelected.accept(piece);
+                                }
+                            });
                     graphic.setOnMouseEntered(event -> {
 
                         animateSelectablePiece(graphic, 1.14);

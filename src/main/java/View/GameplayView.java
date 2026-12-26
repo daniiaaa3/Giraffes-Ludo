@@ -259,6 +259,27 @@ public class GameplayView {
             diceLabel.setAlignment(Pos.CENTER);
             diceLabel.setStyle("-fx-text-alignment: center;");
         }
+        Label keyboardHelp = new Label(
+                "R: Roll dice\n"
+                + "H: Smart hint\n"
+                + "← →: Choose piece\n"
+                + "Enter: Move piece");
+
+        keyboardHelp.getStyleClass().add("dice-caption");
+
+        keyboardHelp.setId("keyboard-help");
+
+        keyboardHelp.setWrapText(true);
+        keyboardHelp.setMaxWidth(180);
+
+        diceSection.getChildren().add(keyboardHelp);
+
+        KeyboardNavigation.install(
+                root,
+                rollButton,
+                smartHintButton,
+                keyboardHelp,
+                this::isAnimating);
         diceSection.setAlignment(Pos.CENTER);
         diceSection.getStyleClass().add("side-panel");
         diceSection.setMinWidth(210);

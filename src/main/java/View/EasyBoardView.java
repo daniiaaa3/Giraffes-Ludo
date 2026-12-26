@@ -1381,7 +1381,13 @@ public class EasyBoardView extends StackPane {
                     }
 
 
+                    KeyboardNavigation.registerPiece(
+                            graphic, piece, () -> {
 
+                                if (!animating && onPieceSelected != null) {
+                                    onPieceSelected.accept(piece);
+                                }
+                            });
                     graphic.setOnMouseEntered(event -> {
 
                         animateSelectablePiece(graphic, 1.14);

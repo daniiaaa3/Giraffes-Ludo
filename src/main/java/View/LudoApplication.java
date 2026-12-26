@@ -160,6 +160,12 @@ public class LudoApplication extends Application {
         settings.addListener(current ->
                 LargeText.setEnabled(scene,
                         current.accessibility().largeText()));
+        KeyboardNavigation.setEnabled(scene,
+                settings.getSettings().accessibility().keyboardNavigation());
+
+        settings.addListener(current ->
+                KeyboardNavigation.setEnabled(scene,
+                        current.accessibility().keyboardNavigation()));
         showMainMenu(scene);
         PlayerSymbols.setEnabled(scene,
                 settings.getSettings().accessibility().playerSymbols());

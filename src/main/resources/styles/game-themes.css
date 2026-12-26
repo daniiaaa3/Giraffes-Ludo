@@ -622,3 +622,10 @@
 .high-contrast-active .board-special-marker {
     -fx-text-fill: #111111;
 }
+/* Keyboard selection focus */
+
+.keyboard-navigation-active .keyboard-selectable-piece:focused {
+    -fx-stroke: #FFFFFF;
+    -fx-stroke-width: 5;
+    -fx-effect: dropshadow(gaussian, #000000, 8, 0.9, 0, 0);
+}
