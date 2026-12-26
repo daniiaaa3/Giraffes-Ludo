@@ -170,6 +170,9 @@ public class MainMenuView {
         reviewButton.setId("match-review-button");
         tooltip(reviewButton, "Replay completed matches and compare tactical choices");
         grid.add(reviewButton, 1, 3);
+        grid.setId("main-menu-navigation-grid");
+        Button[] destinations = {challengeButton, historyButton, howToPlayButton, learningLabButton,
+                tournamentButton, teamBattleButton, questionsButton, reviewButton};
         VBox nav = new VBox(12, playModes, continueButton, grid);
         nav.setMaxWidth(430);
         nav.setFillWidth(true);
@@ -222,20 +225,57 @@ public class MainMenuView {
         root.setStyle("-fx-background-color: linear-gradient(from 0% 0% to 100% 100%,"
                 + " #FFF0F7 0%, #F7EEFB 52%, #FFF7EC 100%);");
 
-        // Compact windows: drop the illustration instead of clipping the menu.
+        // Use the space freed by the illustration to avoid adding a vertical
+        // row at the minimum window size. Reuse the same button instances,
+        // destinations, tooltips and handlers when switching layouts.
         java.util.function.BiConsumer<Number, Number> relayout = (was, width) -> {
-            boolean compact = width.doubleValue() < COMPACT_WIDTH;
+            boolean tiny = root.getHeight() < 640;
+            boolean compact = width.doubleValue() < COMPACT_WIDTH || tiny;
             right.setVisible(!compact);
             right.setManaged(!compact);
-            // Short windows: keep the whole menu on screen without scrolling.
+            int columns = compact ? 4 : 2;
+            if (grid.getColumnConstraints().size() != columns) {
+                grid.getColumnConstraints().clear();
+                for (int i = 0; i < columns; i++) {
+                    ColumnConstraints column = new ColumnConstraints();
+                    column.setPercentWidth(100.0 / columns);
+                    grid.getColumnConstraints().add(column);
+                }
+                for (int i = 0; i < destinations.length; i++) {
+                    GridPane.setColumnIndex(destinations[i], i % columns);
+                    GridPane.setRowIndex(destinations[i], i / columns);
+                }
+            }
+            // The regular illustrated menu is unchanged at its usual size.
+            left.setMinWidth(compact ? 0 : 440);
+            left.setPrefWidth(compact ? 760 : 500);
+            left.setMaxWidth(compact ? 760 : 500);
+            left.setPadding(compact ? new Insets(12, 20, 12, 20) : new Insets(24, 20, 24, 40));
+            left.setSpacing(compact ? 10 : 20);
+            nav.setMaxWidth(compact ? 720 : 430);
+            nav.setSpacing(compact ? 8 : 12);
+            grid.setHgap(compact ? 8 : 12);
+            grid.setVgap(compact ? 8 : 12);
+            for (Button tile : destinations) {
+                // In the four-column layout put the icon above the text,
+                // so long labels remain readable without a third row.
+                tile.setContentDisplay(compact ? ContentDisplay.TOP : ContentDisplay.LEFT);
+                tile.setGraphicTextGap(compact ? 4 : 12);
+                tile.setAlignment(compact ? Pos.CENTER : Pos.CENTER_LEFT);
+                tile.setTextAlignment(compact ? TextAlignment.CENTER : TextAlignment.LEFT);
+                tile.setPadding(compact ? new Insets(6, 8, 6, 8) : new Insets(10, 14, 10, 14));
+                tile.setPrefHeight(compact ? 96 : 56);
+            }
             boolean shortWindow = root.getHeight() < 760;
             description.setVisible(!shortWindow);
             description.setManaged(!shortWindow);
             logo.setVisible(!shortWindow);
             logo.setManaged(!shortWindow);
-            boolean tiny = root.getHeight() < 640;
             chips.setVisible(!tiny);
             chips.setManaged(!tiny);
+            tagline.setVisible(!tiny);
+            tagline.setManaged(!tiny);
+            brand.setSpacing(tiny ? 4 : 8);
         };
         root.widthProperty().addListener((o, was, width) ->
                 relayout.accept(was, width));
