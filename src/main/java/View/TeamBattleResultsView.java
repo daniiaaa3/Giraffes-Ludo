@@ -1,8 +1,10 @@
 package View;
 
 import Model.GameState;
-import Model.GameSetup.PlayerEntry;
-import Model.TeamBattleRules;
+import Model.TeamBattleHistoryRecord;
+import Model.TeamBattleHistoryRecord.TeamResult;
+import Model.TeamBattleHistoryRecord.PlayerResult;
+import java.util.UUID;
 import javafx.animation.FadeTransition;
 import javafx.animation.ParallelTransition;
 import javafx.animation.TranslateTransition;
@@ -25,28 +27,40 @@ public final class TeamBattleResultsView {
     private final BorderPane root = new BorderPane();
     private final Button menu = Theme.secondary("Main Menu");
     private final Button rematch = Theme.primary("Play Again");
+    private final Button retry = Theme.secondary("Retry Save");
+    private final Label archiveStatus = Theme.label("", "pg-caption");
 
     public TeamBattleResultsView(GameState state) {
-        TeamBattleRules rules = state.getTeamBattleRules().orElseThrow();
-        TeamBattleRules.Team winner = state.getWinningTeam().orElseThrow();
-        TeamBattleRules.Team other = rules.getTeams().stream()
-                .filter(t -> t.id() != winner.id()).findFirst().orElseThrow();
+        this(TeamBattleHistoryRecord.fromGame(UUID.randomUUID(), state));
+    }
+
+    /** Pure snapshot view: later the same cards can display an archived match. */
+    public TeamBattleResultsView(TeamBattleHistoryRecord record) {
+        TeamResult winner = record.winningTeam();
+        TeamResult other = record.losingTeam();
         root.setId("team-battle-results");
         root.getStyleClass().addAll("menu-root", "pg-bg");
 
         Label title = Theme.label(winner.name() + " wins!", "pg-title");
         title.setId("team-battle-winner");
         title.setWrapText(true);
-        Label context = Theme.label("8 / 8 pieces home  ·  " + state.getDifficulty().name(), "pg-body");
+        Label context = Theme.label("8 / 8 pieces home  ·  " + record.difficulty().name()
+                + "  ·  " + formatDuration(record.duration()) + "  ·  Turn timer: "
+                + record.turnTimer().getLabel(), "pg-body");
+        context.setWrapText(true);
         VBox heading = new VBox(6, Theme.label("TEAM BATTLE · VICTORY", "pg-eyebrow"), title, context);
         HBox hero = new HBox(20, GameIcons.create(GameIcons.Kind.STAR, 64,
                 Color.web("#B4701A")), heading);
         hero.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(heading, Priority.ALWAYS);
-        VBox champions = teamCard(state, winner, true);
-        VBox runnersUp = teamCard(state, other, false);
+        VBox champions = teamCard(winner, true);
+        VBox runnersUp = teamCard(other, false);
 
-        VBox card = new VBox(16, hero, champions, runnersUp);
+        archiveStatus.setId("team-archive-status");
+        archiveStatus.setWrapText(true);
+        archiveStatus.setVisible(false);
+        archiveStatus.setManaged(false);
+        VBox card = new VBox(16, hero, champions, runnersUp, archiveStatus);
         card.getStyleClass().add("pg-card");
         card.setPadding(new Insets(24));
         card.setMaxWidth(760);
@@ -60,7 +74,10 @@ public final class TeamBattleResultsView {
 
         menu.setId("team-results-menu");
         rematch.setId("team-results-rematch");
-        HBox actions = new HBox(12, menu, rematch);
+        retry.setId("team-results-retry-save");
+        retry.setVisible(false);
+        retry.setManaged(false);
+        HBox actions = new HBox(12, menu, retry, rematch);
         actions.setAlignment(Pos.CENTER_RIGHT);
         actions.setMaxWidth(760);
         StackPane footer = new StackPane(actions);
@@ -72,8 +89,8 @@ public final class TeamBattleResultsView {
         reveal(runnersUp, 180);
     }
 
-    private VBox teamCard(GameState state, TeamBattleRules.Team team, boolean champion) {
-        int total = team.members().stream().mapToInt(state::getFinishedPieceCount).sum();
+    private VBox teamCard(TeamResult team, boolean champion) {
+        int total = team.finishedPieces();
         Label name = Theme.label(team.name(), "pg-heading");
         name.setWrapText(true);
         Label status = Theme.chip(champion ? "CHAMPIONS" : "RUNNERS-UP",
@@ -82,11 +99,11 @@ public final class TeamBattleResultsView {
         ProgressBar bar = new ProgressBar(total / 8.0);
         bar.setMaxWidth(Double.MAX_VALUE);
         HBox people = new HBox(12);
-        for (PlayerEntry player : team.members()) {
+        for (PlayerResult player : team.members()) {
             Label playerName = Theme.label(player.name(), "pg-heading");
             playerName.setWrapText(true);
             VBox identity = new VBox(4, playerName, Theme.label(
-                    state.getFinishedPieceCount(player) + " / 4 home", "pg-caption"));
+                    player.finishedPieces() + " / 4 home", "pg-caption"));
             HBox person = new HBox(8, AvatarImages.portrait(player.avatar(), 46,
                     PlayerPalette.hex(player.color())), identity);
             person.setAlignment(Pos.CENTER_LEFT);
@@ -114,6 +131,20 @@ public final class TeamBattleResultsView {
         sequence.play();
     }
 
+    private static String formatDuration(java.time.Duration duration) {
+        long seconds = duration.getSeconds();
+        return String.format("%02d:%02d", seconds / 60, seconds % 60);
+    }
+
+    public void showArchiveStatus(boolean saved, String message) {
+        archiveStatus.setText(message);
+        archiveStatus.setVisible(true);
+        archiveStatus.setManaged(true);
+        retry.setVisible(!saved);
+        retry.setManaged(!saved);
+    }
+
+    public Button getRetryButton() { return retry; }
     public Parent getRoot() { return root; }
     public Button getMenuButton() { return menu; }
     public Button getRematchButton() { return rematch; }

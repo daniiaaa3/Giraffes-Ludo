@@ -12,6 +12,7 @@ import Model.GameSetup.PlayerEntry;
 import Model.GameState;
 import Model.Piece;
 import Model.TeamBattleRules;
+import Model.TeamBattleHistoryRepository;
 import Model.TurnRollRules.Outcome;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -83,6 +84,7 @@ class TeamBattleGameplayUiTest {
 
     @Test void selectedDifficultyStartsRealTeamBoardWithNoStandardSave() throws Exception {
         openAndStart("Hard");
+        assertTrue(archive().loadAll().records().isEmpty());
         FxSupport.fx(() -> {
             GameState state = state();
             assertEquals(GameDifficulty.HARD, state.getDifficulty());
@@ -143,6 +145,16 @@ class TeamBattleGameplayUiTest {
         });
         assertFalse(Files.exists(home.resolve(".giraffes-ludo/game-history.csv")));
         assertFalse(Files.exists(home.resolve(".giraffes-ludo/saved-game.properties")));
+        var records = archive().loadAll().records();
+        assertEquals(1, records.size());
+        assertEquals(original.getWinningTeam().orElseThrow().id(), records.get(0).winner());
+        assertEquals(winningName, records.get(0).winningTeam().name());
+        assertEquals(8, records.get(0).winningTeam().finishedPieces());
+        assertEquals(0, records.get(0).losingTeam().finishedPieces());
+        FxSupport.fx(() -> {
+            assertEquals("Team Battle saved to history", ((Label) id("team-archive-status")).getText());
+            assertFalse(id("team-results-retry-save").isVisible());
+        });
         FxSupport.click(scene.getRoot(), "Play Again");
         FxSupport.fx(() -> {
             assertNotSame(original, state());
@@ -152,6 +164,41 @@ class TeamBattleGameplayUiTest {
             assertEquals("0 / 8", ((Label) id("team-progress-a")).getText());
             assertEquals("0 / 8", ((Label) id("team-progress-b")).getText());
         });
+        assertEquals(records, archive().loadAll().records(), "unfinished rematch must not be saved");
+    }
+
+    @Test void failedArchiveSaveCanBeRetriedFromResultScreen() throws Exception {
+        Path folder = home.resolve(".giraffes-ludo/team-battle-history");
+        Files.createDirectories(folder.getParent());
+        Files.writeString(folder, "blocked");
+        openAndStart("Easy");
+        FxSupport.fx(() -> {
+            GameState game = state();
+            PlayerEntry actor = finishOwnAndRotate(game);
+            PlayerEntry partner = game.getControlledPlayer(actor).orElseThrow();
+            Piece last = nearFinish(game, partner);
+            assertEquals(Outcome.MOVE_REQUIRED, game.recordRoll(actor, 1));
+            refresh();
+            invoke(controller(), "handlePieceSelection", new Class<?>[]{Piece.class}, last);
+        });
+        FxSupport.waitUntil("team results", () -> "team-battle-results".equals(
+                scene.getRoot().getId()), 8000);
+        FxSupport.settle(scene);
+        FxSupport.fx(() -> {
+            assertTrue(id("team-results-retry-save").isVisible());
+            assertTrue(((Label) id("team-archive-status")).getText().contains("Could not save"));
+        });
+        Files.delete(folder);
+        FxSupport.click(scene.getRoot(), "Retry Save");
+        FxSupport.fx(() -> {
+            assertFalse(id("team-results-retry-save").isVisible());
+            assertEquals("Team Battle saved to history", ((Label) id("team-archive-status")).getText());
+        });
+        assertEquals(1, archive().loadAll().records().size());
+    }
+
+    private TeamBattleHistoryRepository archive() {
+        return new TeamBattleHistoryRepository(home.resolve(".giraffes-ludo/team-battle-history"));
     }
 
     @Test void ordinaryGameplayDoesNotShowTeamPanelOrHideSave() throws Exception {

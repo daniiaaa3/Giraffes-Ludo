@@ -102,6 +102,9 @@ public class LudoApplication extends Application {
     private final Model.TournamentHistoryRepository tournamentHistory =
             new Model.TournamentHistoryRepository(Path.of(System.getProperty("user.home"),
                     ".giraffes-ludo", "tournament-history"));
+    private final Model.TeamBattleHistoryRepository teamBattleHistory =
+            new Model.TeamBattleHistoryRepository(Path.of(System.getProperty("user.home"),
+                    ".giraffes-ludo", "team-battle-history"));
 
     @Override
     public void start(Stage primaryStage) {
@@ -683,7 +686,7 @@ public class LudoApplication extends Application {
         scene.setRoot(view.getRoot());
     }
 
-    /** Opens a tournament lobby using the same validated setup as a normal game. */
+    /** Opens the validated two-versus-two lobby. */
     private void showTeamBattleSetup(Scene scene) {
         TeamBattleSetupView lobby = new TeamBattleSetupView(settings.getSettings().turnTimer());
         lobby.getBackButton().setOnAction(event -> showMainMenu(scene));
@@ -724,7 +727,11 @@ public class LudoApplication extends Application {
         activeGameState = null;
         activeController = null;
         sound.play(SoundEffect.VICTORY);
-        TeamBattleResultsView results = new TeamBattleResultsView(state);
+        Model.TeamBattleHistoryRecord record = Model.TeamBattleHistoryRecord.fromGame(
+                java.util.UUID.randomUUID(), state);
+        TeamBattleResultsView results = new TeamBattleResultsView(record);
+        saveCompletedTeamBattle(record, results);
+        results.getRetryButton().setOnAction(event -> saveCompletedTeamBattle(record, results));
         results.getMenuButton().setOnAction(event -> {
             if (scene.getRoot() == results.getRoot()) showMainMenu(scene);
         });
@@ -736,6 +743,19 @@ public class LudoApplication extends Application {
         scene.setRoot(results.getRoot());
     }
 
+    private void saveCompletedTeamBattle(Model.TeamBattleHistoryRecord record,
+                                         TeamBattleResultsView results) {
+        try {
+            teamBattleHistory.save(record);
+            results.showArchiveStatus(true, "Team Battle saved to history");
+        } catch (IOException | RuntimeException failure) {
+            System.getLogger(LudoApplication.class.getName()).log(System.Logger.Level.WARNING,
+                    "Could not save Team Battle history", failure);
+            results.showArchiveStatus(false, "Could not save this match. Retry before leaving.");
+        }
+    }
+
+    /** Opens a tournament lobby using the same validated setup as a normal game. */
     private void showTournamentSetup(Scene scene) {
         TournamentSetupView view = new TournamentSetupView();
         view.setSelectedTurnTimer(settings.getSettings().turnTimer());
