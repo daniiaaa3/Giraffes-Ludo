@@ -95,7 +95,26 @@ public final class SettingsRepository {
             // Keep the default theme if missing or invalid.
         }
 
-        return new GameSettings(sound, volume, speed, timer, theme);
+        AccessibilitySettings accessibility =
+                new AccessibilitySettings(
+                        readBoolean(p, "accessibility.player.symbols", false),
+                        readBoolean(p, "accessibility.high.contrast", false),
+                        readBoolean(p, "accessibility.large.text", false),
+                        readBoolean(p, "accessibility.keyboard.navigation", false),
+                        readBoolean(p, "accessibility.reduced.motion", false));
+
+        return new GameSettings(
+                sound, volume, speed, timer, theme, accessibility);
+    }
+
+    private static boolean readBoolean(
+            Properties properties, String key, boolean fallback) {
+
+        return switch (properties.getProperty(key, "").trim()) {
+            case "true" -> true;
+            case "false" -> false;
+            default -> fallback;
+        };
     }
 
     /** Writes the settings atomically, replacing the previous file. */
@@ -108,6 +127,23 @@ public final class SettingsRepository {
         p.setProperty("animation.speed", settings.animationSpeed().name());
         p.setProperty("turn.timer", settings.turnTimer().name());
         p.setProperty("appearance.theme", settings.theme().name());
+
+        AccessibilitySettings accessibility = settings.accessibility();
+
+        p.setProperty("accessibility.player.symbols",
+                Boolean.toString(accessibility.playerSymbols()));
+
+        p.setProperty("accessibility.high.contrast",
+                Boolean.toString(accessibility.highContrast()));
+
+        p.setProperty("accessibility.large.text",
+                Boolean.toString(accessibility.largeText()));
+
+        p.setProperty("accessibility.keyboard.navigation",
+                Boolean.toString(accessibility.keyboardNavigation()));
+
+        p.setProperty("accessibility.reduced.motion",
+                Boolean.toString(accessibility.reducedMotion()));
         StringWriter out = new StringWriter();
         p.store(out, "Giraffes Ludo settings");
         byte[] bytes = out.toString().getBytes(StandardCharsets.UTF_8);

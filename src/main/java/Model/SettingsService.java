@@ -72,6 +72,11 @@ public final class SettingsService {
         change(current.withTheme(theme), true);
     }
 
+    /** Applies and persists accessibility preferences. */
+    public void setAccessibility(AccessibilitySettings preferences) {
+        change(current.withAccessibility(preferences), true);
+    }
+
     /** Restores the original settings and stores them. */
     public void resetToDefaults() {
         change(GameSettings.defaults(), true);
