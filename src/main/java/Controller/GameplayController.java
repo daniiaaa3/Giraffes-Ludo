@@ -521,7 +521,7 @@ private void handleSmartHint() {
         int special = specialDiceCreator == null ? 0 : specialDiceCreator.roll();
         view.showExtraRoll(false);
         diceRolling = true;
-        if (soloMatch != null) view.getMainMenuButton().setDisable(true);
+        if (soloMatch != null || gameState.getTeamBattleRules().isPresent()) view.getMainMenuButton().setDisable(true);
         view.setSaveEnabled(false);
         fire(listener -> listener.onDiceRolled(player, steps));
         view.animateDiceRoll(steps, special, () -> {
@@ -598,7 +598,7 @@ private void handleSmartHint() {
     private void lockLandingInput() {
 
         questionInProgress = true;
-        if (soloMatch != null) view.getMainMenuButton().setDisable(true);
+        if (soloMatch != null || gameState.getTeamBattleRules().isPresent()) view.getMainMenuButton().setDisable(true);
         view.setSaveEnabled(false);
 
         view.setSelectablePieces(List.of());
@@ -943,7 +943,9 @@ private void handleSmartHint() {
             }
         }
         if (outcome == Outcome.MOVE_REQUIRED && rolled == 6 && hasPieceInCastle(roller)) {
-            view.showGameMessage(isComputerPlayer(roller)
+            view.showGameMessage(gameState.isAssisting(roller)
+                    ? assistMessage(roller) + " — choose a piece to release or move"
+                    : isComputerPlayer(roller)
                     ? "Gigi rolled a 6 and is choosing a piece."
                     : "You rolled a 6, so choose a piece to release or move");
             return;
@@ -960,15 +962,35 @@ private void handleSmartHint() {
     }
 
     private boolean hasPieceInCastle(PlayerEntry player) {
-        return gameState.getPieces(player).stream().anyMatch(Piece::isInCastle);
+        return controlledPieces(player).stream().anyMatch(Piece::isInCastle);
     }
 
     private boolean hasPieceOnBoard(PlayerEntry player) {
-        return gameState.getPieces(player).stream().anyMatch(piece -> !piece.isInCastle() && !piece.isFinished());
+        return controlledPieces(player).stream().anyMatch(piece -> !piece.isInCastle() && !piece.isFinished());
+    }
+
+    private List<Piece> controlledPieces(PlayerEntry actor) {
+        return gameState.getControlledPlayer(actor).map(gameState::getPieces).orElse(List.of());
+    }
+
+    private String assistMessage(PlayerEntry actor) {
+        return actor.name() + " assists " + gameState.getControlledPlayer(actor).orElseThrow().name();
     }
 
     private void handleOutcome(Outcome outcome) {
         view.showExtraRoll(outcome == Outcome.BONUS_ROLL);
+        PlayerEntry active = gameState.getActivePlayer();
+        if (gameState.isAssisting(active)) {
+            if (outcome == Outcome.MOVE_REQUIRED || outcome == Outcome.BONUS_ROLL
+                    || outcome == Outcome.TURN_PASSED) {
+                view.showGameMessage(assistMessage(active) + switch (outcome) {
+                    case MOVE_REQUIRED -> " — choose a highlighted piece";
+                    case BONUS_ROLL -> " — extra roll!";
+                    default -> " — roll the dice";
+                });
+                return;
+            }
+        }
         switch (outcome) {
             case MOVE_REQUIRED -> view.showGameMessage(isComputerTurn()
                     ? "Gigi is choosing a piece to move" : "Choose a highlighted piece to move");
@@ -1004,6 +1026,9 @@ private void refreshView() {
             && !gameState.getSelectablePieces().isEmpty());
 
     view.updateBoard(gameState);
+    if (gameState.getTeamBattleRules().isPresent()) {
+        view.getMainMenuButton().setDisable(questionInProgress || diceRolling || view.isAnimating());
+    }
     if (soloMatch != null) {
         view.getMainMenuButton().setDisable(questionInProgress || diceRolling || view.isAnimating());
         view.getRollButton().setText(isComputerTurn() ? "Gigi plays" : "Roll Dice");

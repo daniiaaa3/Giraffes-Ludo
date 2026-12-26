@@ -102,6 +102,9 @@ public class LudoApplication extends Application {
     private final Model.TournamentHistoryRepository tournamentHistory =
             new Model.TournamentHistoryRepository(Path.of(System.getProperty("user.home"),
                     ".giraffes-ludo", "tournament-history"));
+    private final Model.TeamBattleHistoryRepository teamBattleHistory =
+            new Model.TeamBattleHistoryRepository(Path.of(System.getProperty("user.home"),
+                    ".giraffes-ludo", "team-battle-history"));
 
     @Override
     public void start(Stage primaryStage) {
@@ -191,6 +194,7 @@ public class LudoApplication extends Application {
         view.getHowToPlayButton().setOnAction(event -> showHowToPlay(scene));
         view.getLearningLabButton().setOnAction(event -> showLearningLab(scene));
         view.getTournamentButton().setOnAction(event -> showTournamentSetup(scene));
+        view.getTeamBattleButton().setOnAction(event -> showTeamBattleSetup(scene));
         view.getSoloButton().setOnAction(event -> showSoloSetup(scene));
         view.getReviewButton().setOnAction(event -> showReviewArchive(scene));
         scene.setRoot(view.getRoot());
@@ -682,6 +686,107 @@ public class LudoApplication extends Application {
         scene.setRoot(view.getRoot());
     }
 
+    /** Opens the validated two-versus-two lobby. */
+    private void showTeamBattleSetup(Scene scene) {
+        TeamBattleSetupView lobby = new TeamBattleSetupView(settings.getSettings().turnTimer());
+        lobby.getBackButton().setOnAction(event -> showMainMenu(scene));
+        lobby.getHistoryButton().setOnAction(event -> showTeamBattleHistory(scene,
+                () -> scene.setRoot(lobby.getRoot())));
+        lobby.setOnStart(setup -> startTeamBattle(scene, setup));
+        scene.setRoot(lobby.getRoot());
+    }
+
+    /** Team matches have their own result flow, not individual rankings or saves. */
+    private void startTeamBattle(Scene scene, TeamBattleSetupView.Setup setup) {
+        GameState state = GameState.forTeamBattle(setup.rules(), new Random(), setup.difficulty());
+        state.setTurnTimer(setup.turnTimer(), 0);
+        GameplayView view = new GameplayView(state, settings.getSettings().theme());
+        GameplayController controller = new GameplayController(view, state, new StepsDice(),
+                () -> {
+                    confirmReturnToMenu(scene, view);
+                    if (activeGameplayView != view) activeController = null;
+                });
+        view.hideSaveGame();
+        controller.addEventListener(sound);
+        controller.setLearningObserver(learningRepository.gameObserver(
+                () -> state.getActivePlayer().name(), failure ->
+                        System.getLogger(LudoApplication.class.getName()).log(
+                                System.Logger.Level.WARNING, "Could not record educational progress", failure)));
+        controller.setOnGameOver(result -> showTeamBattleResult(scene, view, state, setup));
+        activeGameWasResumed = false;
+        activeGameState = state;
+        activeGameplayView = view;
+        activeController = controller;
+        scene.setRoot(view.getRoot());
+        view.startTimer();
+    }
+
+    private void showTeamBattleResult(Scene scene, GameplayView view, GameState state,
+                                      TeamBattleSetupView.Setup setup) {
+        if (activeGameplayView != view || activeGameState != state || !state.isGameOver()) return;
+        view.stopTimer();
+        activeGameplayView = null;
+        activeGameState = null;
+        activeController = null;
+        sound.play(SoundEffect.VICTORY);
+        Model.TeamBattleHistoryRecord record = Model.TeamBattleHistoryRecord.fromGame(
+                java.util.UUID.randomUUID(), state);
+        TeamBattleResultsView results = new TeamBattleResultsView(record);
+        saveCompletedTeamBattle(record, results);
+        results.getRetryButton().setOnAction(event -> saveCompletedTeamBattle(record, results));
+        results.getHistoryButton().setOnAction(event -> showTeamBattleHistory(scene,
+                () -> scene.setRoot(results.getRoot())));
+        results.getMenuButton().setOnAction(event -> {
+            if (scene.getRoot() == results.getRoot()) showMainMenu(scene);
+        });
+        results.getRematchButton().setOnAction(event -> {
+            if (scene.getRoot() != results.getRoot()) return;
+            results.getRematchButton().setDisable(true);
+            startTeamBattle(scene, setup);
+        });
+        scene.setRoot(results.getRoot());
+    }
+
+    private void saveCompletedTeamBattle(Model.TeamBattleHistoryRecord record,
+                                         TeamBattleResultsView results) {
+        try {
+            teamBattleHistory.save(record);
+            results.showArchiveStatus(true, "Team Battle saved to history");
+        } catch (IOException | RuntimeException failure) {
+            System.getLogger(LudoApplication.class.getName()).log(System.Logger.Level.WARNING,
+                    "Could not save Team Battle history", failure);
+            results.showArchiveStatus(false, "Could not save this match. Retry before leaving.");
+        }
+    }
+
+    private void showTeamBattleHistory(Scene scene, Runnable back) {
+        Model.TeamBattleHistoryRepository.LoadResult data;
+        String warning = null;
+        try {
+            data = teamBattleHistory.loadAll();
+        } catch (IOException | RuntimeException failure) {
+            data = new Model.TeamBattleHistoryRepository.LoadResult(List.of(), 0);
+            warning = "Team Battle history could not be opened. Please try again.";
+        }
+        TeamBattleHistoryView view = new TeamBattleHistoryView(data, warning, back, record -> {
+            // Preserve filters and scroll position by returning to the same archive root.
+            var archiveRoot = scene.getRoot();
+            TeamBattleResultsView detail = new TeamBattleResultsView(record);
+            detail.setArchiveReadOnly();
+            detail.getMenuButton().setOnAction(event -> scene.setRoot(archiveRoot));
+            scene.setRoot(detail.getRoot());
+        });
+        // Statistics use the same immutable archive snapshot and return to the same filtered list.
+        final var statisticsData = data;
+        final String statisticsWarning = warning;
+        view.getStatisticsButton().setOnAction(event -> {
+            TeamBattleStatisticsView statistics = new TeamBattleStatisticsView(
+                    statisticsData, statisticsWarning, () -> scene.setRoot(view.getRoot()));
+            scene.setRoot(statistics.getRoot());
+        });
+        scene.setRoot(view.getRoot());
+    }
+
     /** Opens a tournament lobby using the same validated setup as a normal game. */
     private void showTournamentSetup(Scene scene) {
         TournamentSetupView view = new TournamentSetupView();
@@ -1015,4 +1120,3 @@ public class LudoApplication extends Application {
         launch(args);
     }
 }
-

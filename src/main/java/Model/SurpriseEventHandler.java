@@ -50,7 +50,7 @@ public class SurpriseEventHandler {
         game.getPieces(player);
 
         return game.getPlayers().stream()
-                .filter(opponent -> !opponent.color().equals(player.color()))
+                .filter(opponent -> game.areOpponents(player.color(), opponent.color()))
                 .flatMap(opponent -> game.getPieces(opponent).stream())
                 .filter(game::canMoveBackward)
                 .filter(piece -> piece.getState() == Piece.State.TRACK)
@@ -99,3 +99,4 @@ public class SurpriseEventHandler {
                 player, steps, ultraBoost);
     }
 }
+

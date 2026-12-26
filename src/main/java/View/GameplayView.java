@@ -60,6 +60,7 @@ public class GameplayView {
     private final Button smartHintButton;
     private final Button saveGameButton;
     private final VBox rosterPanel;
+    private final TeamBattlePanel teamBattlePanel;
     private final Button mainMenuButton;
     private final VBox rosterBox;
     private final List<RosterRow> rosterRows = new ArrayList<>();
@@ -165,7 +166,7 @@ public class GameplayView {
         root.setTop(topBar);
         BorderPane.setMargin(topBar, new Insets(0, 0, 12, 0));
         // ------------------------------------- left: player roster
-        Label rosterTitle = new Label("Players");
+        Label rosterTitle = new Label(state != null && state.getTeamBattleRules().isPresent() ? "Teams" : "Players");
         rosterTitle.getStyleClass().add("panel-title");
         rosterBox = new VBox(10);
         rosterBox.setAlignment(Pos.TOP_CENTER);
@@ -175,6 +176,12 @@ public class GameplayView {
         rosterPanel.setMinWidth(210);
         rosterPanel.setPrefWidth(210);
         rosterPanel.setMaxWidth(210);
+        teamBattlePanel = state != null && state.getTeamBattleRules().isPresent()
+                ? new TeamBattlePanel(state) : null;
+        if (teamBattlePanel != null) {
+            rosterPanel.getChildren().add(teamBattlePanel.getRoot());
+            hideSaveGame();
+        }
 
         // ------------------------------------------- center: board
         if (state == null || state.getDifficulty() == GameDifficulty.EASY) {
@@ -561,6 +568,7 @@ public class GameplayView {
             advancedBoardView.renderPieces(gameState);
         }
         updateRoster(gameState);
+        if (teamBattlePanel != null) teamBattlePanel.update(gameState);
     }
     /**
      * Hops a piece square by square after the Model moved it.
@@ -696,6 +704,9 @@ public void showRecommendedPiece(
         for (RosterRow row : rosterRows) {
             boolean isActive = row.player.equals(active);
             row.turnTag.setText(row.player.equals(computerPlayer) ? "▶  Computer" : "▶  Your Turn");
+            if (teamBattlePanel != null && isActive && gameState.isAssisting(active)) {
+                row.turnTag.setText("▶  Assisting");
+            }
             row.card.getStyleClass().remove("roster-card-active");
             row.turnTag.setVisible(isActive);
             row.turnTag.setManaged(isActive);
@@ -751,6 +762,12 @@ public void showRecommendedPiece(
                             == Model.GameSetup.PlayerColor.YELLOW
                             ? "#5A4200" : "#FFFFFF") + ";");
             VBox text = new VBox(5, name, turnTag);
+            if (teamBattlePanel != null) {
+                var team = gameState.getTeamBattleRules().orElseThrow().teamOf(player);
+                Label membership = Theme.chip("Team " + team.id(),
+                        team.id() == Model.TeamBattleRules.TeamId.A ? "pg-chip-pink" : "pg-chip-lilac");
+                text.getChildren().add(1, membership);
+            }
             text.setAlignment(Pos.CENTER_LEFT);
             HBox.setHgrow(text, Priority.ALWAYS);
             HBox card = new HBox(9, avatar, text);
