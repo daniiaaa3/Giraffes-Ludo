@@ -28,6 +28,8 @@ public final class TeamBattleResultsView {
     private final Button menu = Theme.secondary("Main Menu");
     private final Button rematch = Theme.primary("Play Again");
     private final Button retry = Theme.secondary("Retry Save");
+    private final Button history = Theme.secondary("Team Battle History");
+    private final Label headingType = Theme.label("TEAM BATTLE · VICTORY", "pg-eyebrow");
     private final Label archiveStatus = Theme.label("", "pg-caption");
 
     public TeamBattleResultsView(GameState state) {
@@ -48,7 +50,10 @@ public final class TeamBattleResultsView {
                 + "  ·  " + formatDuration(record.duration()) + "  ·  Turn timer: "
                 + record.turnTimer().getLabel(), "pg-body");
         context.setWrapText(true);
-        VBox heading = new VBox(6, Theme.label("TEAM BATTLE · VICTORY", "pg-eyebrow"), title, context);
+        Label completedAt = Theme.label(java.time.format.DateTimeFormatter
+                .ofPattern("dd MMM yyyy  •  HH:mm", java.util.Locale.ENGLISH)
+                .withZone(java.time.ZoneId.systemDefault()).format(record.completedAt()), "pg-caption");
+        VBox heading = new VBox(6, headingType, title, context, completedAt);
         HBox hero = new HBox(20, GameIcons.create(GameIcons.Kind.STAR, 64,
                 Color.web("#B4701A")), heading);
         hero.setAlignment(Pos.CENTER_LEFT);
@@ -77,7 +82,8 @@ public final class TeamBattleResultsView {
         retry.setId("team-results-retry-save");
         retry.setVisible(false);
         retry.setManaged(false);
-        HBox actions = new HBox(12, menu, retry, rematch);
+        history.setId("team-results-history");
+        HBox actions = new HBox(12, menu, retry, history, rematch);
         actions.setAlignment(Pos.CENTER_RIGHT);
         actions.setMaxWidth(760);
         StackPane footer = new StackPane(actions);
@@ -144,6 +150,18 @@ public final class TeamBattleResultsView {
         retry.setManaged(!saved);
     }
 
+    /** An archived result is a read-only snapshot, not a new victory or match. */
+    public void setArchiveReadOnly() {
+        root.setId("team-battle-archived-results");
+        headingType.setText("TEAM BATTLE · ARCHIVE");
+        menu.setText("Back to Team Battle History");
+        for (javafx.scene.Node node : java.util.List.of(retry, history, rematch, archiveStatus)) {
+            node.setVisible(false);
+            node.setManaged(false);
+        }
+    }
+
+    public Button getHistoryButton() { return history; }
     public Button getRetryButton() { return retry; }
     public Parent getRoot() { return root; }
     public Button getMenuButton() { return menu; }

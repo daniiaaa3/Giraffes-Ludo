@@ -155,6 +155,16 @@ class TeamBattleGameplayUiTest {
             assertEquals("Team Battle saved to history", ((Label) id("team-archive-status")).getText());
             assertFalse(id("team-results-retry-save").isVisible());
         });
+        // Live results can open the archive and return to the same result screen.
+        FxSupport.click(scene.getRoot(), "Team Battle History");
+        FxSupport.settle(scene);
+        FxSupport.fx(() -> assertEquals("team-battle-history-screen", scene.getRoot().getId()));
+        FxSupport.click(scene.getRoot(), "View Results");
+        FxSupport.settle(scene);
+        FxSupport.fx(() -> assertEquals("team-battle-archived-results", scene.getRoot().getId()));
+        FxSupport.click(scene.getRoot(), "Back to Team Battle History");
+        FxSupport.click(scene.getRoot(), "Back");
+        FxSupport.fx(() -> assertEquals("team-battle-results", scene.getRoot().getId()));
         FxSupport.click(scene.getRoot(), "Play Again");
         FxSupport.fx(() -> {
             assertNotSame(original, state());

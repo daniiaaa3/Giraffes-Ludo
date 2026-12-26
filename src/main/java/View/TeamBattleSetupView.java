@@ -39,6 +39,7 @@ public final class TeamBattleSetupView {
     private final TextField teamA = teamField("Team A", "team-name-a");
     private final TextField teamB = teamField("Team B", "team-name-b");
     private final GameSetupView playerSetup;
+    private final Button historyButton = Theme.secondary("Team Battle History");
 
     public TeamBattleSetupView() {
         this(GameSettings.DEFAULT_TURN_TIMER);
@@ -47,7 +48,10 @@ public final class TeamBattleSetupView {
     public TeamBattleSetupView(TurnTimerOption defaultTimer) {
         Label heading = Theme.label("Choose your teams", "pg-heading");
         Label format = Theme.chip("2 VS 2", "pg-chip-lilac");
-        HBox header = new HBox(10, heading, format);
+        historyButton.setId("team-battle-history-button");
+        javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox header = new HBox(10, heading, format, spacer, historyButton);
         header.setAlignment(Pos.CENTER_LEFT);
 
         GridPane names = new GridPane();
@@ -141,6 +145,7 @@ public final class TeamBattleSetupView {
     public GameSetupView getPlayerSetup() { return playerSetup; }
     public Button getStartButton() { return playerSetup.getStartButton(); }
     public Button getBackButton() { return playerSetup.getBackButton(); }
+    public Button getHistoryButton() { return historyButton; }
     public TextField getTeamNameField(TeamId id) {
         Objects.requireNonNull(id, "Team ID");
         return id == TeamId.A ? teamA : teamB;

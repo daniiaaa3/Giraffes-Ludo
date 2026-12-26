@@ -690,6 +690,8 @@ public class LudoApplication extends Application {
     private void showTeamBattleSetup(Scene scene) {
         TeamBattleSetupView lobby = new TeamBattleSetupView(settings.getSettings().turnTimer());
         lobby.getBackButton().setOnAction(event -> showMainMenu(scene));
+        lobby.getHistoryButton().setOnAction(event -> showTeamBattleHistory(scene,
+                () -> scene.setRoot(lobby.getRoot())));
         lobby.setOnStart(setup -> startTeamBattle(scene, setup));
         scene.setRoot(lobby.getRoot());
     }
@@ -732,6 +734,8 @@ public class LudoApplication extends Application {
         TeamBattleResultsView results = new TeamBattleResultsView(record);
         saveCompletedTeamBattle(record, results);
         results.getRetryButton().setOnAction(event -> saveCompletedTeamBattle(record, results));
+        results.getHistoryButton().setOnAction(event -> showTeamBattleHistory(scene,
+                () -> scene.setRoot(results.getRoot())));
         results.getMenuButton().setOnAction(event -> {
             if (scene.getRoot() == results.getRoot()) showMainMenu(scene);
         });
@@ -753,6 +757,26 @@ public class LudoApplication extends Application {
                     "Could not save Team Battle history", failure);
             results.showArchiveStatus(false, "Could not save this match. Retry before leaving.");
         }
+    }
+
+    private void showTeamBattleHistory(Scene scene, Runnable back) {
+        Model.TeamBattleHistoryRepository.LoadResult data;
+        String warning = null;
+        try {
+            data = teamBattleHistory.loadAll();
+        } catch (IOException | RuntimeException failure) {
+            data = new Model.TeamBattleHistoryRepository.LoadResult(List.of(), 0);
+            warning = "Team Battle history could not be opened. Please try again.";
+        }
+        TeamBattleHistoryView view = new TeamBattleHistoryView(data, warning, back, record -> {
+            // Preserve filters and scroll position by returning to the same archive root.
+            var archiveRoot = scene.getRoot();
+            TeamBattleResultsView detail = new TeamBattleResultsView(record);
+            detail.setArchiveReadOnly();
+            detail.getMenuButton().setOnAction(event -> scene.setRoot(archiveRoot));
+            scene.setRoot(detail.getRoot());
+        });
+        scene.setRoot(view.getRoot());
     }
 
     /** Opens a tournament lobby using the same validated setup as a normal game. */
