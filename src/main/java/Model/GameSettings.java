@@ -11,7 +11,8 @@ public record GameSettings(
         int volume,
         AnimationSpeed animationSpeed,
         TurnTimerOption turnTimer,
-        GameTheme theme) {
+        GameTheme theme,
+        AccessibilitySettings accessibility) {
 
     public static final int MIN_VOLUME = 0;
     public static final int MAX_VOLUME = 100;
@@ -32,6 +33,9 @@ public record GameSettings(
 
         Objects.requireNonNull(theme,
                 "Game theme is missing.");
+
+        Objects.requireNonNull(accessibility,
+                "Accessibility settings are missing.");
 
         if (volume < MIN_VOLUME || volume > MAX_VOLUME) {
             throw new IllegalArgumentException(
@@ -54,6 +58,14 @@ public record GameSettings(
                 turnTimer, DEFAULT_THEME);
     }
 
+    public GameSettings(boolean soundEnabled, int volume,
+            AnimationSpeed animationSpeed,
+            TurnTimerOption turnTimer, GameTheme theme) {
+
+        this(soundEnabled, volume, animationSpeed,
+                turnTimer, theme, AccessibilitySettings.defaults());
+    }
+
     public static GameSettings defaults() {
         return new GameSettings(
                 true,
@@ -66,7 +78,7 @@ public record GameSettings(
     public GameSettings withSoundEnabled(boolean enabled) {
         return new GameSettings(
                 enabled, volume, animationSpeed,
-                turnTimer, theme);
+                turnTimer, theme, accessibility);
     }
 
     public GameSettings withVolume(int newVolume) {
@@ -75,26 +87,33 @@ public record GameSettings(
                 Math.max(MIN_VOLUME,
                         Math.min(MAX_VOLUME, newVolume)),
                 animationSpeed,
-                turnTimer,
-                theme);
+                turnTimer, theme, accessibility);
     }
 
     public GameSettings withAnimationSpeed(AnimationSpeed speed) {
         return new GameSettings(
                 soundEnabled, volume, speed,
-                turnTimer, theme);
+                turnTimer, theme, accessibility);
     }
 
     public GameSettings withTurnTimer(TurnTimerOption option) {
         return new GameSettings(
                 soundEnabled, volume, animationSpeed,
-                option, theme);
+                option, theme, accessibility);
     }
 
     public GameSettings withTheme(GameTheme newTheme) {
         return new GameSettings(
                 soundEnabled, volume, animationSpeed,
-                turnTimer, newTheme);
+                turnTimer, newTheme, accessibility);
+    }
+
+    public GameSettings withAccessibility(
+            AccessibilitySettings preferences) {
+
+        return new GameSettings(
+                soundEnabled, volume, animationSpeed,
+                turnTimer, theme, preferences);
     }
 
     public boolean isAudible() {

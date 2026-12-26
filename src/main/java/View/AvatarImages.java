@@ -110,7 +110,10 @@ final class AvatarImages {
             tile.setContentDisplay(ContentDisplay.TOP);
             tile.setGraphic(portrait(avatar, 66, "#E8C4D5"));
             tile.setGraphicTextGap(7);
-            tile.setMinSize(101, 105); tile.setPrefSize(101, 105);
+            boolean large = LargeText.isEnabledFor(owner);
+
+            tile.setMinSize(large ? 110 : 101, large ? 118 : 105);
+            tile.setPrefSize(large ? 110 : 101, large ? 118 : 105);
             tile.setToggleGroup(group); tile.setUserData(avatar);
             tile.setAccessibleText("Choose " + avatar.displayName());
             tile.setSelected(avatar == initial);
@@ -160,8 +163,8 @@ final class AvatarImages {
         VBox card = new VBox(15, header, grid, actions);
         card.setPadding(new Insets(23, 25, 22, 25));
         card.getStyleClass().add("game-dialog-card");
-        card.setMinWidth(484);
-        card.setPrefWidth(484);
+        card.setMinWidth(LargeText.isEnabledFor(owner) ? 520 : 484);
+        card.setPrefWidth(LargeText.isEnabledFor(owner) ? 520 : 484);
 
         // The rounded surface and its shadow sit inside transparent padding.
         StackPane root = new StackPane(card);
@@ -173,7 +176,9 @@ final class AvatarImages {
         if (css == null) throw new IllegalStateException("Missing stylesheet: /styles/game-dialog.css");
         scene.getStylesheets().add(css.toExternalForm());
         GameThemeStyler.apply(
-                root, GameThemeStyler.themeOf(owner));
+                root,
+                GameThemeStyler.themeOf(owner),
+                GameThemeStyler.highContrastOf(owner));
 
         root.setStyle(root.getStyle()
                 + "-fx-background-color: transparent;");
@@ -184,6 +189,8 @@ final class AvatarImages {
             }
         });
         popup.setScene(scene);
+        LargeText.inherit(owner, root);
+        ReducedMotion.inherit(owner, root);
 
         card.setOpacity(0);
         card.setScaleX(0.97);
@@ -194,6 +201,16 @@ final class AvatarImages {
                 popup.setY(owner.getY() + (owner.getHeight() - popup.getHeight()) / 2);
             } else {
                 popup.centerOnScreen();
+            }
+            if (ReducedMotion.isEnabledFor(owner)) {
+
+                card.setOpacity(1);
+                card.setScaleX(1);
+                card.setScaleY(1);
+
+                Platform.runLater(apply::requestFocus);
+
+                return;
             }
             FadeTransition fade = new FadeTransition(Motion.ms(180), card);
             fade.setToValue(1);

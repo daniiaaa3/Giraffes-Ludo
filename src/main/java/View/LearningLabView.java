@@ -426,10 +426,7 @@ public final class LearningLabView {
         reaction.setInterpolator(Interpolator.EASE_BOTH);
         reaction.setAutoReverse(true);reaction.setCycleCount(2);
         ParallelTransition animation=new ParallelTransition(appear,reaction);
-        giraffe.sceneProperty().addListener((obs,oldScene,newScene)->{
-            animation.stop();giraffe.setOpacity(1);giraffe.setTranslateY(0);
-            if(newScene!=null)animation.playFromStart();
-        });
+        ReducedMotion.playDecorative(giraffe, animation);
     }
 
     /** Scalloped compact speech cloud, matching the Training Academy guide. */

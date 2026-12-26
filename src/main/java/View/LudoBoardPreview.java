@@ -65,7 +65,15 @@ public class LudoBoardPreview extends StackPane {
         floating.setToY(-7);
         floating.setAutoReverse(true);
         floating.setCycleCount(Animation.INDEFINITE);
-        floating.play();
+        ReducedMotion.observe(frame, reduced -> {
+
+            floating.stop();
+            frame.setTranslateY(0);
+
+            if (frame.getScene() != null && !reduced) {
+                floating.playFromStart();
+            }
+        });
     }
 
     /**

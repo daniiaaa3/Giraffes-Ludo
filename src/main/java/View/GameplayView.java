@@ -259,6 +259,27 @@ public class GameplayView {
             diceLabel.setAlignment(Pos.CENTER);
             diceLabel.setStyle("-fx-text-alignment: center;");
         }
+        Label keyboardHelp = new Label(
+                "R: Roll dice\n"
+                + "H: Smart hint\n"
+                + "← →: Choose piece\n"
+                + "Enter: Move piece");
+
+        keyboardHelp.getStyleClass().add("dice-caption");
+
+        keyboardHelp.setId("keyboard-help");
+
+        keyboardHelp.setWrapText(true);
+        keyboardHelp.setMaxWidth(180);
+
+        diceSection.getChildren().add(keyboardHelp);
+
+        KeyboardNavigation.install(
+                root,
+                rollButton,
+                smartHintButton,
+                keyboardHelp,
+                this::isAnimating);
         diceSection.setAlignment(Pos.CENTER);
         diceSection.getStyleClass().add("side-panel");
         diceSection.setMinWidth(210);
@@ -730,13 +751,24 @@ public void showRecommendedPiece(
             displayedActivePlayer = active;
             currentPlayerPortrait.getChildren().setAll(
                     AvatarImages.portrait(active.avatar(), 34, PlayerPalette.hex(active.color())));
+
+            var symbol = PlayerSymbols.badge(active.color(), 15);
+            StackPane.setAlignment(symbol, Pos.BOTTOM_RIGHT);
+            currentPlayerPortrait.getChildren().add(symbol);
             for (RosterRow row : rosterRows) {
                 if (!row.player.equals(active)) continue;
                 ScaleTransition pulse = new ScaleTransition(Motion.ms(160), row.avatar);
                 pulse.setFromX(1); pulse.setFromY(1);
                 pulse.setToX(1.12); pulse.setToY(1.12);
                 pulse.setAutoReverse(true); pulse.setCycleCount(2);
-                pulse.play();
+                if (row.avatar.getScene() == null) {
+
+                    ReducedMotion.playDecorative(row.avatar, pulse);
+
+                } else if (!ReducedMotion.isEnabled(row.avatar)) {
+
+                    pulse.play();
+                }
             }
         }
     }
@@ -761,7 +793,11 @@ public void showRecommendedPiece(
                     + (player.color()
                             == Model.GameSetup.PlayerColor.YELLOW
                             ? "#5A4200" : "#FFFFFF") + ";");
-            VBox text = new VBox(5, name, turnTag);
+            HBox identity = new HBox(5,
+                    PlayerSymbols.badge(player.color(), 15), name);
+            identity.setAlignment(Pos.CENTER_LEFT);
+
+            VBox text = new VBox(5, identity, turnTag);
             if (teamBattlePanel != null) {
                 var team = gameState.getTeamBattleRules().orElseThrow().teamOf(player);
                 Label membership = Theme.chip("Team " + team.id(),
@@ -888,7 +924,8 @@ public void showRecommendedPiece(
                 boardView.getScene().getWindow(),
                 anchor.getX(),
                 anchor.getY());
-
+        ReducedMotion.inherit(
+                boardView.getScene().getWindow(), card);
         card.playReveal();
     }
 

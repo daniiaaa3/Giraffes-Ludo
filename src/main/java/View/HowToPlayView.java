@@ -298,14 +298,14 @@ public final class HowToPlayView {
                     if(requestedPose == GuidePose.NORMAL) displayInstructorFrame(GuidePose.NORMAL);
                 }));
         blinking.setCycleCount(Animation.INDEFINITE);
-        instructor.sceneProperty().addListener((obs, oldScene, newScene) -> {
+        ReducedMotion.observe(instructor, reduced -> {
             breathe.stop(); blinking.stop();
             if(instructorFade != null) instructorFade.stop();
             instructor.setOpacity(1);
             instructor.setTranslateY(0);
             instructor.setScaleY(1);
             displayInstructorFrame(requestedPose);
-            if(newScene != null) {
+            if (instructor.getScene() != null && !reduced) {
                 breathe.playFromStart();
                 if(instructorPoses != null) blinking.playFromStart();
             }
@@ -404,7 +404,8 @@ public final class HowToPlayView {
     private void setInstructorPose(GuidePose pose) {
         requestedPose = pose;
         boolean changed = displayInstructorFrame(pose);
-        if(changed && instructor.getScene() != null) {
+        if (changed && instructor.getScene() != null
+                && !ReducedMotion.isEnabled(instructor)) {
             if(instructorFade != null) instructorFade.stop();
             instructor.setOpacity(.82);
             instructorFade = new FadeTransition(Motion.ms(150), instructor);
@@ -573,6 +574,22 @@ public final class HowToPlayView {
         lock(true);
         instruction.setText("Rolling…");
         diceStatus.setText("Rolling the practice dice");
+        if (ReducedMotion.isEnabled(root)) {
+
+            stepsDie.setRotate(0);
+            specialDie.setRotate(0);
+
+            stepsDie.setValue(result.steps());
+
+            if (result.hasSpecial()) {
+                specialDie.setValue(result.special());
+            }
+
+            javafx.application.Platform.runLater(
+                    () -> process(academy.rollDice()));
+
+            return;
+        }
         // Same physical DiceView as gameplay. Cycle through only legal values,
         // including the Boost die's 1–3 range, then reveal the scripted result.
         int specialMax = result.specialName().equals("Boost") ? 3 : 6;
@@ -629,6 +646,13 @@ public final class HowToPlayView {
         // Keep the original piece/board graphics and reveal the new state with
         // a short fade rather than falsely animating a full track traversal.
         if (movement.toProgress() < 0 || academy.lesson() == Lesson.SURPRISE_FINISH && academy.phase() == Phase.COMPLETE) {
+            if (ReducedMotion.isEnabled(root)) {
+
+                board.setOpacity(1);
+                refresh();
+
+                return;
+            }
             FadeTransition out = new FadeTransition(Motion.ms(150), board);
             out.setToValue(.45);
             out.setOnFinished(e -> {

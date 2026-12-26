@@ -134,7 +134,8 @@ public class ChallengeResultView {
         pop.setToX(1);
         pop.setToY(1);
         pop.setInterpolator(Interpolator.SPLINE(0.2, 0.9, 0.3, 1.0));
-        new ParallelTransition(fade, pop).play();
+        ReducedMotion.playDecorative(card, fade);
+        ReducedMotion.playDecorative(verdict, pop);
     }
 
     private static Label centered(String text, int size, String colour,

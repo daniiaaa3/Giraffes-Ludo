@@ -201,6 +201,14 @@ public final class QuestionResultCardView extends VBox {
      * Reveals the result with a soft pop animation.
      */
     private void playReveal() {
+        if (ReducedMotion.isEnabled(this)) {
+
+            setOpacity(1);
+            setScaleX(1);
+            setScaleY(1);
+
+            return;
+        }
 
         setOpacity(0);
 

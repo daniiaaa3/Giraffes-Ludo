@@ -30,6 +30,13 @@ final class UiEffects {
     }
 
     private static void scale(Node node, double target) {
+        if (ReducedMotion.isEnabled(node)) {
+
+            node.setScaleX(1);
+            node.setScaleY(1);
+
+            return;
+        }
         if (node.isDisabled()) {
             target = 1.0;
         }

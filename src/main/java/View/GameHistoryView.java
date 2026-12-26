@@ -245,20 +245,10 @@ public final class GameHistoryView {
 
         root.getChildren().add(content);
 
-        root.sceneProperty().addListener(
-                (obs, old, scene) -> {
-
-                    if (scene != null) {
-
-                        entrance(content, 0, 360, 10);
-
-                        entrance(totalCard, 70, 300, 8);
-
-                        entrance(winnerCard, 125, 300, 8);
-
-                        entrance(fastestCard, 180, 300, 8);
-                    }
-                });
+        entrance(content, 0, 360, 10);
+        entrance(totalCard, 70, 300, 8);
+        entrance(winnerCard, 125, 300, 8);
+        entrance(fastestCard, 180, 300, 8);
 
         applyFilters();
     }
@@ -637,19 +627,16 @@ public final class GameHistoryView {
             double duration,
             double distance) {
 
-        node.setOpacity(0);
-        node.setTranslateY(distance);
-
         FadeTransition fade =
-                new FadeTransition(
-                        Motion.ms(duration), node);
+                new FadeTransition(Motion.ms(duration), node);
 
+        fade.setFromValue(0);
         fade.setToValue(1);
 
         TranslateTransition slide =
-                new TranslateTransition(
-                        Motion.ms(duration), node);
+                new TranslateTransition(Motion.ms(duration), node);
 
+        slide.setFromY(distance);
         slide.setToY(0);
 
         ParallelTransition transition =
@@ -657,7 +644,7 @@ public final class GameHistoryView {
 
         transition.setDelay(Motion.ms(delay));
 
-        transition.play();
+        ReducedMotion.playDecorative(node, transition);
     }
 
     private static String displayLevel(String name) {

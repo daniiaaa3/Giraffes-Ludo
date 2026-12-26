@@ -82,11 +82,13 @@ final class MovePreviewLayer extends Pane {
                         "move-preview-destination");
             }
 
-            marker.setOpacity(i == 0 ? 1 : 0);
+            marker.setOpacity(
+                    ReducedMotion.isEnabled(this) || i == 0
+                            ? 1 : 0);
 
             getChildren().add(marker);
 
-            if (i > 0) {
+            if (i > 0 && !ReducedMotion.isEnabled(this)) {
 
                 animation.getKeyFrames().add(
                         new KeyFrame(

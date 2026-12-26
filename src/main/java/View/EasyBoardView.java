@@ -108,7 +108,8 @@ public class EasyBoardView extends StackPane {
 
 
     private final GridPane boardGrid;
-    private final GameThemePalette palette;
+    private GameThemePalette palette;
+    private boolean highContrast;
 
     private final EasyBoard boardModel;
 
@@ -216,7 +217,11 @@ public class EasyBoardView extends StackPane {
 
 
         safeArtwork.setMouseTransparent(true);
-        getChildren().addAll(boardArtwork, safeArtwork, boardGrid, movingLayer);
+        getChildren().addAll(boardArtwork, safeArtwork,
+                PlayerSymbols.boardMarks(BOARD_SIZE,
+                        color -> boardModel.getSharedTrackCell(
+                                boardModel.getStartSquare(color))),
+                boardGrid, movingLayer);
         setAlignment(Pos.CENTER);
         setMinSize(BOARD_PIXELS, BOARD_PIXELS);
         setPrefSize(BOARD_PIXELS, BOARD_PIXELS);
@@ -233,6 +238,22 @@ public class EasyBoardView extends StackPane {
         boardShadow.setColor(Color.rgb(105, 54, 85, 0.18));
 
         setEffect(boardShadow);
+        HighContrast.observe(this, enabled -> {
+
+            if (highContrast == enabled) {
+                return;
+            }
+
+            highContrast = enabled;
+
+            palette = GameThemePalette.of(theme, enabled);
+
+            paintBoard(boardArtwork.getGraphicsContext2D());
+
+            if (lastState != null) {
+                paintSafeBackgrounds(lastState);
+            }
+        });
 
     }
 
@@ -476,7 +497,9 @@ public class EasyBoardView extends StackPane {
 
                 24, 24);
 
-        gc.setStroke(base.interpolate(Color.WHITE, 0.47));
+        gc.setStroke(highContrast
+                ? Color.web(palette.frame())
+                : base.interpolate(Color.WHITE, 0.47));
 
         gc.setLineWidth(2.0);
 
@@ -506,7 +529,9 @@ public class EasyBoardView extends StackPane {
 
                 gc.fillOval(cx - 16, cy - 16, 32, 32);
 
-                gc.setStroke(base.interpolate(Color.WHITE, 0.30));
+                gc.setStroke(highContrast
+                        ? Color.web(palette.frame())
+                        : base.interpolate(Color.WHITE, 0.30));
 
                 gc.setLineWidth(1.7);
 
@@ -825,14 +850,11 @@ public class EasyBoardView extends StackPane {
                 label.setMouseTransparent(true);
 
                 label.setStyle(
-
                         "-fx-font-size: 23px;"
+                        + "-fx-font-weight: bold;");
 
-                        + "-fx-font-weight: bold;"
-
-                        + "-fx-text-fill: "
-
-                        + getPlayerColor(color) + ";");
+                label.setTextFill(Color.web(getPlayerColor(color)));
+                label.getStyleClass().add("board-arrow-marker");
 
                 switch (color) {
 
@@ -913,6 +935,23 @@ public class EasyBoardView extends StackPane {
     void animateMove(GameState gameState, Piece piece, int fromProgress,
             Piece captured, Runnable onFinished) {
         if (animating) return;
+        if (ReducedMotion.isEnabled(this)) {
+
+            animating = true;
+
+            reactions.willLand(piece);
+
+            if (captured != null) {
+                reactions.captured(captured);
+            }
+
+            lastState = gameState;
+
+            javafx.application.Platform.runLater(
+                    () -> finishMove(onFinished));
+
+            return;
+        }
 
         List<BoardCell> path = new ArrayList<>();
         int toProgress = piece.getProgress();
@@ -1163,6 +1202,7 @@ public class EasyBoardView extends StackPane {
                 gameState.getBoardTopology().getSafeSquares()) {
 
             Label marker = new Label("★");
+            marker.getStyleClass().add("board-special-marker");
             marker.setUserData("safe-marker");
             marker.setMouseTransparent(true);
             marker.setAlignment(Pos.CENTER);
@@ -1358,7 +1398,13 @@ public class EasyBoardView extends StackPane {
                     }
 
 
+                    KeyboardNavigation.registerPiece(
+                            graphic, piece, () -> {
 
+                                if (!animating && onPieceSelected != null) {
+                                    onPieceSelected.accept(piece);
+                                }
+                            });
                     graphic.setOnMouseEntered(event -> {
 
                         animateSelectablePiece(graphic, 1.14);
@@ -1432,6 +1478,12 @@ public class EasyBoardView extends StackPane {
      */
 
     private void animateSelectablePiece(Circle piece, double size) {
+
+        if (ReducedMotion.isEnabled(this)) {
+            piece.setScaleX(1.0);
+            piece.setScaleY(1.0);
+            return;
+        }
 
         ScaleTransition animation = new ScaleTransition(
 

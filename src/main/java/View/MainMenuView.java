@@ -417,7 +417,8 @@ public class MainMenuView {
             return neutral;
         };
 
-        Runnable updateReaction = () -> player.show(reaction.get(), true);
+        Runnable updateReaction = () ->
+                player.show(reaction.get(), !ReducedMotion.isEnabled(actor));
         PauseTransition greeting = new PauseTransition(Motion.ms(850));
         greeting.setOnFinished(e -> updateReaction.run());
 
@@ -437,7 +438,9 @@ public class MainMenuView {
         blinking.setCycleCount(Animation.INDEFINITE);
 
         ChangeListener<Boolean> hoverChanged = (observable, before, after) -> {
-            if (actor.getScene() != null && intro.getStatus() != Animation.Status.RUNNING) {
+            if (actor.getScene() != null
+                    && !ReducedMotion.isEnabled(actor)
+                    && intro.getStatus() != Animation.Status.RUNNING) {
                 greeting.stop();
                 updateReaction.run();
             }
@@ -450,7 +453,9 @@ public class MainMenuView {
         }
 
         intro.setOnFinished(event -> {
-            if (actor.getScene() == null) return;
+            if (actor.getScene() == null || ReducedMotion.isEnabled(actor)) {
+                return;
+            }
             idle.playFromStart();
             if (wave != null && reaction.get() == neutral) {
                 player.show(wave, true);
@@ -461,9 +466,9 @@ public class MainMenuView {
             if (blink != null) blinking.playFromStart();
         });
 
-        // Cancel every repeating/delayed animation when leaving the main menu.
-        // A new menu instance can then start fresh with no old running timers.
-        actor.sceneProperty().addListener((observable, oldScene, newScene) -> {
+        // Stop idle, greeting and blink motion in reduced-motion mode
+        // and whenever the mascot leaves the scene.
+        ReducedMotion.observe(actor, reduced -> {
             intro.stop();
             idle.stop();
             blinking.stop();
@@ -473,10 +478,13 @@ public class MainMenuView {
             actor.setTranslateY(0);
             actor.setScaleX(1);
             actor.setScaleY(1);
-            actor.setOpacity(0);
-            if (newScene != null) intro.playFromStart();
+            actor.setOpacity(1);
+
+            if (actor.getScene() != null && !reduced) {
+                actor.setOpacity(0);
+                intro.playFromStart();
+            }
         });
-        if (actor.getScene() != null) intro.playFromStart();
     }
 
     private static Image loadOptionalImage(String path) {
@@ -668,12 +676,29 @@ public class MainMenuView {
         button.setTooltip(new Tooltip("Settings"));
         javafx.animation.RotateTransition turn = new javafx.animation.RotateTransition(
                 javafx.util.Duration.millis(420), gear);
+        ReducedMotion.observe(button, reduced -> {
+            if (reduced || button.getScene() == null) {
+                turn.stop();
+                gear.setRotate(0);
+                face.setScaleX(1);
+                face.setScaleY(1);
+            }
+        });
+
         button.hoverProperty().addListener((o, was, hover) -> {
             turn.stop();
+            disc.setFill(Color.web(hover ? "#FCE4EE" : "#FFFFFF", hover ? 1.0 : 0.85));
+
+            if (ReducedMotion.isEnabled(button)) {
+                gear.setRotate(0);
+                face.setScaleX(1);
+                face.setScaleY(1);
+                return;
+            }
+
             turn.setToAngle(hover ? 60 : 0);
             turn.setDuration(Motion.ms(420));
             turn.play();
-            disc.setFill(Color.web(hover ? "#FCE4EE" : "#FFFFFF", hover ? 1.0 : 0.85));
             face.setScaleX(hover ? 1.08 : 1.0);
             face.setScaleY(hover ? 1.08 : 1.0);
         });
@@ -701,7 +726,9 @@ public class MainMenuView {
         TranslateTransition slide = new TranslateTransition(Motion.ms(420), content);
         slide.setFromY(12);
         slide.setToY(0);
-        new ParallelTransition(fade, slide).play();
+        ReducedMotion.playDecorative(
+                content,
+                new ParallelTransition(fade, slide));
     }
 
     /**
