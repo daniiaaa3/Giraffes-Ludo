@@ -252,9 +252,19 @@ public final class QuestionDialog {
                     answer.length() > 95 ? 76
                     : answer.length() > 62 ? 62 : 50;
 
-            option.setPrefHeight(optionHeight);
-            option.setMinHeight(optionHeight);
-            option.setMaxHeight(optionHeight);
+                    if (LargeText.isEnabledFor(owner)) {
+
+                        option.setMinHeight(optionHeight);
+                        option.setPrefHeight(
+                                javafx.scene.layout.Region.USE_COMPUTED_SIZE);
+                        option.setMaxHeight(Double.MAX_VALUE);
+
+                    } else {
+
+                        option.setPrefHeight(optionHeight);
+                        option.setMinHeight(optionHeight);
+                        option.setMaxHeight(optionHeight);
+                    }
 
             option.setStyle(
                     answerStyle(
@@ -393,8 +403,9 @@ public final class QuestionDialog {
             new ParallelTransition(
                     fade, scale).play();
         });
-
+        LargeText.inherit(owner, pane);
         return dialog;
+
     }
 
     /**

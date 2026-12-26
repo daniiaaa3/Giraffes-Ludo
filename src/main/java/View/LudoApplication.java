@@ -154,6 +154,12 @@ public class LudoApplication extends Application {
         settings.addListener(current ->
                 HighContrast.setEnabled(scene,
                         current.accessibility().highContrast()));
+        LargeText.setEnabled(scene,
+                settings.getSettings().accessibility().largeText());
+
+        settings.addListener(current ->
+                LargeText.setEnabled(scene,
+                        current.accessibility().largeText()));
         showMainMenu(scene);
         PlayerSymbols.setEnabled(scene,
                 settings.getSettings().accessibility().playerSymbols());

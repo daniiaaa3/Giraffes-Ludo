@@ -215,6 +215,7 @@ public final class GameDialog {
             }
         });
         popup.setScene(popupScene);
+        LargeText.inherit(owner, root);
 
         // Animate gently rather than abruptly appearing.
         card.setOpacity(0);
