@@ -96,6 +96,15 @@ public final class PieceReactionManager {
         ExpressivePieceView view = new ExpressivePieceView(body, face);
         live.put(piece, view);
         view.addTo(group, column, row);
+
+        var symbol = PlayerSymbols.pieceBadge(piece.getColor(), body);
+        group.add(symbol, column, row);
+
+        javafx.scene.layout.GridPane.setHalignment(
+                symbol, javafx.geometry.HPos.CENTER);
+
+        javafx.scene.layout.GridPane.setValignment(
+                symbol, javafx.geometry.VPos.CENTER);
     }
 
     /**
@@ -112,8 +121,17 @@ public final class PieceReactionManager {
         face.layoutYProperty().bind(flyer.centerYProperty());
         face.scaleXProperty().bind(flyer.scaleXProperty());
         face.scaleYProperty().bind(flyer.scaleYProperty());
-        layer.getChildren().add(face);
-        return () -> layer.getChildren().remove(face);
+        var symbol = PlayerSymbols.pieceBadge(piece.getColor(), flyer);
+
+        symbol.layoutXProperty().bind(
+                flyer.centerXProperty().subtract(flyer.getRadius()));
+
+        symbol.layoutYProperty().bind(
+                flyer.centerYProperty().subtract(flyer.getRadius()));
+
+        layer.getChildren().addAll(face, symbol);
+
+        return () -> layer.getChildren().removeAll(face, symbol);
     }
 
     // ------------------------------------------------------------ Reactions

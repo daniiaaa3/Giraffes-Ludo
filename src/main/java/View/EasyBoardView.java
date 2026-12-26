@@ -216,7 +216,11 @@ public class EasyBoardView extends StackPane {
 
 
         safeArtwork.setMouseTransparent(true);
-        getChildren().addAll(boardArtwork, safeArtwork, boardGrid, movingLayer);
+        getChildren().addAll(boardArtwork, safeArtwork,
+                PlayerSymbols.boardMarks(BOARD_SIZE,
+                        color -> boardModel.getSharedTrackCell(
+                                boardModel.getStartSquare(color))),
+                boardGrid, movingLayer);
         setAlignment(Pos.CENTER);
         setMinSize(BOARD_PIXELS, BOARD_PIXELS);
         setPrefSize(BOARD_PIXELS, BOARD_PIXELS);

@@ -133,7 +133,10 @@ public final class AdvancedBoardView extends StackPane {
         movingLayer.setPrefSize(BOARD_PIXELS, BOARD_PIXELS);
         movingLayer.setMaxSize(BOARD_PIXELS, BOARD_PIXELS);
 
-        getChildren().addAll(artwork, grid, movingLayer);
+        getChildren().addAll(artwork,
+                PlayerSymbols.boardMarks(size,
+                        color -> topology.getPlayerPath(color).get(0)),
+                grid, movingLayer);
         setAlignment(Pos.CENTER);
         setMinSize(BOARD_PIXELS, BOARD_PIXELS);
         setPrefSize(BOARD_PIXELS, BOARD_PIXELS);

@@ -442,7 +442,8 @@ public class GameSetupView {
         check.managedProperty().bind(tile.selectedProperty());
 
         // Keep the check beside the text so it cannot be clipped at the edge.
-        HBox tileContent = new HBox(7, swatch, name, check);
+        HBox tileContent = new HBox(7, swatch,
+                PlayerSymbols.badge(color, 15), name, check);
         tileContent.setAlignment(Pos.CENTER_LEFT);
         tile.setGraphic(tileContent);
 

@@ -147,6 +147,13 @@ public class LudoApplication extends Application {
                         current.theme()));
 
         showMainMenu(scene);
+        PlayerSymbols.setEnabled(scene,
+                settings.getSettings().accessibility().playerSymbols());
+
+        settings.addListener(current ->
+                PlayerSymbols.setEnabled(scene,
+                        current.accessibility().playerSymbols()));
+
         primaryStage.setTitle("Giraffes Ludo");
         primaryStage.setScene(scene);
         primaryStage.setMinWidth(850);

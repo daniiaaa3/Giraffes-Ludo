@@ -65,7 +65,9 @@ public final class SoloSetupView {
         HBox colorRow = new HBox(8);
         for (PlayerColor color : PlayerColor.values()) {
             ToggleButton choice = new ToggleButton(PlayerPalette.displayName(color),
-                    new Circle(7, Color.web(PlayerPalette.hex(color))));
+                    new HBox(4,
+                            new Circle(7, Color.web(PlayerPalette.hex(color))),
+                            PlayerSymbols.badge(color, 14)));
             choice.getStyleClass().add("pg-seg");
             choice.setId("solo-color-" + color.name().toLowerCase(java.util.Locale.ROOT));
             choice.setToggleGroup(colours);
