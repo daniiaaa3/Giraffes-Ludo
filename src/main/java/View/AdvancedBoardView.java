@@ -54,7 +54,8 @@ public final class AdvancedBoardView extends StackPane {
     private static final String PIECES_TAG = "advanced-pieces";
 
     private final GameBoardTopology topology;
-    private final GameThemePalette palette;
+    private GameThemePalette palette;
+    private boolean highContrast;
     private final int size;
     private final int inset;
     private final double cellSize;
@@ -148,6 +149,18 @@ public final class AdvancedBoardView extends StackPane {
         boardShadow.setColor(Color.rgb(105, 54, 85, 0.18));
         setEffect(boardShadow);
         renderPieces(state);
+        HighContrast.observe(this, enabled -> {
+
+            if (highContrast == enabled) {
+                return;
+            }
+
+            highContrast = enabled;
+
+            palette = GameThemePalette.of(theme, enabled);
+
+            paintBoard(artwork.getGraphicsContext2D());
+        });
     }
 
     /** Uses exactly the same track and special-square locations as GameState. */
@@ -289,7 +302,9 @@ public final class AdvancedBoardView extends StackPane {
         gc.fillRoundRect(innerX, innerY + 3, inner, inner, radius, radius);
         gc.setFill(Color.web(palette.surface()));
         gc.fillRoundRect(innerX, innerY, inner, inner, radius, radius);
-        gc.setStroke(base.interpolate(Color.WHITE, 0.47));
+        gc.setStroke(highContrast
+                ? Color.web(palette.frame())
+                : base.interpolate(Color.WHITE, 0.47));
         gc.setLineWidth(2);
         gc.strokeRoundRect(innerX + 1, innerY + 1,
                 inner - 2, inner - 2, radius, radius);
@@ -302,7 +317,9 @@ public final class AdvancedBoardView extends StackPane {
                 gc.setFill(base.interpolate(Color.web(palette.surface()), 0.86));
                 gc.fillOval(cx - dockRadius, cy - dockRadius,
                         dockRadius * 2, dockRadius * 2);
-                gc.setStroke(base.interpolate(Color.WHITE, 0.30));
+                gc.setStroke(highContrast
+                        ? Color.web(palette.frame())
+                        : base.interpolate(Color.WHITE, 0.30));
                 gc.setLineWidth(1.7);
                 gc.strokeOval(cx - dockRadius, cy - dockRadius,
                         dockRadius * 2, dockRadius * 2);
@@ -403,6 +420,15 @@ public final class AdvancedBoardView extends StackPane {
         marker.setFont(Font.font(fontFamily, FontWeight.EXTRA_BOLD,
                 Math.max(12, cellSize * 0.55)));
         marker.setTextFill(textColor);
+        if ("#".equals(symbol)) {
+            marker.getStyleClass().add("start-marker");
+
+        } else if ("➜".equals(symbol)) {
+            marker.getStyleClass().add("board-arrow-marker");
+
+        } else if ("★".equals(symbol) || "?".equals(symbol)) {
+            marker.getStyleClass().add("board-special-marker");
+        }
         if (starts.containsKey(position)) {
             marker.setEffect(new DropShadow(2.5, 0, 1,
                     Color.rgb(60, 30, 50, 0.55)));

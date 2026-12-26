@@ -28,7 +28,7 @@ public class DiceView extends StackPane {
     private static final double PIP_RADIUS = 6;
 
     private final GridPane pipGrid;
-    private final String pipColor;
+    private String pipColor;
     private final Random animationRandom = new Random();
 
     private boolean rolling = false;
@@ -40,10 +40,35 @@ public class DiceView extends StackPane {
 
     public DiceView(Model.GameTheme theme) {
 
-        GameThemePalette palette = GameThemePalette.of(theme);
+        setMinSize(DICE_SIZE, DICE_SIZE);
+        setPrefSize(DICE_SIZE, DICE_SIZE);
+        setMaxSize(DICE_SIZE, DICE_SIZE);
+
+        setAlignment(Pos.CENTER);
+
+        pipGrid = new GridPane();
+        pipGrid.setAlignment(Pos.CENTER);
+        pipGrid.setHgap(10);
+        pipGrid.setVgap(10);
+
+        getChildren().add(pipGrid);
+
+        applyPalette(theme, false);
+
+        HighContrast.observe(this,
+                enabled -> applyPalette(theme, enabled));
+    }
+
+    private void applyPalette(
+            Model.GameTheme theme,
+            boolean highContrast) {
+
+        GameThemePalette palette =
+                GameThemePalette.of(theme, highContrast);
 
         boolean classic =
-                theme == Model.GameTheme.CLASSIC_PASTEL;
+                theme == Model.GameTheme.CLASSIC_PASTEL
+                        && !highContrast;
 
         pipColor = classic
                 ? "#63324F"
@@ -53,33 +78,26 @@ public class DiceView extends StackPane {
                 ? "#D88CAD"
                 : palette.frame();
 
-        setMinSize(DICE_SIZE, DICE_SIZE);
-        setPrefSize(DICE_SIZE, DICE_SIZE);
-        setMaxSize(DICE_SIZE, DICE_SIZE);
-
-        setAlignment(Pos.CENTER);
-
         setStyle(
                 "-fx-background-color: " + palette.surface() + ";"
                 + "-fx-background-radius: 18;"
                 + "-fx-border-color: " + borderColor + ";"
-                + "-fx-border-width: 2;"
+                + "-fx-border-width: " + (highContrast ? 3 : 2) + ";"
                 + "-fx-border-radius: 18;"
-                + "-fx-effect: dropshadow(gaussian, "
-                + (classic
-                        ? "rgba(110, 45, 80, 0.22)"
-                        : palette.frame() + "44")
-                + ", 12, 0.2, 0, 5);"
+                + (highContrast
+                    ? "-fx-effect: null;"
+                    : "-fx-effect: dropshadow(gaussian, "
+                        + (classic
+                            ? "rgba(110, 45, 80, 0.22)"
+                            : palette.frame() + "44")
+                        + ", 12, 0.2, 0, 5);")
         );
 
-        pipGrid = new GridPane();
-        pipGrid.setAlignment(Pos.CENTER);
-        pipGrid.setHgap(10);
-        pipGrid.setVgap(10);
-
-        getChildren().add(pipGrid);
-
-        
+        for (var node : pipGrid.getChildren()) {
+            if (node instanceof Circle pip) {
+                pip.setFill(Color.web(pipColor));
+            }
+        }
     }
 
     /**

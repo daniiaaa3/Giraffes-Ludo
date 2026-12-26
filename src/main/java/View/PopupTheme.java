@@ -8,15 +8,22 @@ public final class PopupTheme {
 
     private final GameTheme theme;
     private final GameThemePalette palette;
+    private final boolean highContrast;
 
     public PopupTheme(GameTheme theme) {
+        this(theme, false);
+    }
+
+    public PopupTheme(GameTheme theme, boolean highContrast) {
         this.theme = theme;
-        this.palette = GameThemePalette.of(theme);
+        this.highContrast = highContrast;
+        this.palette = GameThemePalette.of(theme, highContrast);
     }
 
     public static PopupTheme from(Window owner) {
         return new PopupTheme(
-                GameThemeStyler.themeOf(owner));
+                GameThemeStyler.themeOf(owner),
+                GameThemeStyler.highContrastOf(owner));
     }
 
     public static PopupTheme classic() {
@@ -24,7 +31,8 @@ public final class PopupTheme {
     }
 
     public boolean isClassic() {
-        return theme == GameTheme.CLASSIC_PASTEL;
+        return theme == GameTheme.CLASSIC_PASTEL
+                && !highContrast;
     }
 
     public String surface(String original) {
@@ -61,8 +69,15 @@ public final class PopupTheme {
             return original;
         }
 
-        double amount =
-                theme == GameTheme.MIDNIGHT ? 0.14 : 0.55;
+        double amount;
+
+        if (highContrast) {
+            amount = theme == GameTheme.MIDNIGHT
+                    ? 0.10 : 0.35;
+        } else {
+            amount = theme == GameTheme.MIDNIGHT
+                    ? 0.14 : 0.55;
+        }
 
         return hex(Color.web(palette.surface())
                 .interpolate(Color.web(original), amount));
@@ -70,8 +85,17 @@ public final class PopupTheme {
 
     public String semanticAccent(String original) {
 
-        if (theme == GameTheme.MIDNIGHT) {
+        if (highContrast) {
+            if (theme == GameTheme.MIDNIGHT) {
+                return hex(Color.web(original)
+                        .interpolate(Color.WHITE, 0.75));
+            }
 
+            return hex(Color.web(original)
+                    .interpolate(Color.BLACK, 0.35));
+        }
+
+        if (theme == GameTheme.MIDNIGHT) {
             return hex(Color.web(original)
                     .interpolate(Color.WHITE, 0.60));
         }
@@ -80,7 +104,6 @@ public final class PopupTheme {
     }
 
     private static String hex(Color color) {
-
         return String.format(
                 "#%02X%02X%02X",
                 Math.round(color.getRed() * 255),

@@ -563,3 +563,62 @@
     -fx-text-fill: -gt-heading;
     -fx-border-color: -gt-border;
 }
+/* Accessibility: High Contrast */
+
+.high-contrast-active {
+    -fx-base: -gt-soft;
+    -fx-control-inner-background: -gt-surface;
+    -fx-focus-color: -gt-frame;
+    -fx-faint-focus-color: transparent;
+    -fx-accent: -gt-accent;
+}
+
+.high-contrast-active .pg-card,
+.high-contrast-active .pg-card-soft,
+.high-contrast-active .side-panel,
+.high-contrast-active .gameplay-top-bar,
+.high-contrast-active .message-bar {
+    -fx-border-width: 1.5;
+}
+
+.high-contrast-active .button:focused,
+.high-contrast-active .toggle-button:focused,
+.high-contrast-active .text-field:focused,
+.high-contrast-active .combo-box:focused {
+    -fx-border-color: -gt-frame;
+    -fx-border-width: 2.5;
+}
+
+.high-contrast-active .check-box .box {
+    -fx-border-width: 2;
+    -fx-border-color: -gt-frame;
+}
+
+.high-contrast-active .check-box:focused .box {
+    -fx-border-width: 3;
+}
+
+.high-contrast-active .combo-box .arrow {
+    -fx-background-color: -gt-heading;
+}
+
+.high-contrast-active .text-input {
+    -fx-text-fill: -gt-heading;
+    -fx-prompt-text-fill: -gt-muted;
+    -fx-highlight-fill: -gt-accent;
+    -fx-highlight-text-fill: -gt-accent-text;
+}
+/* High contrast board markers */
+
+.high-contrast-active .start-marker {
+    -fx-text-fill: #111111;
+    -fx-effect: null;
+}
+
+.high-contrast-active .board-arrow-marker {
+    -fx-text-fill: -gt-heading;
+}
+
+.high-contrast-active .board-special-marker {
+    -fx-text-fill: #111111;
+}

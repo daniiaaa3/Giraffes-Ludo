@@ -108,7 +108,8 @@ public class EasyBoardView extends StackPane {
 
 
     private final GridPane boardGrid;
-    private final GameThemePalette palette;
+    private GameThemePalette palette;
+    private boolean highContrast;
 
     private final EasyBoard boardModel;
 
@@ -237,6 +238,22 @@ public class EasyBoardView extends StackPane {
         boardShadow.setColor(Color.rgb(105, 54, 85, 0.18));
 
         setEffect(boardShadow);
+        HighContrast.observe(this, enabled -> {
+
+            if (highContrast == enabled) {
+                return;
+            }
+
+            highContrast = enabled;
+
+            palette = GameThemePalette.of(theme, enabled);
+
+            paintBoard(boardArtwork.getGraphicsContext2D());
+
+            if (lastState != null) {
+                paintSafeBackgrounds(lastState);
+            }
+        });
 
     }
 
@@ -480,7 +497,9 @@ public class EasyBoardView extends StackPane {
 
                 24, 24);
 
-        gc.setStroke(base.interpolate(Color.WHITE, 0.47));
+        gc.setStroke(highContrast
+                ? Color.web(palette.frame())
+                : base.interpolate(Color.WHITE, 0.47));
 
         gc.setLineWidth(2.0);
 
@@ -510,7 +529,9 @@ public class EasyBoardView extends StackPane {
 
                 gc.fillOval(cx - 16, cy - 16, 32, 32);
 
-                gc.setStroke(base.interpolate(Color.WHITE, 0.30));
+                gc.setStroke(highContrast
+                        ? Color.web(palette.frame())
+                        : base.interpolate(Color.WHITE, 0.30));
 
                 gc.setLineWidth(1.7);
 
@@ -829,14 +850,11 @@ public class EasyBoardView extends StackPane {
                 label.setMouseTransparent(true);
 
                 label.setStyle(
-
                         "-fx-font-size: 23px;"
+                        + "-fx-font-weight: bold;");
 
-                        + "-fx-font-weight: bold;"
-
-                        + "-fx-text-fill: "
-
-                        + getPlayerColor(color) + ";");
+                label.setTextFill(Color.web(getPlayerColor(color)));
+                label.getStyleClass().add("board-arrow-marker");
 
                 switch (color) {
 
@@ -1167,6 +1185,7 @@ public class EasyBoardView extends StackPane {
                 gameState.getBoardTopology().getSafeSquares()) {
 
             Label marker = new Label("★");
+            marker.getStyleClass().add("board-special-marker");
             marker.setUserData("safe-marker");
             marker.setMouseTransparent(true);
             marker.setAlignment(Pos.CENTER);

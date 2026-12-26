@@ -139,13 +139,21 @@ public class LudoApplication extends Application {
                 (observable, previous, current) ->
                         GameThemeStyler.apply(
                                 current,
-                                settings.getSettings().theme()));
+                                settings.getSettings().theme(),
+                                settings.getSettings()
+                                        .accessibility().highContrast()));
 
         settings.addListener(current ->
                 GameThemeStyler.apply(
                         scene.getRoot(),
-                        current.theme()));
+                        current.theme(),
+                        current.accessibility().highContrast()));
+        HighContrast.setEnabled(scene,
+                settings.getSettings().accessibility().highContrast());
 
+        settings.addListener(current ->
+                HighContrast.setEnabled(scene,
+                        current.accessibility().highContrast()));
         showMainMenu(scene);
         PlayerSymbols.setEnabled(scene,
                 settings.getSettings().accessibility().playerSymbols());

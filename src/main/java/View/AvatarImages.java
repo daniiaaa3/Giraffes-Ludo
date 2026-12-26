@@ -173,7 +173,9 @@ final class AvatarImages {
         if (css == null) throw new IllegalStateException("Missing stylesheet: /styles/game-dialog.css");
         scene.getStylesheets().add(css.toExternalForm());
         GameThemeStyler.apply(
-                root, GameThemeStyler.themeOf(owner));
+                root,
+                GameThemeStyler.themeOf(owner),
+                GameThemeStyler.highContrastOf(owner));
 
         root.setStyle(root.getStyle()
                 + "-fx-background-color: transparent;");

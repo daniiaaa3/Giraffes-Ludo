@@ -201,7 +201,9 @@ public final class GameDialog {
         }
         popupScene.getStylesheets().add(css.toExternalForm());
         GameThemeStyler.apply(
-                root, GameThemeStyler.themeOf(owner));
+                root,
+                GameThemeStyler.themeOf(owner),
+                GameThemeStyler.highContrastOf(owner));
 
 
         root.setStyle(root.getStyle()

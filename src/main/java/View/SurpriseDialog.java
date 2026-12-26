@@ -326,7 +326,9 @@ public static void show(
                         .toExternalForm());
 
         GameThemeStyler.apply(
-                pane, GameThemeStyler.themeOf(owner));
+                pane,
+                GameThemeStyler.themeOf(owner),
+                GameThemeStyler.highContrastOf(owner));
 
         PopupTheme colors = PopupTheme.from(owner);
 
