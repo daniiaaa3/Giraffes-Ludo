@@ -96,6 +96,14 @@ public final class GameDialog {
                 + "Return to the main menu anyway?");
     }
 
+    /** Leaving a team match preserves its last explicitly saved checkpoint. */
+    public static boolean confirmLeaveTeamBattle(Window owner) {
+        return show(owner, Type.CONFIRM,
+                "Leave this Team Battle?",
+                "Your last saved checkpoint, if any, will be kept. Progress since the last save "
+                + "will be lost. Return to the main menu?");
+    }
+
     /** Leaving keeps the last explicitly saved tournament checkpoint. */
     public static boolean confirmLeaveTournament(Window owner) {
         return show(owner, Type.CONFIRM,
