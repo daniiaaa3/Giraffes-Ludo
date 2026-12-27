@@ -103,9 +103,15 @@ public class LudoApplication extends Application {
     private java.util.UUID lastRecordedReviewId;
     private boolean activeGameWasResumed;
     private Model.TournamentSession activeTournament;
+    private final Model.TournamentSaveRepository tournamentSaves =
+            new Model.TournamentSaveRepository(Path.of(System.getProperty("user.home"),
+                    ".giraffes-ludo", "saved-tournaments"));
     private final Model.TournamentHistoryRepository tournamentHistory =
             new Model.TournamentHistoryRepository(Path.of(System.getProperty("user.home"),
                     ".giraffes-ludo", "tournament-history"));
+    private final Model.TeamBattleSaveRepository teamBattleSaves =
+            new Model.TeamBattleSaveRepository(Path.of(System.getProperty("user.home"),
+                    ".giraffes-ludo", "saved-team-battles"));
     private final Model.TeamBattleHistoryRepository teamBattleHistory =
             new Model.TeamBattleHistoryRepository(Path.of(System.getProperty("user.home"),
                     ".giraffes-ludo", "team-battle-history"));
@@ -743,45 +749,143 @@ public class LudoApplication extends Application {
         lobby.getBackButton().setOnAction(event -> showMainMenu(scene));
         lobby.getHistoryButton().setOnAction(event -> showTeamBattleHistory(scene,
                 () -> scene.setRoot(lobby.getRoot())));
+        lobby.getSavedButton().setOnAction(event -> showSavedTeamBattles(scene,
+                () -> scene.setRoot(lobby.getRoot())));
         lobby.setOnStart(setup -> startTeamBattle(scene, setup));
         scene.setRoot(lobby.getRoot());
     }
 
-    /** Team matches have their own result flow, not individual rankings or saves. */
+    /** A new match owns one unique save-slot ID for its entire lifetime. */
     private void startTeamBattle(Scene scene, TeamBattleSetupView.Setup setup) {
         GameState state = GameState.forTeamBattle(setup.rules(), new Random(), setup.difficulty());
         state.setTurnTimer(setup.turnTimer(), 0);
+        startTeamBattleGameplay(scene, setup, java.util.UUID.randomUUID(), state, false);
+    }
+
+    /** Both new and restored team matches use the existing cooperative engine. */
+    private void startTeamBattleGameplay(Scene scene, TeamBattleSetupView.Setup setup,
+            java.util.UUID id, GameState state, boolean resumed) {
         GameplayView view = new GameplayView(state, settings.getSettings().theme());
         GameplayController controller = new GameplayController(view, state, new StepsDice(),
-                () -> {
-                    confirmReturnToMenu(scene, view);
-                    if (activeGameplayView != view) activeController = null;
-                });
-        view.hideSaveGame();
+                () -> leaveTeamBattle(scene, view));
+        // The generic view is save-disabled for team matches until this dedicated
+        // handler is attached. Never wire it to the ordinary save repository.
+        var saveButton = view.getSaveGameButton();
+        saveButton.setVisible(true);
+        saveButton.setManaged(true);
+        saveButton.setText("Save Team Battle");
+        saveButton.setAccessibleText("Save Team Battle checkpoint");
+        controller.setOnTeamBattleSave(checkpoint -> {
+            if (activeGameplayView != view || activeGameState != state) {
+                throw new IOException("This Team Battle is no longer active.");
+            }
+            teamBattleSaves.save(new Model.TeamBattleSave(id, checkpoint, Instant.now()));
+        }, "Team Battle saved. Open Team Battle → Saved Team Battles to continue.");
         controller.addEventListener(sound);
         controller.setLearningObserver(learningRepository.gameObserver(
                 () -> state.getActivePlayer().name(), failure ->
                         System.getLogger(LudoApplication.class.getName()).log(
                                 System.Logger.Level.WARNING, "Could not record educational progress", failure)));
-        controller.setOnGameOver(result -> showTeamBattleResult(scene, view, state, setup));
+        controller.setOnGameOver(result -> showTeamBattleResult(scene, view, state, setup, id));
         activeGameWasResumed = false;
         activeGameState = state;
         activeGameplayView = view;
         activeController = controller;
+        if (resumed) {
+            view.setElapsedSeconds(state.getElapsedTime().toSeconds());
+            view.showExtraRoll(state.isBonusRollPending());
+            var actor = state.getActivePlayer();
+            String next = state.isAssisting(actor)
+                    ? actor.name() + " is assisting " + state.getControlledPlayer(actor).orElseThrow().name()
+                    : actor.name() + "'s turn";
+            view.showGameMessage("Team Battle resumed. " + next);
+        }
         scene.setRoot(view.getRoot());
         view.startTimer();
     }
 
+    private void leaveTeamBattle(Scene scene, GameplayView view) {
+        if (activeGameplayView != view) return;
+        view.pauseTimer();
+        pauseGameClock();
+        boolean leave = false;
+        try {
+            leave = GameDialog.confirmLeaveTeamBattle(scene.getWindow());
+        } finally {
+            if (!leave && activeGameplayView == view) {
+                view.resumeTimer();
+                resumeGameClock();
+            }
+        }
+        if (!leave || activeGameplayView != view) return;
+        view.stopTimer();
+        activeGameplayView = null;
+        activeGameState = null;
+        activeController = null;
+        showMainMenu(scene);
+    }
+
+    private void showSavedTeamBattles(Scene scene, Runnable back) {
+        List<Model.TeamBattleSaveRepository.LoadResult> entries;
+        String warning = null;
+        try {
+            entries = teamBattleSaves.loadAll();
+        } catch (IOException | RuntimeException failure) {
+            entries = List.of();
+            warning = "Saved Team Battles could not be opened. Please try again.";
+        }
+        final SavedTeamBattlesView[] screen = new SavedTeamBattlesView[1];
+        screen[0] = new SavedTeamBattlesView(entries, warning, back,
+                id -> resumeTeamBattle(scene, id, screen[0]),
+                id -> {
+                    if (scene.getRoot() != screen[0].getRoot()) return;
+                    try {
+                        teamBattleSaves.delete(id);
+                        screen[0].setEntries(teamBattleSaves.loadAll(), null);
+                    } catch (IOException | RuntimeException failure) {
+                        screen[0].showError("Could not update saved Team Battles. Please try again.");
+                    }
+                });
+        scene.setRoot(screen[0].getRoot());
+    }
+
+    private void resumeTeamBattle(Scene scene, java.util.UUID id, SavedTeamBattlesView screen) {
+        if (scene.getRoot() != screen.getRoot()) return;
+        var loaded = teamBattleSaves.load(id);
+        if (loaded.status() != Model.TeamBattleSaveRepository.Status.VALID) {
+            screen.showError("This Team Battle is no longer available. Return and reopen Saved Team Battles.");
+            return;
+        }
+        Model.TeamBattleSave save = loaded.save();
+        GameState state;
+        TeamBattleSetupView.Setup setup;
+        try {
+            // A completed match may have a stale save if cleanup previously failed.
+            if (teamBattleHistory.loadAll().records().stream().anyMatch(r -> r.id().equals(id))) {
+                teamBattleSaves.delete(id);
+                screen.setEntries(teamBattleSaves.loadAll(), "This Team Battle was already completed.");
+                return;
+            }
+            state = save.restoreGame();
+            setup = new TeamBattleSetupView.Setup(state.getTeamBattleRules().orElseThrow(),
+                    save.difficulty(), save.turnTimer());
+        } catch (IOException | RuntimeException failure) {
+            screen.showError("The saved Team Battle could not be recovered. Its data was left unchanged.");
+            return;
+        }
+        startTeamBattleGameplay(scene, setup, id, state, true);
+    }
+
     private void showTeamBattleResult(Scene scene, GameplayView view, GameState state,
-                                      TeamBattleSetupView.Setup setup) {
+                                      TeamBattleSetupView.Setup setup, java.util.UUID id) {
         if (activeGameplayView != view || activeGameState != state || !state.isGameOver()) return;
         view.stopTimer();
         activeGameplayView = null;
         activeGameState = null;
         activeController = null;
         sound.play(SoundEffect.VICTORY);
-        Model.TeamBattleHistoryRecord record = Model.TeamBattleHistoryRecord.fromGame(
-                java.util.UUID.randomUUID(), state);
+        // Reuse the save-slot ID so a completed match cannot be resumed or archived twice.
+        Model.TeamBattleHistoryRecord record = Model.TeamBattleHistoryRecord.fromGame(id, state);
         TeamBattleResultsView results = new TeamBattleResultsView(record);
         saveCompletedTeamBattle(record, results);
         results.getRetryButton().setOnAction(event -> saveCompletedTeamBattle(record, results));
@@ -802,11 +906,13 @@ public class LudoApplication extends Application {
                                          TeamBattleResultsView results) {
         try {
             teamBattleHistory.save(record);
+            // Archive first, then remove only this match's checkpoint.
+            teamBattleSaves.delete(record.id());
             results.showArchiveStatus(true, "Team Battle saved to history");
         } catch (IOException | RuntimeException failure) {
             System.getLogger(LudoApplication.class.getName()).log(System.Logger.Level.WARNING,
-                    "Could not save Team Battle history", failure);
-            results.showArchiveStatus(false, "Could not save this match. Retry before leaving.");
+                    "Could not finish saving Team Battle", failure);
+            results.showArchiveStatus(false, "Could not finish saving this match. Retry before leaving.");
         }
     }
 
@@ -845,6 +951,8 @@ public class LudoApplication extends Application {
         GameSetupView lobby = view.getPlayerSetup();
         view.getHistoryButton().setOnAction(event -> showTournamentHistory(scene,
                 () -> scene.setRoot(view.getRoot())));
+        view.getSavedButton().setOnAction(event -> showSavedTournaments(scene,
+                () -> scene.setRoot(view.getRoot())));
         new GameSetupController(lobby, new GameSetup(),
                 () -> showMainMenu(scene),
                 players -> {
@@ -857,7 +965,7 @@ public class LudoApplication extends Application {
         scene.setRoot(view.getRoot());
     }
 
-    /** Every round uses the existing real board, dice, effects and question engine. */
+    /** Every new round uses the existing real board, dice and question engine. */
     private void startTournamentRound(Scene scene, Model.TournamentSession tournament,
                                       Model.TurnTimerOption timer) {
         if (activeTournament != tournament) return;
@@ -865,22 +973,27 @@ public class LudoApplication extends Application {
         GameState state = GameState.forDifficulty(tournament.getPlayers(),
                 new Random(), tournament.getDifficulty());
         state.setTurnTimer(timer, 0);
-        GameplayView view = new GameplayView(
-                state, settings.getSettings().theme());
+        startTournamentGameplay(scene, tournament, round, timer, state, false);
+    }
+
+    /** Resumed rounds reuse the same controller without starting a second round. */
+    private void startTournamentGameplay(Scene scene, Model.TournamentSession tournament,
+            int round, Model.TurnTimerOption timer, GameState state, boolean resumed) {
+        GameplayView view = new GameplayView(state, settings.getSettings().theme());
         GameplayController controller = new GameplayController(view, state, new StepsDice(),
-                () -> {
-                    confirmReturnToMenu(scene, view);
-                    if (activeGameplayView != view && activeTournament == tournament) {
-                        tournament.abandon();
-                        activeTournament = null;
-                        activeController = null;
-                    }
-                });
+                () -> leaveTournamentRound(scene, view, tournament));
         attachMatchReview(scene, controller, state, MatchReview.Mode.TOURNAMENT,
-                "Tournament round " + round, -1, false);
-        // Tournament rounds do not overwrite standard saves or the ordinary
-        // match history. Completed tournaments have their own archive.
-        view.hideSaveGame();
+                "Tournament round " + round, -1, resumed);
+        // The existing save control writes only into this tournament's own slot.
+        view.getSaveGameButton().setText("Save Tournament");
+        view.getSaveGameButton().setAccessibleText("Save tournament checkpoint");
+        controller.setOnSaveGame(snapshot -> {
+            if (activeTournament != tournament || activeGameplayView != view) {
+                throw new IOException("This tournament is no longer active.");
+            }
+            tournamentSaves.save(new Model.TournamentSave(tournament.createCheckpoint(),
+                    timer, snapshot, Instant.now()));
+        }, "Tournament saved. Open Tournament Mode → Saved Tournaments to continue.");
         javafx.scene.control.Label roundLabel = Theme.chip(
                 "TOURNAMENT • " + round + " / " + tournament.getTotalRounds(), "pg-chip-cream");
         roundLabel.setId("tournament-round-indicator");
@@ -894,12 +1007,42 @@ public class LudoApplication extends Application {
         controller.setOnGameOver(result ->
                 showTournamentRoundResult(scene, view, tournament, round, timer, result));
 
-        activeGameWasResumed = false;
+        activeGameWasResumed = false; // Never delete the regular game save.
         activeGameState = state;
         activeController = controller;
         activeGameplayView = view;
+        if (resumed) {
+            view.setElapsedSeconds(state.getElapsedTime().toSeconds());
+            view.showExtraRoll(state.isBonusRollPending());
+            view.showGameMessage("Tournament resumed. " + state.getActivePlayer().name() + "'s turn");
+        }
         scene.setRoot(view.getRoot());
         view.startTimer();
+    }
+
+    /** Leaving discards only unsaved progress, not the tournament's disk slot. */
+    private void leaveTournamentRound(Scene scene, GameplayView view,
+            Model.TournamentSession tournament) {
+        if (activeGameplayView != view || activeTournament != tournament) return;
+        view.pauseTimer();
+        pauseGameClock();
+        boolean leave;
+        try {
+            leave = GameDialog.confirmLeaveTournament(scene.getWindow());
+        } finally {
+            if (activeGameplayView == view) {
+                view.resumeTimer();
+                resumeGameClock();
+            }
+        }
+        if (!leave || activeGameplayView != view || activeTournament != tournament) return;
+        view.stopTimer();
+        tournament.abandon();
+        activeGameplayView = null;
+        activeGameState = null;
+        activeController = null;
+        activeTournament = null;
+        showMainMenu(scene);
     }
 
     private void showTournamentRoundResult(Scene scene, GameplayView view,
@@ -911,14 +1054,32 @@ public class LudoApplication extends Application {
         activeGameplayView = null;
         activeGameState = null;
         activeController = null;
-        boolean completed = tournament.getPhase() == Model.TournamentSession.Phase.COMPLETED;
         sound.play(SoundEffect.VICTORY);
+        showTournamentStandings(scene, tournament, timer, false);
+    }
+
+    private void showTournamentStandings(Scene scene, Model.TournamentSession tournament,
+            Model.TurnTimerOption timer, boolean resumed) {
+        boolean completed = tournament.getPhase() == Model.TournamentSession.Phase.COMPLETED;
         TournamentStandingsView standings = new TournamentStandingsView(tournament);
         if (completed) {
             saveCompletedTournament(tournament, standings);
             standings.getRetryButton().setOnAction(event -> saveCompletedTournament(tournament, standings));
             standings.getHistoryButton().setOnAction(event -> showTournamentHistory(scene,
                     () -> scene.setRoot(standings.getRoot())));
+        } else {
+            if (resumed) {
+                standings.showCheckpointStatus("Tournament resumed • your points are preserved");
+            } else {
+                saveTournamentBetweenRounds(tournament, timer, standings);
+            }
+            standings.getSaveExitButton().setOnAction(event -> {
+                if (activeTournament != tournament || scene.getRoot() != standings.getRoot()) return;
+                if (saveTournamentBetweenRounds(tournament, timer, standings)) {
+                    activeTournament = null;
+                    showMainMenu(scene);
+                }
+            });
         }
         standings.getNextButton().setOnAction(event -> {
             if (activeTournament == tournament && scene.getRoot() == standings.getRoot()
@@ -930,7 +1091,13 @@ public class LudoApplication extends Application {
         standings.getMenuButton().setOnAction(event -> {
             if (activeTournament != tournament || scene.getRoot() != standings.getRoot()) return;
             if (!completed) {
-                if (!GameDialog.confirmLeaveGame(scene.getWindow())) return;
+                if (!GameDialog.confirmEndTournament(scene.getWindow())) return;
+                try {
+                    tournamentSaves.delete(tournament.getId());
+                } catch (IOException | RuntimeException failure) {
+                    standings.showCheckpointStatus("Could not delete the save. Please try again.");
+                    return;
+                }
                 tournament.abandon();
             }
             activeTournament = null;
@@ -939,14 +1106,85 @@ public class LudoApplication extends Application {
         scene.setRoot(standings.getRoot());
     }
 
+    private boolean saveTournamentBetweenRounds(Model.TournamentSession tournament,
+            Model.TurnTimerOption timer, TournamentStandingsView standings) {
+        try {
+            tournamentSaves.save(Model.TournamentSave.captureBetweenRounds(tournament, timer, Instant.now()));
+            standings.showCheckpointStatus("Tournament saved • continue whenever you like");
+            return true;
+        } catch (IOException | RuntimeException failure) {
+            System.getLogger(LudoApplication.class.getName()).log(System.Logger.Level.WARNING,
+                    "Could not save tournament checkpoint", failure);
+            standings.showCheckpointStatus("Could not save this checkpoint. Try Save & Exit again.");
+            return false;
+        }
+    }
+
     private void saveCompletedTournament(Model.TournamentSession tournament, TournamentStandingsView standings) {
         try {
             tournamentHistory.save(tournament);
+            // Archive first so a failed archive write can still be retried.
+            tournamentSaves.delete(tournament.getId());
             standings.showArchiveStatus(true, "Tournament saved to history");
         } catch (IOException | RuntimeException failure) {
             System.getLogger(LudoApplication.class.getName()).log(System.Logger.Level.WARNING,
-                    "Could not save tournament history", failure);
-            standings.showArchiveStatus(false, "Could not save tournament. You can retry before leaving.");
+                    "Could not finish saving tournament", failure);
+            standings.showArchiveStatus(false, "Could not finish saving tournament. You can retry before leaving.");
+        }
+    }
+
+    private void showSavedTournaments(Scene scene, Runnable back) {
+        List<Model.TournamentSaveRepository.LoadResult> entries;
+        String warning = null;
+        try {
+            entries = tournamentSaves.loadAll();
+        } catch (IOException | RuntimeException failure) {
+            entries = List.of();
+            warning = "Saved tournaments could not be opened. Please try again.";
+        }
+        final SavedTournamentsView[] screen = new SavedTournamentsView[1];
+        screen[0] = new SavedTournamentsView(entries, warning, back,
+                id -> resumeTournament(scene, id, screen[0]),
+                id -> {
+                    if (scene.getRoot() != screen[0].getRoot()) return;
+                    try {
+                        tournamentSaves.delete(id);
+                        screen[0].setEntries(tournamentSaves.loadAll(), null);
+                    } catch (IOException | RuntimeException failure) {
+                        screen[0].showError("Could not update saved tournaments. Please try again.");
+                    }
+                });
+        scene.setRoot(screen[0].getRoot());
+    }
+
+    private void resumeTournament(Scene scene, java.util.UUID id, SavedTournamentsView screen) {
+        if (scene.getRoot() != screen.getRoot()) return;
+        var loaded = tournamentSaves.load(id);
+        if (loaded.status() != Model.TournamentSaveRepository.Status.VALID) {
+            screen.showError("This tournament is no longer available. Return and reopen Saved Tournaments.");
+            return;
+        }
+        Model.TournamentSave save = loaded.save();
+        Model.TournamentSession tournament;
+        GameState state;
+        try {
+            // An archived tournament must never be replayed from a stale save.
+            if (tournamentHistory.loadAll().records().stream().anyMatch(r -> r.id().equals(id))) {
+                tournamentSaves.delete(id);
+                screen.setEntries(tournamentSaves.loadAll(), "This championship was already completed.");
+                return;
+            }
+            tournament = save.restoreTournament();
+            state = save.restoreActiveRound().orElse(null);
+        } catch (IOException | RuntimeException failure) {
+            screen.showError("The saved tournament could not be recovered. Its data was left unchanged.");
+            return;
+        }
+        activeTournament = tournament;
+        if (state != null) {
+            startTournamentGameplay(scene, tournament, save.nextRoundNumber(), save.turnTimer(), state, true);
+        } else {
+            showTournamentStandings(scene, tournament, save.turnTimer(), true);
         }
     }
 
@@ -960,9 +1198,22 @@ public class LudoApplication extends Application {
             warning = "Tournament history could not be opened. Please try again.";
         }
         TournamentHistoryView view = new TournamentHistoryView(data, warning, back, record -> {
+            // Keep the actual archive screen, including search, filters and sort order.
+            var archiveRoot = scene.getRoot();
+            var scroll = (javafx.scene.control.ScrollPane)
+                    archiveRoot.lookup("#tournament-history-scroll");
+            double scrollPosition = scroll.getVvalue();
+
             TournamentStandingsView detail = new TournamentStandingsView(record.toSession());
             detail.setArchiveReadOnly();
-            detail.getMenuButton().setOnAction(event -> showTournamentHistory(scene, back));
+            detail.getMenuButton().setOnAction(event -> {
+                if (scene.getRoot() != detail.getRoot()) return;
+                scene.setRoot(archiveRoot);
+                // Restore the position after the original archive has been laid out again.
+                archiveRoot.applyCss();
+                archiveRoot.layout();
+                scroll.setVvalue(scrollPosition);
+            });
             scene.setRoot(detail.getRoot());
         });
         scene.setRoot(view.getRoot());

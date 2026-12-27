@@ -57,6 +57,9 @@
 <systemPropertyVariables>
 <!-- Keeps automated tests silent: no real audio device is used. -->
 <giraffes.sound.disabled>true</giraffes.sound.disabled>
+<!-- Keep native DLLs outside per-test user.home directories: Windows cannot
+     delete loaded JavaFX libraries until the forked JVM exits. -->
+<javafx.cachedir>${project.build.directory}/javafx-native-cache/${javafx.version}/${os.arch}</javafx.cachedir>
 </systemPropertyVariables>
 </configuration>
 </plugin>

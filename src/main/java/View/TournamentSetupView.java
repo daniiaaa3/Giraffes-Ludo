@@ -22,13 +22,17 @@ public final class TournamentSetupView {
     private final Label summary = Theme.label("", "pg-body");
     private final GameSetupView playerSetup;
     private final Button historyButton = Theme.secondary("Tournament History");
+    private final Button savedButton = Theme.secondary("Saved Tournaments");
 
     public TournamentSetupView() {
         Label heading = Theme.label("Championship format", "pg-heading");
         historyButton.setId("tournament-history-button");
-        javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox header = new HBox(10, heading, spacer, historyButton);
+        savedButton.setId("saved-tournaments-button");
+        javafx.scene.layout.FlowPane navigation = new javafx.scene.layout.FlowPane(8, 7,
+                savedButton, historyButton);
+        navigation.setAlignment(Pos.CENTER_LEFT);
+        heading.setWrapText(true);
+        javafx.scene.layout.FlowPane header = new javafx.scene.layout.FlowPane(12, 8, heading, navigation);
         header.setAlignment(Pos.CENTER_LEFT);
         ToggleButton three = roundCard(3, "Quick championship");
         ToggleButton five = roundCard(5, "Grand championship");
@@ -52,7 +56,7 @@ public final class TournamentSetupView {
             pop.setToX(1); pop.setToY(1);
             FadeTransition fade = new FadeTransition(Motion.ms(180), summary);
             fade.setFromValue(.6); fade.setToValue(1);
-            new ParallelTransition(pop, fade).play();
+            if (!ReducedMotion.isEnabled(chosen)) new ParallelTransition(pop, fade).play();
         });
         VBox panel = new VBox(8, header, choices, summary);
         panel.setPadding(new Insets(12));
@@ -98,6 +102,7 @@ public final class TournamentSetupView {
                 : (Integer) roundGroup.getSelectedToggle().getUserData();
     }
 
+    public Button getSavedButton() { return savedButton; }
     public Button getHistoryButton() { return historyButton; }
     public Parent getRoot() { return playerSetup.getRoot(); }
     public GameSetupView getPlayerSetup() { return playerSetup; }

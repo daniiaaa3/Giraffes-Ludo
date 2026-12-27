@@ -71,6 +71,11 @@ public final class LearningRepository {
     /** No filesystem access until the first read/write. */
     public LearningRepository(Path path) { this.path = Objects.requireNonNull(path).toAbsolutePath(); }
 
+    /** Preferences live beside, but never in, the answer-history database. */
+    public StudySettingsRepository studySettings() {
+        return new StudySettingsRepository(path.resolveSibling(path.getFileName() + ".study-settings.db"));
+    }
+
     private Connection open() throws IOException, SQLException {
         Files.createDirectories(path.getParent());
         Connection connection = DriverManager.getConnection("jdbc:sqlite:" + path);

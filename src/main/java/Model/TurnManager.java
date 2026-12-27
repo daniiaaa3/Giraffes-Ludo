@@ -179,6 +179,23 @@ public class TurnManager {
         this.skippedPlayers.addAll(skipped);
     }
 
+    /** Restore counters for the separate Team Battle checkpoint format. */
+    void restoreTeamTurnCounts(java.util.Map<Model.GameSetup.PlayerColor, Integer> counts) {
+        if (counts == null || counts.size() != players.size()) {
+            throw new IllegalArgumentException("Saved team turn counts are incomplete.");
+        }
+        for (PlayerEntry player : players) {
+            Integer count = counts.get(player.color());
+            if (count == null || count < 0) {
+                throw new IllegalArgumentException("Saved team turn count is invalid.");
+            }
+        }
+        completedTurns.clear();
+        for (PlayerEntry player : players) {
+            completedTurns.put(player, counts.get(player.color()));
+        }
+    }
+
     /** @return the players who have finished, in no particular order */
     Set<PlayerEntry> getFinishedPlayers() {
         return Set.copyOf(finishedPlayers);
