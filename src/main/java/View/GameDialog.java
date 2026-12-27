@@ -104,8 +104,34 @@ public final class GameDialog {
      * @param title dialog heading
      * @param message detailed message
      */
-    private static boolean show(Window owner, Type type,
-                             String title, String message) {
+    public static boolean confirmAction(
+            Window owner,
+            String title,
+            String message,
+            String cancelText,
+            String confirmText) {
+
+        return show(owner, Type.CONFIRM,
+                title, message, cancelText, confirmText);
+    }
+
+    private static boolean show(
+            Window owner,
+            Type type,
+            String title,
+            String message) {
+
+        return show(owner, type, title, message,
+                "Stay in Game", "Leave Game");
+    }
+
+    private static boolean show(
+            Window owner,
+            Type type,
+            String title,
+            String message,
+            String cancelText,
+            String confirmText) {
 
         Stage popup = new Stage(StageStyle.TRANSPARENT);
         if (owner != null) {
@@ -150,7 +176,7 @@ public final class GameDialog {
             case SUCCESS -> "Continue";
             case ERROR -> "Try Again";
             case INFO -> "Got It";
-            case CONFIRM -> "Stay in Game";
+            case CONFIRM -> cancelText;
         });
         closeButton.getStyleClass().add(
                 type == Type.CONFIRM
@@ -162,7 +188,7 @@ public final class GameDialog {
 
         HBox actions = new HBox(10, closeButton);
         if (type == Type.CONFIRM) {
-            Button leaveButton = new Button("Leave Game");
+            Button leaveButton = new Button(confirmText);
             leaveButton.getStyleClass().add("dialog-danger-action");
             leaveButton.setMinWidth(136);
             leaveButton.setOnAction(event -> {

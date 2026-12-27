@@ -30,9 +30,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.control.Alert;
-import javafx.scene.control.ButtonBar;
-import javafx.scene.control.ButtonType;
+
 
 /**
  * Displays saved custom boards with search,
@@ -987,49 +985,15 @@ public final class CustomBoardLibraryView {
 
     private boolean confirmDelete(String message) {
 
-        ButtonType delete = new ButtonType(
-                "Delete Board",
-                ButtonBar.ButtonData.OK_DONE);
-
-        Alert dialog = new Alert(
-                Alert.AlertType.CONFIRMATION,
-                message,
-                delete,
-                ButtonType.CANCEL);
-
-        dialog.setTitle("Custom Board Studio");
-        dialog.setHeaderText("Delete saved board?");
-
         var owner = root.getScene() == null
                 ? null
                 : root.getScene().getWindow();
 
-        if (owner != null) {
-            dialog.initOwner(owner);
-        }
-
-        boolean highContrast = Boolean.TRUE.equals(
-                root.getProperties().get("high-contrast-active"));
-
-        GameThemeStyler.apply(
-                dialog.getDialogPane(),
-                theme,
-                highContrast);
-
-        LargeText.inherit(owner, dialog.getDialogPane());
-
-        Button deleteAction = (Button)
-                dialog.getDialogPane().lookupButton(delete);
-
-        Button cancelAction = (Button)
-                dialog.getDialogPane()
-                        .lookupButton(ButtonType.CANCEL);
-
-        deleteAction.setDefaultButton(false);
-        cancelAction.setDefaultButton(true);
-
-        return dialog.showAndWait()
-                .filter(delete::equals)
-                .isPresent();
+        return GameDialog.confirmAction(
+                owner,
+                "Delete saved board?",
+                message,
+                "Cancel",
+                "Delete Board");
     }
 }
