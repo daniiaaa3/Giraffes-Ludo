@@ -583,4 +583,193 @@ class CustomBoardLibraryUiTest {
             }
         });
     }
+    @Test
+    void managementButtonsDisabledWithoutSelection()
+            throws Exception {
+
+        FxSupport.fx(() -> {
+
+            Fixture f = create();
+
+            assertTrue(
+                    f.button("library-duplicate").isDisabled());
+
+            assertTrue(
+                    f.button("library-delete").isDisabled());
+        });
+    }
+
+    @Test
+    void duplicatingBoardSelectsIndependentCopy()
+            throws Exception {
+
+        CustomBoardDefinition original = saveBoard(
+                "Safari", GameDifficulty.HARD, 1);
+
+        FxSupport.fx(() -> {
+
+            Fixture f = create();
+
+            f.button("library-duplicate").fire();
+
+            assertEquals(2, f.list().getItems().size());
+
+            CustomBoardDefinition copy =
+                    f.list().getSelectionModel()
+                            .getSelectedItem();
+
+            assertNotEquals(original.id(), copy.id());
+
+            assertEquals("Safari (copy)", copy.name());
+
+            assertEquals(
+                    original.placement(), copy.placement());
+
+            assertEquals(19, f.preview().getBoardSize());
+
+            assertTrue(f.label("library-status")
+                    .getText().contains("Board duplicated"));
+        });
+
+        assertEquals(
+                2,
+                new CustomBoardRepository(directory)
+                        .list().boards().size());
+    }
+
+    @Test
+    void cancellingDeletionPreservesBoard()
+            throws Exception {
+
+        CustomBoardDefinition original = saveBoard(
+                "Keep Board", GameDifficulty.EASY, 1);
+
+        FxSupport.fx(() -> {
+
+            Fixture f = create();
+
+            f.view().setDeleteConfirmation(
+                    message -> false);
+
+            f.button("library-delete").fire();
+
+            assertEquals(
+                    List.of(original),
+                    f.list().getItems());
+
+            assertNotNull(f.preview());
+        });
+
+        assertTrue(new CustomBoardRepository(directory)
+                .load(original.id()).isPresent());
+    }
+
+    @Test
+    void confirmedDeletionRemovesOnlySelectedBoard()
+            throws Exception {
+
+        CustomBoardDefinition first = saveBoard(
+                "First", GameDifficulty.EASY, 1);
+
+        CustomBoardDefinition second = saveBoard(
+                "Second", GameDifficulty.MEDIUM, 2);
+
+        FxSupport.fx(() -> {
+
+            Fixture f = create();
+
+            f.view().setDeleteConfirmation(
+                    message -> true);
+
+            f.list().getSelectionModel().select(second);
+
+            f.button("library-delete").fire();
+
+            assertEquals(
+                    List.of(first), f.list().getItems());
+
+            assertEquals(
+                    first,
+                    f.list().getSelectionModel()
+                            .getSelectedItem());
+
+            assertEquals(15, f.preview().getBoardSize());
+        });
+
+        CustomBoardRepository repository =
+                new CustomBoardRepository(directory);
+
+        assertTrue(repository.load(first.id()).isPresent());
+        assertTrue(repository.load(second.id()).isEmpty());
+    }
+
+    @Test
+    void deletingLastBoardClearsPreviewAndDisablesActions()
+            throws Exception {
+
+        saveBoard("Only Board", GameDifficulty.EASY, 1);
+
+        FxSupport.fx(() -> {
+
+            Fixture f = create();
+
+            f.view().setDeleteConfirmation(
+                    message -> true);
+
+            f.button("library-delete").fire();
+
+            assertTrue(f.list().getItems().isEmpty());
+
+            assertNull(f.preview());
+
+            assertTrue(
+                    f.button("library-edit").isDisabled());
+
+            assertTrue(
+                    f.button("library-duplicate").isDisabled());
+
+            assertTrue(
+                    f.button("library-delete").isDisabled());
+
+            assertEquals(
+                    "0 of 0 boards",
+                    f.label("library-count").getText());
+        });
+    }
+
+    @Test
+    void managementActionsRespectSearchFilters()
+            throws Exception {
+
+        saveBoard("Safari", GameDifficulty.MEDIUM, 1);
+
+        FxSupport.fx(() -> {
+
+            Fixture f = create();
+
+            f.search().setText("Safari");
+
+            f.button("library-duplicate").fire();
+
+            assertEquals(2, f.list().getItems().size());
+
+            assertEquals("Safari", f.search().getText());
+
+            f.search().setText("Missing Board");
+
+            assertTrue(
+                    f.button("library-duplicate").isDisabled());
+
+            assertTrue(
+                    f.button("library-delete").isDisabled());
+
+            f.search().clear();
+
+            assertFalse(
+                    f.button("library-duplicate").isDisabled());
+
+            assertFalse(
+                    f.button("library-delete").isDisabled());
+        });
+    }
 }

@@ -6,6 +6,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import Controller.CustomBoardLibraryController;
 
@@ -29,6 +30,9 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 
 /**
  * Displays saved custom boards with search,
@@ -99,6 +103,14 @@ public final class CustomBoardLibraryView {
 
     private final Button playButton =
             Theme.primary("Play Board");
+    private final Button duplicateButton =
+            Theme.secondary("Duplicate");
+
+    private final Button deleteButton =
+            Theme.secondary("Delete");
+
+    private Predicate<String> deleteConfirmation =
+            this::confirmDelete;
 
     private boolean updatingList;
 
@@ -296,23 +308,33 @@ public final class CustomBoardLibraryView {
         boards.setAccessibleText("Saved custom boards");
 
         boards.setCellFactory(list -> new BoardListCell());
+        duplicateButton.setId("library-duplicate");
+        duplicateButton.setAccessibleText("Duplicate selected board");
+        duplicateButton.setMaxWidth(Double.MAX_VALUE);
+        duplicateButton.setDisable(true);
+
+        deleteButton.setId("library-delete");
+        deleteButton.setAccessibleText("Delete selected board");
+        deleteButton.setMaxWidth(Double.MAX_VALUE);
+        deleteButton.setDisable(true);
+
+        HBox managementActions = new HBox(
+                8, duplicateButton, deleteButton);
+
+        HBox.setHgrow(duplicateButton, Priority.ALWAYS);
+        HBox.setHgrow(deleteButton, Priority.ALWAYS);
 
         VBox.setVgrow(
                 boards, Priority.ALWAYS);
 
         VBox panel = new VBox(
-
                 10,
-
                 heading,
-
                 search,
-
                 filters,
-
                 count,
-
-                boards);
+                boards,
+                managementActions);
 
         panel.setPadding(new Insets(14));
 
@@ -401,6 +423,11 @@ public final class CustomBoardLibraryView {
     }
 
     private void configureActions() {
+        duplicateButton.setOnAction(
+                event -> duplicateSelectedBoard());
+
+        deleteButton.setOnAction(
+                event -> deleteSelectedBoard());
 
         search.textProperty().addListener(
 
@@ -596,6 +623,8 @@ public final class CustomBoardLibraryView {
         previewHolder.getChildren().clear();
 
         editButton.setDisable(board == null);
+        duplicateButton.setDisable(board == null);
+        deleteButton.setDisable(board == null);
         playButton.setDisable(
                 board == null || onPlay == null);
 
@@ -867,5 +896,140 @@ public final class CustomBoardLibraryView {
                 this.onPlay.accept(selected);
             }
         });
+    }
+    private void duplicateSelectedBoard() {
+
+        CustomBoardDefinition selected =
+                boards.getSelectionModel().getSelectedItem();
+
+        if (selected == null) {
+            return;
+        }
+
+        try {
+
+            CustomBoardDefinition copy =
+                    controller.duplicateBoard(selected.id());
+
+            renderCatalog();
+
+            if (boards.getItems().contains(copy)) {
+
+                boards.getSelectionModel().select(copy);
+
+                notice.setText(
+                        "Board duplicated: " + copy.name());
+
+            } else {
+
+                notice.setText(
+                        "Board duplicated. The copy is hidden "
+                        + "by the current filters.");
+            }
+
+        } catch (IOException | IllegalArgumentException failure) {
+
+            reload();
+
+            notice.setText(
+                    "Could not duplicate board. "
+                    + failure.getMessage());
+        }
+    }
+
+    private void deleteSelectedBoard() {
+
+        CustomBoardDefinition selected =
+                boards.getSelectionModel().getSelectedItem();
+
+        if (selected == null) {
+            return;
+        }
+
+        String message =
+                "Delete \"" + selected.name() + "\"?\n\n"
+                + "This action cannot be undone.";
+
+        if (!deleteConfirmation.test(message)) {
+            return;
+        }
+
+        try {
+
+            boolean deleted =
+                    controller.deleteBoard(selected.id());
+
+            renderCatalog();
+
+            notice.setText(deleted
+                    ? "Board deleted: " + selected.name()
+                    : "The selected board no longer exists.");
+
+        } catch (IOException failure) {
+
+            reload();
+
+            notice.setText(
+                    "Could not delete board. "
+                    + failure.getMessage());
+        }
+    }
+
+    /**
+     * Allows deterministic confirmation in UI tests.
+     */
+    void setDeleteConfirmation(
+            Predicate<String> confirmation) {
+
+        deleteConfirmation =
+                Objects.requireNonNull(confirmation);
+    }
+
+    private boolean confirmDelete(String message) {
+
+        ButtonType delete = new ButtonType(
+                "Delete Board",
+                ButtonBar.ButtonData.OK_DONE);
+
+        Alert dialog = new Alert(
+                Alert.AlertType.CONFIRMATION,
+                message,
+                delete,
+                ButtonType.CANCEL);
+
+        dialog.setTitle("Custom Board Studio");
+        dialog.setHeaderText("Delete saved board?");
+
+        var owner = root.getScene() == null
+                ? null
+                : root.getScene().getWindow();
+
+        if (owner != null) {
+            dialog.initOwner(owner);
+        }
+
+        boolean highContrast = Boolean.TRUE.equals(
+                root.getProperties().get("high-contrast-active"));
+
+        GameThemeStyler.apply(
+                dialog.getDialogPane(),
+                theme,
+                highContrast);
+
+        LargeText.inherit(owner, dialog.getDialogPane());
+
+        Button deleteAction = (Button)
+                dialog.getDialogPane().lookupButton(delete);
+
+        Button cancelAction = (Button)
+                dialog.getDialogPane()
+                        .lookupButton(ButtonType.CANCEL);
+
+        deleteAction.setDefaultButton(false);
+        cancelAction.setDefaultButton(true);
+
+        return dialog.showAndWait()
+                .filter(delete::equals)
+                .isPresent();
     }
 }
