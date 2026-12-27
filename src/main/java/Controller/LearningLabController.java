@@ -27,6 +27,7 @@ public final class LearningLabController {
                                  List<Question> bank, Runnable back) {
         this.view=Objects.requireNonNull(view); this.repository=Objects.requireNonNull(repository);
         this.bank=List.copyOf(bank); this.back=Objects.requireNonNull(back);
+        view.setOnStudyPlanner(this::openStudyPlanner);
         try {
             names=repository.playerNames();
             dashboard("");
@@ -79,6 +80,18 @@ public final class LearningLabController {
     private void dashboard(String status) {
         session=null;
         view.showDashboard(names,player,profile,status,this::openProfile,this::start,this::switchProfile,back);
+    }
+
+    private void openStudyPlanner() {
+        if (player == null || profile == null || view.getRoot().getScene() == null) return;
+        javafx.scene.Scene scene = view.getRoot().getScene();
+        StudyPlannerController planner = new StudyPlannerController(player, bank, repository,
+                repository.studySettings(), view.getEducationTheme(), java.time.Clock.systemDefaultZone(),
+                new java.util.Random(), scene::setRoot, () -> {
+                    scene.setRoot(view.getRoot());
+                    refreshDashboard();
+                });
+        planner.open();
     }
 
     private void start(PracticeSession.Mode mode) {
