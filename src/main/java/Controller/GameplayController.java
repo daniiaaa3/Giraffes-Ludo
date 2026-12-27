@@ -20,6 +20,7 @@ import Model.GameEventListener;
 import Model.GameResult;
 import Model.GameSetup.PlayerEntry;
 import Model.GameSnapshot;
+import Model.TeamBattleCheckpoint;
 import Model.GameState;
 import Model.MatchReview;
 import Model.MoveResult;
@@ -228,6 +229,7 @@ public class GameplayController {
     // US-09 / FR-8.4: told once, after the last move has been resolved.
     private Consumer<GameResult> onGameOver;
     private SaveGameHandler saveHandler;
+    private TeamBattleSaveHandler teamBattleSaveHandler;
     private String saveSuccessMessage;
     private boolean diceRolling;
     private final List<GameEventListener> eventListeners = new ArrayList<>();
@@ -237,6 +239,12 @@ public class GameplayController {
     @FunctionalInterface
     public interface SaveGameHandler {
         void save(GameSnapshot snapshot) throws IOException;
+    }
+
+    /** Separate save payload; team checkpoints never enter ordinary save slots. */
+    @FunctionalInterface
+    public interface TeamBattleSaveHandler {
+        void save(TeamBattleCheckpoint checkpoint) throws IOException;
     }
 
     public GameplayController(
@@ -478,6 +486,18 @@ private void handleSmartHint() {
     /** A mode may supply its own navigation hint without altering save rules. */
     public void setOnSaveGame(SaveGameHandler handler, String successMessage) {
         this.saveHandler = handler;
+        this.teamBattleSaveHandler = null;
+        this.saveSuccessMessage = successMessage;
+        refreshView();
+    }
+
+    /** Enable the dedicated Team Battle save action, preserving ordinary handlers. */
+    public void setOnTeamBattleSave(TeamBattleSaveHandler handler, String successMessage) {
+        if (gameState.getTeamBattleRules().isEmpty()) {
+            throw new IllegalStateException("Team Battle save handlers require a team match.");
+        }
+        this.teamBattleSaveHandler = Objects.requireNonNull(handler);
+        this.saveHandler = null;
         this.saveSuccessMessage = successMessage;
         refreshView();
     }
@@ -487,7 +507,7 @@ private void handleSmartHint() {
      * dice roll, piece movement or landing effect may be in progress.
      */
     private void handleSaveGame() {
-        if (saveHandler == null || !canSaveNow()) {
+        if (!canSaveNow()) {
             view.showGameMessage(
                     "You can save while waiting for a dice roll");
             return;
@@ -496,7 +516,11 @@ private void handleSmartHint() {
             if (turnTimer != null) {
                 turnTimer.rememberForSave();
             }
-            saveHandler.save(gameState.createSnapshot());
+            if (teamBattleSaveHandler != null) {
+                teamBattleSaveHandler.save(gameState.createTeamBattleCheckpoint());
+            } else {
+                saveHandler.save(gameState.createSnapshot());
+            }
             view.showGameMessage(
                     saveSuccessMessage != null ? saveSuccessMessage
                     : soloMatch == null
@@ -511,7 +535,8 @@ private void handleSmartHint() {
 
     private boolean canSaveNow() {
         return humanInputAllowed() && !questionInProgress && !diceRolling && !view.isAnimating()
-                && gameState.isSaveCheckpoint();
+                && (teamBattleSaveHandler != null ? gameState.isTeamBattleSaveCheckpoint()
+                        : saveHandler != null && gameState.isSaveCheckpoint());
     }
 
     private void handleRoll() {
@@ -1026,7 +1051,7 @@ private void refreshView() {
             humanCanPlay && !questionInProgress && !diceRolling
             && gameState.isAwaitingRoll());
 
-    view.setSaveEnabled(saveHandler != null && canSaveNow());
+    view.setSaveEnabled(canSaveNow());
     view.setSmartHintEnabled(
             humanCanPlay && !questionInProgress
             && gameState.isAwaitingMove()
