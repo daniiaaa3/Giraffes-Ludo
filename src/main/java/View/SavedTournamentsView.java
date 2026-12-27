@@ -2,6 +2,7 @@ package View;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -44,6 +45,7 @@ public final class SavedTournamentsView {
     private final VBox results = new VBox(12);
     private final TextField search = new TextField();
     private final ComboBox<String> difficulty = new ComboBox<>();
+    private final ComboBox<String> order = new ComboBox<>();
     private final Label count = Theme.label("", "pg-caption");
     private final Label warning = Theme.label("", "pg-body");
     private final DateTimeFormatter date = DateTimeFormatter
@@ -77,13 +79,20 @@ public final class SavedTournamentsView {
         difficulty.setAccessibleText("Filter saved tournaments by difficulty");
         difficulty.getStyleClass().add("setup-count");
         difficulty.setPrefWidth(155);
+        order.getItems().addAll("Newest first", "Oldest first");
+        order.setValue("Newest first");
+        order.setId("saved-tournaments-order");
+        order.setAccessibleText("Sort saved tournaments by date");
+        order.getStyleClass().add("setup-count");
+        order.setPrefWidth(140);
         Button clear = Theme.ghost("Clear");
         clear.setId("saved-tournaments-clear");
         clear.setOnAction(event -> {
             search.clear();
             difficulty.setValue(ALL);
+            order.setValue("Newest first");
         });
-        FlowPane filters = new FlowPane(9, 8, difficulty, clear);
+        FlowPane filters = new FlowPane(9, 8, difficulty, order, clear);
         filters.setAlignment(Pos.CENTER_LEFT);
         VBox header = new VBox(8, title, subtitle, search, filters, count, warning);
         header.getStyleClass().add("pg-card");
@@ -119,6 +128,7 @@ public final class SavedTournamentsView {
 
         search.textProperty().addListener((obs, old, value) -> refresh(false));
         difficulty.valueProperty().addListener((obs, old, value) -> refresh(false));
+        order.valueProperty().addListener((obs, old, value) -> refresh(false));
         setEntries(entries, error);
     }
 
@@ -139,6 +149,9 @@ public final class SavedTournamentsView {
         String query = search.getText() == null ? "" : search.getText().strip().toLowerCase(Locale.ROOT);
         String level = difficulty.getValue();
         boolean allLevels = level == null || ALL.equals(level);
+        Comparator<LoadResult> chronological = Comparator.comparing(
+                entry -> entry.save() == null ? java.time.Instant.MIN : entry.save().savedAt());
+        if (!"Oldest first".equals(order.getValue())) chronological = chronological.reversed();
         List<LoadResult> filtered = entries.stream().filter(entry -> {
             if (entry.status() != Status.VALID || entry.save() == null) {
                 // Unknown metadata cannot match a difficulty or player filter.
@@ -148,7 +161,8 @@ public final class SavedTournamentsView {
             return (allLevels || save.checkpoint().difficulty().name().equalsIgnoreCase(level))
                     && save.checkpoint().players().stream()
                             .anyMatch(player -> player.name().toLowerCase(Locale.ROOT).contains(query));
-        }).toList();
+        }).sorted(Comparator.comparing((LoadResult entry) -> entry.status() != Status.VALID
+                || entry.save() == null).thenComparing(chronological).thenComparing(LoadResult::id)).toList();
 
         count.setText(filtered.size() + " of " + entries.size() + " saved tournaments");
         results.getChildren().clear();
