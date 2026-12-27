@@ -6,6 +6,7 @@ import java.util.List;
 import Model.GameSetup.PlayerColor;
 import Model.GameSetup.PlayerAvatar;
 import Model.TurnTimerOption;
+import Model.CustomBoardDefinition;
 import javafx.animation.FadeTransition;
 import javafx.animation.ParallelTransition;
 import javafx.animation.ScaleTransition;
@@ -699,5 +700,45 @@ public class GameSetupView {
      */
     public Button getBackButton() {
         return backButton;
+    }
+    /**
+     * Creates the player setup lobby for a custom board.
+     */
+    public GameSetupView(CustomBoardDefinition board) {
+
+        this(false, customBoardInfo(board));
+
+        String difficulty = switch (board.difficulty()) {
+            case EASY -> "Easy";
+            case MEDIUM -> "Medium";
+            case HARD -> "Hard";
+        };
+
+        difficultyBox.getItems().setAll(difficulty);
+        difficultyBox.setValue(difficulty);
+        difficultyBox.setDisable(true);
+        difficultyBox.setId("custom-board-difficulty");
+
+        root.setId("custom-board-setup");
+
+        backButton.setText("Back to Boards");
+        backButton.setId("back-to-custom-boards");
+
+        startButton.setId("start-custom-board-button");
+    }
+
+    private static Label customBoardInfo(
+            CustomBoardDefinition board) {
+
+        java.util.Objects.requireNonNull(board);
+
+        Label info = new Label(
+                "Custom board: " + board.name());
+
+        info.setId("custom-board-setup-name");
+        info.setWrapText(true);
+        info.getStyleClass().add("setup-subtitle");
+
+        return info;
     }
 }
