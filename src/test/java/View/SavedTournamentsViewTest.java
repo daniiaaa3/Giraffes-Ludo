@@ -57,6 +57,10 @@ class SavedTournamentsViewTest {
     }
 
     private LoadResult entry(String first, GameDifficulty difficulty, boolean active) {
+        return entry(first, difficulty, active, TIME);
+    }
+
+    private LoadResult entry(String first, GameDifficulty difficulty, boolean active, Instant savedAt) {
         List<PlayerEntry> players = List.of(new PlayerEntry(first, PlayerColor.RED),
                 new PlayerEntry("Nay", PlayerColor.BLUE));
         TournamentSession s = new TournamentSession(players, difficulty, 3);
@@ -66,9 +70,9 @@ class SavedTournamentsViewTest {
             s.startRound();
             GameState game = GameState.forDifficulty(players, new Random(42), difficulty);
             game.setTurnTimer(TurnTimerOption.SECONDS_60, 22000);
-            save = TournamentSave.captureActive(s, TurnTimerOption.SECONDS_60, game, TIME);
+            save = TournamentSave.captureActive(s, TurnTimerOption.SECONDS_60, game, savedAt);
         } else {
-            save = TournamentSave.captureBetweenRounds(s, TurnTimerOption.OFF, TIME);
+            save = TournamentSave.captureBetweenRounds(s, TurnTimerOption.OFF, savedAt);
         }
         return new LoadResult(s.getId(), Status.VALID, save, "");
     }
@@ -91,6 +95,14 @@ class SavedTournamentsViewTest {
     private TextField search() { return (TextField) node("saved-tournaments-search"); }
     @SuppressWarnings("unchecked")
     private ComboBox<String> filter() { return (ComboBox<String>) node("saved-tournaments-difficulty"); }
+
+    @SuppressWarnings("unchecked")
+    private ComboBox<String> order() { return (ComboBox<String>) node("saved-tournaments-order"); }
+
+    private List<String> rowIds() {
+        return ((VBox) node("saved-tournaments-list")).getChildren().stream()
+                .map(Node::getId).toList();
+    }
 
     @Test void emptyStateAndBackNavigation() throws Exception {
         open(List.of(), null);
@@ -124,12 +136,46 @@ class SavedTournamentsViewTest {
             search().setText("  yArA ");
             assertEquals("1 of 2 saved tournaments", count());
             assertTrue(has("saved-tournament-" + a.id()));
+            order().setValue("Oldest first");
             filter().setValue("Hard");
             assertEquals("0 of 2 saved tournaments", count());
             assertTrue(has("saved-tournaments-empty"));
             fire("saved-tournaments-clear");
             assertEquals("2 of 2 saved tournaments", count());
             assertEquals("All difficulties", filter().getValue());
+            assertEquals("Newest first", order().getValue());
+            assertEquals("", search().getText());
+        });
+    }
+
+    @Test void sortingUsesSavedDatesAndKeepsUnreadableSlotsLast() throws Exception {
+        LoadResult older = entry("Yara", GameDifficulty.EASY, false, TIME.plusSeconds(60));
+        LoadResult newer = entry("Marwa", GameDifficulty.HARD, false, TIME.plusSeconds(120));
+        LoadResult damaged = corrupt();
+        open(List.of(damaged, older, newer), null);
+        FxSupport.fx(() -> {
+            assertEquals(List.of("saved-tournament-" + newer.id(),
+                    "saved-tournament-" + older.id()), rowIds().subList(0, 2));
+            assertEquals(3, rowIds().size());
+            order().setValue("Oldest first");
+            assertEquals(List.of("saved-tournament-" + older.id(),
+                    "saved-tournament-" + newer.id()), rowIds().subList(0, 2));
+            assertEquals(3, rowIds().size());
+            assertFalse(has("resume-tournament-" + damaged.id()));
+            assertTrue(has("delete-tournament-" + damaged.id()));
+        });
+    }
+
+    @Test void refreshingEntriesRetainsSelectedSortOrder() throws Exception {
+        LoadResult older = entry("Yara", GameDifficulty.EASY, false, TIME.plusSeconds(60));
+        LoadResult newer = entry("Marwa", GameDifficulty.EASY, false, TIME.plusSeconds(120));
+        open(List.of(newer), null);
+        FxSupport.fx(() -> {
+            order().setValue("Oldest first");
+            view.setEntries(List.of(newer, older), null);
+            assertEquals("Oldest first", order().getValue());
+            assertEquals(List.of("saved-tournament-" + older.id(),
+                    "saved-tournament-" + newer.id()), rowIds());
         });
     }
 
