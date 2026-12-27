@@ -104,6 +104,33 @@ public class GameState {
                 new GameBoardTopology(difficulty),
                 new TurnManager(players, random), ProtectedSquares.none());
     }
+    /**
+     * Creates a local multiplayer match using a saved custom board.
+     */
+    public static GameState forCustomBoard(
+            List<PlayerEntry> players,
+            Random random,
+            CustomBoardDefinition customBoard) {
+
+        if (customBoard == null) {
+            throw new IllegalArgumentException(
+                    "Custom board is required.");
+        }
+
+        EasyBoard board = new EasyBoard();
+
+        GameBoardTopology topology = new GameBoardTopology(
+                customBoard.difficulty(),
+                board,
+                new FixedSpecialSquarePlacementStrategy(
+                        customBoard.placement()));
+
+        return new GameState(
+                board,
+                topology,
+                new TurnManager(players, random),
+                ProtectedSquares.none());
+    }
 
     /**
      * Team Battle factory. The UI must opt in explicitly; ordinary factories
