@@ -39,6 +39,15 @@ public final class LearningLabView {
             +"-fx-border-color:-edu-edd9e4;-fx-border-radius:16;-fx-effect:dropshadow(gaussian,rgba(113,54,88,0.08),12,0.12,0,3);";
 
     private final GameTheme educationTheme;
+    private Runnable studyPlanner;
+
+    public void setOnStudyPlanner(Runnable action) {
+        studyPlanner = action;
+    }
+
+    public GameTheme getEducationTheme() {
+        return educationTheme;
+    }
 
     public LearningLabView() {
         this(GameTheme.CLASSIC_PASTEL);
@@ -108,6 +117,13 @@ public final class LearningLabView {
             b.setMaxWidth(Double.MAX_VALUE);HBox.setHgrow(b,Priority.ALWAYS);b.setDisable(profile.level(level).available()==0);levels.getChildren().add(b);
         }
         VBox practice=panel(practiceTitle,detail,adaptive,review,label("Practice by difficulty",12,MUTED,true),levels);
+        if (studyPlanner != null) {
+            Button plan = button("Gigi’s Study Planner", false, studyPlanner);
+            plan.setId("learning-study-planner");
+            plan.setMaxWidth(Double.MAX_VALUE);
+            practice.getChildren().addAll(plan,
+                    label("Schedule reviews, set goals and track your study streak.", 12, MUTED, false));
+        }
         practice.setMinWidth(0);breakdown.setMinWidth(0);
         HBox analysis=new HBox(12,breakdown,practice);HBox.setHgrow(breakdown,Priority.ALWAYS);HBox.setHgrow(practice,Priority.ALWAYS);
         breakdown.setPrefWidth(470);practice.setPrefWidth(470);
