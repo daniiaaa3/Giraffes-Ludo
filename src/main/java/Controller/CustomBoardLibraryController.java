@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.UUID;
 
 import Model.CustomBoardDefinition;
 import Model.CustomBoardRepository;
@@ -120,5 +121,59 @@ public final class CustomBoardLibraryController {
     public int getVisibleCount() {
 
         return getVisibleBoards().size();
+    }
+    /**
+     * Creates an independent copy of a saved board.
+     */
+    public CustomBoardDefinition duplicateBoard(UUID id)
+            throws IOException {
+
+        Objects.requireNonNull(id);
+
+        CustomBoardDefinition original =
+                repository.load(id).orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "The selected board no longer exists."));
+
+        String suffix = " (copy)";
+
+        String name = original.name();
+
+        int maxLength =
+                CustomBoardDefinition.MAX_NAME_LENGTH
+                - suffix.length();
+
+        if (name.codePointCount(0, name.length())
+                > maxLength) {
+
+            name = name.substring(
+                    0, name.offsetByCodePoints(0, maxLength));
+        }
+
+        CustomBoardDefinition copy =
+                CustomBoardDefinition.create(
+                        name + suffix,
+                        original.openEditor());
+
+        repository.save(copy);
+
+        reload();
+
+        return copy;
+    }
+
+    /**
+     * Deletes a saved board by its unique ID.
+     */
+    public boolean deleteBoard(UUID id)
+            throws IOException {
+
+        Objects.requireNonNull(id);
+
+        boolean deleted = repository.delete(id);
+
+        reload();
+
+        return deleted;
     }
 }

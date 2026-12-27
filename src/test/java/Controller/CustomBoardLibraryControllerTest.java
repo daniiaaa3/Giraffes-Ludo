@@ -384,4 +384,145 @@ class CustomBoardLibraryControllerTest {
             Files.createDirectories(directory);
         }
     }
+    @Test
+    void duplicatePreservesLayoutWithNewIdentity()
+            throws IOException {
+
+        CustomBoardDefinition original =
+                createBoard("Safari", GameDifficulty.HARD, 1);
+
+        controller.reload();
+
+        CustomBoardDefinition copy =
+                controller.duplicateBoard(original.id());
+
+        assertNotEquals(original.id(), copy.id());
+
+        assertEquals("Safari (copy)", copy.name());
+
+        assertEquals(original.difficulty(), copy.difficulty());
+
+        assertEquals(original.placement(), copy.placement());
+
+        assertEquals(2, controller.getTotalCount());
+
+        assertEquals(
+                original,
+                repository.load(original.id()).orElseThrow());
+
+        assertEquals(
+                copy,
+                repository.load(copy.id()).orElseThrow());
+    }
+
+    @Test
+    void duplicateSupportsMaximumLengthNames()
+            throws IOException {
+
+        String longName = "\uD83E\uDD92".repeat(60);
+
+        CustomBoardDefinition original =
+                createBoard(longName, GameDifficulty.EASY, 1);
+
+        controller.reload();
+
+        CustomBoardDefinition copy =
+                controller.duplicateBoard(original.id());
+
+        assertTrue(copy.name().endsWith(" (copy)"));
+
+        assertEquals(
+                CustomBoardDefinition.MAX_NAME_LENGTH,
+                copy.name().codePointCount(
+                        0, copy.name().length()));
+
+        assertEquals(original.placement(), copy.placement());
+    }
+
+    @Test
+    void duplicateRejectsBoardDeletedSinceReload()
+            throws IOException {
+
+        CustomBoardDefinition original =
+                createBoard("Original", GameDifficulty.EASY, 1);
+
+        controller.reload();
+
+        repository.delete(original.id());
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> controller.duplicateBoard(original.id()));
+
+        assertTrue(repository.list().boards().isEmpty());
+    }
+
+    @Test
+    void deleteRemovesOnlySelectedBoard()
+            throws IOException {
+
+        CustomBoardDefinition first =
+                createBoard("Same Name", GameDifficulty.EASY, 1);
+
+        CustomBoardDefinition second =
+                createBoard("Same Name", GameDifficulty.EASY, 2);
+
+        controller.reload();
+
+        assertTrue(controller.deleteBoard(first.id()));
+
+        assertTrue(repository.load(first.id()).isEmpty());
+
+        assertEquals(
+                second,
+                repository.load(second.id()).orElseThrow());
+
+        assertEquals(List.of(second), controller.getAllBoards());
+
+        assertEquals(1, controller.getTotalCount());
+    }
+
+    @Test
+    void deletingMissingBoardReturnsFalse()
+            throws IOException {
+
+        controller.reload();
+
+        assertFalse(controller.deleteBoard(UUID.randomUUID()));
+
+        assertEquals(0, controller.getTotalCount());
+    }
+
+    @Test
+    void duplicateAndDeletePreserveActiveFilters()
+            throws IOException {
+
+        CustomBoardDefinition original =
+                createBoard("Safari", GameDifficulty.HARD, 1);
+
+        createBoard("Ocean", GameDifficulty.EASY, 2);
+
+        controller.reload();
+
+        controller.setSearchText("Safari");
+        controller.setDifficultyFilter(GameDifficulty.HARD);
+
+        CustomBoardDefinition copy =
+                controller.duplicateBoard(original.id());
+
+        assertEquals(2, controller.getVisibleCount());
+        assertEquals(3, controller.getTotalCount());
+
+        assertTrue(controller.deleteBoard(original.id()));
+
+        assertEquals(List.of(copy), controller.getVisibleBoards());
+
+        assertEquals("safari", controller.getSearchText());
+
+        assertEquals(
+                GameDifficulty.HARD,
+                controller.getDifficultyFilter());
+
+        assertEquals(2, controller.getTotalCount());
+    }
 }
