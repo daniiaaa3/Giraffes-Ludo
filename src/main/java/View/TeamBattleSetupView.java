@@ -18,7 +18,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
@@ -40,6 +40,7 @@ public final class TeamBattleSetupView {
     private final TextField teamB = teamField("Team B", "team-name-b");
     private final GameSetupView playerSetup;
     private final Button historyButton = Theme.secondary("Team Battle History");
+    private final Button savedButton = Theme.secondary("Saved Team Battles");
 
     public TeamBattleSetupView() {
         this(GameSettings.DEFAULT_TURN_TIMER);
@@ -49,9 +50,9 @@ public final class TeamBattleSetupView {
         Label heading = Theme.label("Choose your teams", "pg-heading");
         Label format = Theme.chip("2 VS 2", "pg-chip-lilac");
         historyButton.setId("team-battle-history-button");
-        javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox header = new HBox(10, heading, format, spacer, historyButton);
+        savedButton.setId("saved-team-battles-button");
+        savedButton.setAccessibleText("Open saved Team Battle matches");
+        FlowPane header = new FlowPane(10, 8, heading, format, savedButton, historyButton);
         header.setAlignment(Pos.CENTER_LEFT);
 
         GridPane names = new GridPane();
@@ -146,6 +147,7 @@ public final class TeamBattleSetupView {
     public Button getStartButton() { return playerSetup.getStartButton(); }
     public Button getBackButton() { return playerSetup.getBackButton(); }
     public Button getHistoryButton() { return historyButton; }
+    public Button getSavedButton() { return savedButton; }
     public TextField getTeamNameField(TeamId id) {
         Objects.requireNonNull(id, "Team ID");
         return id == TeamId.A ? teamA : teamB;

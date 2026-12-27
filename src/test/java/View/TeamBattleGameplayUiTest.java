@@ -82,7 +82,7 @@ class TeamBattleGameplayUiTest {
         });
     }
 
-    @Test void selectedDifficultyStartsRealTeamBoardWithNoStandardSave() throws Exception {
+    @Test void selectedDifficultyStartsRealTeamBoardWithDedicatedSave() throws Exception {
         openAndStart("Hard");
         assertTrue(archive().loadAll().records().isEmpty());
         FxSupport.fx(() -> {
@@ -94,9 +94,23 @@ class TeamBattleGameplayUiTest {
                     .getTeam(TeamBattleRules.TeamId.A).members().stream().map(PlayerEntry::name).toList());
             assertEquals("0 / 8", ((Label) id("team-progress-a")).getText());
             assertEquals("0 / 8", ((Label) id("team-progress-b")).getText());
-            assertFalse(gameplay().getSaveGameButton().isVisible());
+            assertTrue(gameplay().getSaveGameButton().isVisible());
+            assertTrue(gameplay().getSaveGameButton().isManaged());
+            assertFalse(gameplay().getSaveGameButton().isDisabled());
+            assertEquals("Save Team Battle", gameplay().getSaveGameButton().getText());
             assertNotNull(FxSupport.button(scene.getRoot(), "Roll Dice"));
+            assertFalse(state.isSaveCheckpoint(), "ordinary save format must remain unavailable");
+            assertTrue(state.isTeamBattleSaveCheckpoint());
+            gameplay().getSaveGameButton().fire();
         });
+        assertFalse(Files.exists(home.resolve(".giraffes-ludo/saved-game.properties")));
+        assertFalse(Files.exists(home.resolve(".giraffes-ludo/saved-tournaments")));
+        var saved = new Model.TeamBattleSaveRepository(
+                home.resolve(".giraffes-ludo/saved-team-battles")).loadAll();
+        assertEquals(1, saved.size());
+        assertEquals(Model.TeamBattleSaveRepository.Status.VALID, saved.get(0).status());
+        assertEquals(GameDifficulty.HARD, saved.get(0).save().difficulty());
+        assertTrue(archive().loadAll().records().isEmpty(), "an unfinished team match is not history");
     }
 
     @Test void assistantStatusAndSelectablePiecesUsePartnersColor() throws Exception {
@@ -196,7 +210,8 @@ class TeamBattleGameplayUiTest {
         FxSupport.settle(scene);
         FxSupport.fx(() -> {
             assertTrue(id("team-results-retry-save").isVisible());
-            assertTrue(((Label) id("team-archive-status")).getText().contains("Could not save"));
+            assertEquals("Could not finish saving this match. Retry before leaving.",
+                    ((Label) id("team-archive-status")).getText());
         });
         Files.delete(folder);
         FxSupport.click(scene.getRoot(), "Retry Save");

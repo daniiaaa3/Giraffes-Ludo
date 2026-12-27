@@ -24,7 +24,26 @@ public final class TournamentSession {
     /** Equal points and wins share a competition rank (1, 1, 3...). */
     public record Standing(int rank, PlayerEntry player, int points, int wins) { }
 
-    private final UUID id = UUID.randomUUID();
+    /**
+     * In-progress tournament metadata. The active board, if any, is saved
+     * separately; standings are derived from these immutable round results.
+     */
+    public record Checkpoint(UUID id, List<PlayerEntry> players,
+                             GameDifficulty difficulty, int totalRounds,
+                             Phase phase, List<RoundResult> rounds) {
+        public Checkpoint {
+            if (id == null || players == null || difficulty == null
+                    || phase == null || rounds == null
+                    || players.stream().anyMatch(java.util.Objects::isNull)
+                    || rounds.stream().anyMatch(java.util.Objects::isNull)) {
+                throw new IllegalArgumentException("Incomplete tournament checkpoint.");
+            }
+            players = List.copyOf(players);
+            rounds = List.copyOf(rounds);
+        }
+    }
+
+    private final UUID id;
     private final List<PlayerEntry> players;
     private final GameDifficulty difficulty;
     private final int totalRounds;
@@ -33,6 +52,12 @@ public final class TournamentSession {
 
     public TournamentSession(List<PlayerEntry> players,
                              GameDifficulty difficulty, int totalRounds) {
+        this(UUID.randomUUID(), players, difficulty, totalRounds);
+    }
+
+    private TournamentSession(UUID id, List<PlayerEntry> players,
+                              GameDifficulty difficulty, int totalRounds) {
+        this.id = java.util.Objects.requireNonNull(id);
         this.players = new GameSetup().validate(players);
         if (difficulty == null) {
             throw new IllegalArgumentException("Choose a difficulty.");
@@ -42,6 +67,49 @@ public final class TournamentSession {
         }
         this.difficulty = difficulty;
         this.totalRounds = totalRounds;
+    }
+
+    /** Only in-progress tournaments can be resumed. */
+    public Checkpoint createCheckpoint() {
+        if (phase != Phase.PLAYING && phase != Phase.BETWEEN_ROUNDS) {
+            throw new IllegalStateException("Only an in-progress tournament can be saved.");
+        }
+        return new Checkpoint(id, players, difficulty, totalRounds, phase, rounds);
+    }
+
+    /**
+     * Replays validated completed rounds to reconstruct scores and the phase.
+     * An active round is reopened without awarding any additional points.
+     */
+    public static TournamentSession restore(Checkpoint checkpoint) {
+        if (checkpoint == null) {
+            throw new IllegalArgumentException("Tournament checkpoint is missing.");
+        }
+        if (checkpoint.phase() != Phase.PLAYING
+                && checkpoint.phase() != Phase.BETWEEN_ROUNDS) {
+            throw new IllegalArgumentException("Tournament checkpoint is not resumable.");
+        }
+        TournamentSession restored = new TournamentSession(checkpoint.id(),
+                checkpoint.players(), checkpoint.difficulty(), checkpoint.totalRounds());
+        int completed = checkpoint.rounds().size();
+        if (completed >= restored.getTotalRounds()
+                || (checkpoint.phase() == Phase.BETWEEN_ROUNDS && completed == 0)) {
+            throw new IllegalArgumentException("Invalid completed round count.");
+        }
+        for (RoundResult round : checkpoint.rounds()) {
+            int expected = restored.startRound();
+            if (round.number() != expected) {
+                throw new IllegalArgumentException("Tournament rounds must be consecutive.");
+            }
+            restored.recordRound(expected, round.result());
+        }
+        if (checkpoint.phase() == Phase.PLAYING) {
+            restored.startRound();
+        }
+        if (restored.getPhase() != checkpoint.phase()) {
+            throw new IllegalArgumentException("Invalid tournament checkpoint phase.");
+        }
+        return restored;
     }
 
     public UUID getId() { return id; }

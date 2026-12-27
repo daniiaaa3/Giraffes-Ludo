@@ -128,7 +128,8 @@ class TournamentFlowUiTest {
             assertEquals(TournamentSession.Phase.PLAYING, session.getPhase());
             GameplayView gameplay = gameplay();
             assertNotNull(gameplay.getRoot().lookup("#tournament-round-indicator"));
-            assertFalse(gameplay.getSaveGameButton().isVisible());
+            assertTrue(gameplay.getSaveGameButton().isVisible());
+            assertEquals("Save Tournament", gameplay.getSaveGameButton().getText());
             assertNotNull(FxSupport.button(scene.getRoot(), "Roll Dice"));
         });
     }
@@ -168,6 +169,7 @@ class TournamentFlowUiTest {
         assertFalse(Files.exists(home.resolve(".giraffes-ludo/game-history.csv")),
                 "tournament rounds must not enter ordinary match history");
         assertFalse(Files.exists(home.resolve(".giraffes-ludo/saved-game.properties")));
+        assertEquals(Model.TournamentSaveRepository.Status.NONE, saves().load(session.getId()).status());
         var archive = new Model.TournamentHistoryRepository(home.resolve(".giraffes-ludo/tournament-history"));
         assertEquals(1, archive.loadAll().records().size());
         assertEquals(List.of(players.get(0)), archive.loadAll().records().get(0).champions());
@@ -185,6 +187,79 @@ class TournamentFlowUiTest {
         FxSupport.click(scene.getRoot(), "Main Menu");
         assertNull(FxSupport.fx(this::session));
         assertEquals(1, archive.loadAll().records().size());
+    }
+
+    @Test void activeRoundSaveUsesSeparateSlotAndResumesRealBoard() throws Exception {
+        openAndFill(false);
+        FxSupport.click(scene.getRoot(), "Start Tournament");
+        TournamentSession original = FxSupport.fx(this::session);
+        GameState state = FxSupport.fx(() -> (GameState) field("activeGameState"));
+        FxSupport.click(scene.getRoot(), "Save Tournament");
+        var loaded = saves().load(original.getId());
+        assertEquals(Model.TournamentSaveRepository.Status.VALID, loaded.status());
+        assertEquals(state.getActivePlayer(), loaded.save().restoreActiveRound().orElseThrow().getActivePlayer());
+        assertFalse(Files.exists(home.resolve(".giraffes-ludo/saved-game.properties")));
+        // Exercise a fresh application instance against the same persisted slot.
+        restartApplication();
+        FxSupport.click(scene.getRoot(), "Tournament Mode");
+        FxSupport.settle(scene);
+        FxSupport.click(scene.getRoot(), "Saved Tournaments");
+        FxSupport.settle(scene);
+        FxSupport.click(scene.getRoot(), "Continue Tournament");
+        FxSupport.fx(() -> {
+            assertEquals(original.getId(), session().getId());
+            assertEquals(TournamentSession.Phase.PLAYING, session().getPhase());
+            assertEquals(0, session().getCompletedRounds());
+            assertEquals(loaded.save().activeRoundSnapshot().pieces(),
+                    ((GameState) field("activeGameState")).createSnapshot().pieces());
+            assertNotNull(FxSupport.button(scene.getRoot(), "Save Tournament"));
+        });
+    }
+
+    @Test void betweenRoundsAutoSaveThenResumePreservesPointsAndRoundNumber() throws Exception {
+        openAndFill(false);
+        FxSupport.click(scene.getRoot(), "Start Tournament");
+        TournamentSession original = FxSupport.fx(this::session);
+        GameplayView oldView = FxSupport.fx(this::gameplay);
+        GameResult result = new GameResult(original.getPlayers(), original.getDifficulty(),
+                Duration.ofMinutes(2), Instant.EPOCH);
+        FxSupport.fx(() -> finish(oldView, original, 1, result));
+        assertEquals(Model.TournamentSaveRepository.Status.VALID, saves().load(original.getId()).status());
+        FxSupport.click(scene.getRoot(), "Save & Exit");
+        FxSupport.click(scene.getRoot(), "Tournament Mode");
+        FxSupport.settle(scene);
+        FxSupport.click(scene.getRoot(), "Saved Tournaments");
+        FxSupport.settle(scene);
+        FxSupport.click(scene.getRoot(), "Continue Tournament");
+        FxSupport.fx(() -> {
+            assertEquals("tournament-standings", scene.getRoot().getId());
+            assertEquals(original.getId(), session().getId());
+            assertEquals(1, session().getCompletedRounds());
+            assertEquals(original.getStandings(), session().getStandings());
+        });
+        FxSupport.click(scene.getRoot(), "Play Next Round");
+        FxSupport.fx(() -> {
+            assertEquals(TournamentSession.Phase.PLAYING, session().getPhase());
+            assertEquals(1, session().getCompletedRounds());
+            assertEquals("TOURNAMENT • 2 / 3", ((Label) gameplay().getRoot()
+                    .lookup("#tournament-round-indicator")).getText());
+        });
+    }
+
+    private Model.TournamentSaveRepository saves() {
+        return new Model.TournamentSaveRepository(home.resolve(".giraffes-ludo/saved-tournaments"));
+    }
+
+    private void restartApplication() throws Exception {
+        FxSupport.fx(app::stop);
+        FxSupport.closeAllWindows();
+        FxSupport.fx(() -> {
+            app = new LudoApplication();
+            Stage stage = new Stage();
+            app.start(stage);
+            scene = stage.getScene();
+        });
+        FxSupport.settle(scene);
     }
 
     @SuppressWarnings("unchecked")

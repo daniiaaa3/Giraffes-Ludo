@@ -457,6 +457,28 @@ public class GameState {
         return teamBattleRules == null && !isGameOver() && rules.isAwaitingRoll();
     }
 
+    /** Separate save eligibility: ordinary and team save formats cannot mix. */
+    public boolean isTeamBattleSaveCheckpoint() {
+        return teamBattleRules != null && !isGameOver()
+                && rules.isAwaitingRoll() && !pendingUltraBoostSurprise
+                && teamBattleRules.winningTeam(this::getFinishedPieceCount).isEmpty();
+    }
+
+    /** Snapshot only a fully settled, unfinished team turn. */
+    public TeamBattleCheckpoint createTeamBattleCheckpoint() {
+        if (!isTeamBattleSaveCheckpoint()) {
+            throw new IllegalStateException("Team Battle must be waiting for a dice roll.");
+        }
+        Map<PlayerColor, Integer> counts = new EnumMap<>(PlayerColor.class);
+        for (PlayerEntry player : getPlayers()) {
+            counts.put(player.color(), turnManager.getCompletedTurns(player));
+        }
+        return new TeamBattleCheckpoint(
+                teamBattleRules.getTeam(TeamBattleRules.TeamId.A).name(),
+                teamBattleRules.getTeam(TeamBattleRules.TeamId.B).name(),
+                snapshotPosition(false), counts);
+    }
+
     /**
      * Captures the complete state of this match.
      *
@@ -525,7 +547,7 @@ public class GameState {
             throw new IllegalArgumentException("Saved game is missing.");
         }
         try {
-            return restoreChecked(snapshot);
+            return restoreChecked(snapshot, null);
         } catch (IllegalStateException | NullPointerException
                 | IndexOutOfBoundsException error) {
             throw new IllegalArgumentException(
@@ -534,7 +556,27 @@ public class GameState {
         }
     }
 
-    private static GameState restoreChecked(GameSnapshot s) {
+    /**
+     * Restore a team match with cooperative rules intact. Personal finishers
+     * are deliberately not marked as finished in TurnManager or RankingTracker.
+     */
+    public static GameState restoreTeamBattle(TeamBattleCheckpoint checkpoint) {
+        if (checkpoint == null) {
+            throw new IllegalArgumentException("Saved Team Battle is missing.");
+        }
+        try {
+            GameState game = restoreChecked(checkpoint.board(), checkpoint.rules());
+            game.turnManager.restoreTeamTurnCounts(checkpoint.completedTurns());
+            if (!game.isTeamBattleSaveCheckpoint()) {
+                throw new IllegalArgumentException("The saved Team Battle is not resumable.");
+            }
+            return game;
+        } catch (IllegalStateException | NullPointerException | IndexOutOfBoundsException error) {
+            throw new IllegalArgumentException("The saved Team Battle is inconsistent.", error);
+        }
+    }
+
+    private static GameState restoreChecked(GameSnapshot s, TeamBattleRules teams) {
         Map<BoardCell, SpecialSquarePlacementStrategy.QuestionDifficulty>
                 questions = new java.util.HashMap<>();
         s.questionSquares().forEach((cell, level) -> questions.put(cell,
@@ -553,7 +595,7 @@ public class GameState {
                 s.skippedPlayers());
 
         GameState game = new GameState(
-                easy, topology, turns, ProtectedSquares.none());
+                easy, topology, turns, ProtectedSquares.none(), teams);
         game.rules.restoreAwaitingRoll(
                 s.consecutiveSixes(), s.bonusRollPending());
 
@@ -581,24 +623,32 @@ public class GameState {
             }
         }
 
-        for (PlayerEntry ranked : s.ranking()) {
-            if (!game.hasFinished(ranked) || !game.ranking.complete(ranked)) {
+        if (teams != null) {
+            if (!s.ranking().isEmpty() || !s.finishedPlayers().isEmpty()
+                    || teams.winningTeam(game::getFinishedPieceCount).isPresent()) {
                 throw new IllegalArgumentException(
-                        "The saved ranking is not consistent.");
+                        "A completed team match or individual ranking cannot be resumed.");
             }
-        }
-        if (game.isGameOver()) {
-            throw new IllegalArgumentException(
-                    "The saved game was already finished.");
-        }
-        if (!new java.util.HashSet<>(game.ranking.getRanking())
-                .equals(s.finishedPlayers())) {
-            throw new IllegalArgumentException(
-                    "The saved finished players do not match the ranking.");
-        }
-        if (s.finishedPlayers().contains(turns.getActivePlayer())) {
-            throw new IllegalArgumentException(
-                    "A finished player cannot be the active player.");
+        } else {
+            for (PlayerEntry ranked : s.ranking()) {
+                if (!game.hasFinished(ranked) || !game.ranking.complete(ranked)) {
+                    throw new IllegalArgumentException(
+                            "The saved ranking is not consistent.");
+                }
+            }
+            if (game.isGameOver()) {
+                throw new IllegalArgumentException(
+                        "The saved game was already finished.");
+            }
+            if (!new java.util.HashSet<>(game.ranking.getRanking())
+                    .equals(s.finishedPlayers())) {
+                throw new IllegalArgumentException(
+                        "The saved finished players do not match the ranking.");
+            }
+            if (s.finishedPlayers().contains(turns.getActivePlayer())) {
+                throw new IllegalArgumentException(
+                        "A finished player cannot be the active player.");
+            }
         }
         if (s.elapsedMillis() < 0) {
             throw new IllegalArgumentException(

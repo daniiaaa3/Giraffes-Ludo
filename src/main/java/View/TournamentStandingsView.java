@@ -29,6 +29,7 @@ public final class TournamentStandingsView {
     private final Button retryButton = Theme.secondary("Retry Save");
     private final Label archiveStatus = Theme.label("", "pg-caption");
     private final Button nextButton = Theme.primary("Play Next Round");
+    private final Button saveExitButton = Theme.secondary("Save & Exit");
 
     public TournamentStandingsView(TournamentSession tournament) {
         boolean completed = tournament.getPhase() == TournamentSession.Phase.COMPLETED;
@@ -142,7 +143,11 @@ public final class TournamentStandingsView {
         retryButton.setId("tournament-retry-save");
         retryButton.setVisible(false);
         retryButton.setManaged(false);
-        HBox actions = new HBox(12, menuButton, retryButton, historyButton, nextButton);
+        saveExitButton.setId("tournament-save-exit");
+        saveExitButton.setVisible(!completed);
+        saveExitButton.setManaged(!completed);
+        javafx.scene.layout.FlowPane actions = new javafx.scene.layout.FlowPane(12, 8,
+                menuButton, retryButton, historyButton, saveExitButton, nextButton);
         actions.setAlignment(Pos.CENTER_RIGHT);
         actions.setMaxWidth(760);
         StackPane footer = new StackPane(actions);
@@ -196,6 +201,17 @@ public final class TournamentStandingsView {
         retryButton.setVisible(!success);
         retryButton.setManaged(!success);
     }
+
+    public void showCheckpointStatus(String message) {
+        archiveStatus.setText(message);
+        archiveStatus.setVisible(true);
+        archiveStatus.setManaged(true);
+        archiveStatus.setStyle("");
+        retryButton.setVisible(false);
+        retryButton.setManaged(false);
+    }
+
+    public Button getSaveExitButton() { return saveExitButton; }
 
     public void setArchiveReadOnly() {
         historyButton.setVisible(false);
