@@ -15,7 +15,12 @@ import Model.CustomBoardDefinition;
 import Model.CustomBoardEditor;
 import Model.CustomBoardRepository;
 import Model.GameDifficulty;
+import Model.GameState;
+import Model.GameSetup.PlayerColor;
 
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.TextField;
@@ -27,6 +32,7 @@ class CustomBoardApplicationUiTest {
     Path home;
 
     private String previousHome;
+    private LudoApplication application;
 
     @BeforeAll
     static void initializeJavaFx() throws Exception {
@@ -70,7 +76,8 @@ class CustomBoardApplicationUiTest {
 
             Stage stage = new Stage();
 
-            new LudoApplication().start(stage);
+            application = new LudoApplication();
+            application.start(stage);
 
             return stage.getScene();
         });
@@ -378,5 +385,236 @@ class CustomBoardApplicationUiTest {
 
                     name.getText());
         });
+    }
+    private CustomBoardDefinition savePlayableBoard(
+            GameDifficulty difficulty) throws Exception {
+
+        CustomBoardEditor editor =
+                new CustomBoardEditor(difficulty);
+
+        editor.randomize(new Random(42));
+
+        CustomBoardDefinition board =
+                CustomBoardDefinition.create(
+                        "Playable Board", editor);
+
+        repository().save(board);
+
+        return board;
+    }
+
+    @Test
+    void playButtonDisabledWhenLibraryIsEmpty()
+            throws Exception {
+
+        Scene scene = launch();
+
+        click(scene, "custom-board-button");
+
+        FxSupport.fx(() -> {
+
+            Button play = (Button)
+                    scene.getRoot().lookup("#library-play");
+
+            assertNotNull(play);
+            assertTrue(play.isVisible());
+            assertTrue(play.isDisabled());
+        });
+    }
+
+    @Test
+    void playButtonDisabledWhenNoBoardMatchesSearch()
+            throws Exception {
+
+        savePlayableBoard(GameDifficulty.MEDIUM);
+
+        Scene scene = launch();
+
+        click(scene, "custom-board-button");
+
+        FxSupport.fx(() -> {
+
+            Button play = (Button)
+                    scene.getRoot().lookup("#library-play");
+
+            assertFalse(play.isDisabled());
+
+            TextField search = (TextField)
+                    scene.getRoot().lookup("#library-search");
+
+            search.setText("No matching board");
+
+            assertTrue(play.isDisabled());
+
+            search.clear();
+
+            assertFalse(play.isDisabled());
+        });
+    }
+
+    @Test
+    void customSetupLocksDifficultyAndReturnsToLibrary()
+            throws Exception {
+
+        savePlayableBoard(GameDifficulty.MEDIUM);
+
+        Scene scene = launch();
+
+        click(scene, "custom-board-button");
+        click(scene, "library-play");
+
+        FxSupport.fx(() -> {
+
+            assertEquals(
+                    "custom-board-setup",
+                    scene.getRoot().getId());
+
+            ComboBox<?> difficulty = (ComboBox<?>)
+                    scene.getRoot()
+                            .lookup("#custom-board-difficulty");
+
+            assertNotNull(difficulty);
+            assertTrue(difficulty.isDisabled());
+            assertEquals("Medium", difficulty.getValue());
+
+            Label name = (Label)
+                    scene.getRoot()
+                            .lookup("#custom-board-setup-name");
+
+            assertTrue(name.getText().contains(
+                    "Playable Board"));
+        });
+
+        click(scene, "back-to-custom-boards");
+
+        FxSupport.fx(() ->
+
+            assertEquals(
+                    "custom-board-library",
+                    scene.getRoot().getId())
+        );
+    }
+
+    private void startAndVerifyCustomGame(
+            GameDifficulty difficulty) throws Exception {
+
+        CustomBoardDefinition board =
+                savePlayableBoard(difficulty);
+
+        Scene scene = launch();
+
+        click(scene, "custom-board-button");
+        click(scene, "library-play");
+
+        FxSupport.fx(() -> {
+
+            var fields = FxSupport.find(
+                    scene.getRoot(),
+                    node -> node instanceof TextField
+                            && FxSupport.shown(node));
+
+            assertEquals(2, fields.size());
+
+            ((TextField) fields.get(0)).setText("Nay");
+            ((TextField) fields.get(1)).setText("Yara");
+
+            var tiles = FxSupport.find(
+                    scene.getRoot(),
+                    node -> node instanceof ToggleButton
+                            && node.getUserData() != null);
+
+            for (int i = 0; i < 4; i++) {
+
+                ToggleButton tile =
+                        (ToggleButton) tiles.get(i);
+
+                if (tile.getUserData() == PlayerColor.RED) {
+                    tile.setSelected(true);
+                }
+            }
+
+            for (int i = 4; i < 8; i++) {
+
+                ToggleButton tile =
+                        (ToggleButton) tiles.get(i);
+
+                if (tile.getUserData() == PlayerColor.BLUE) {
+                    tile.setSelected(true);
+                }
+            }
+        });
+
+        click(scene, "start-custom-board-button");
+
+        var field = LudoApplication.class
+                .getDeclaredField("activeGameState");
+
+        field.setAccessible(true);
+
+        GameState state = FxSupport.fx(
+                () -> (GameState) field.get(application));
+
+        assertNotNull(state);
+
+        assertEquals(difficulty, state.getDifficulty());
+
+        var expected = board.createTopology();
+        var actual = state.getBoardTopology();
+
+        assertEquals(
+                expected.getSafeSquares(),
+                actual.getSafeSquares());
+
+        assertEquals(
+                expected.getQuestionSquares(),
+                actual.getQuestionSquares());
+
+        assertEquals(
+                expected.getSurpriseSquares(),
+                actual.getSurpriseSquares());
+
+        assertEquals(2, state.getPlayers().size());
+
+        FxSupport.fx(() -> {
+
+            assertTrue(scene.getRoot()
+                    .getStyleClass().contains("gameplay-root"));
+
+            assertFalse(FxSupport.button(
+                    scene.getRoot(), "Roll Dice").isDisabled());
+
+            if (difficulty == GameDifficulty.EASY) {
+
+                assertFalse(FxSupport.find(
+                        scene.getRoot(),
+                        node -> node instanceof EasyBoardView)
+                        .isEmpty());
+
+            } else {
+
+                assertFalse(FxSupport.find(
+                        scene.getRoot(),
+                        node -> node instanceof AdvancedBoardView)
+                        .isEmpty());
+            }
+        });
+    }
+
+    @Test
+    void startsCustomEasyGame() throws Exception {
+
+        startAndVerifyCustomGame(GameDifficulty.EASY);
+    }
+
+    @Test
+    void startsCustomMediumGame() throws Exception {
+
+        startAndVerifyCustomGame(GameDifficulty.MEDIUM);
+    }
+
+    @Test
+    void startsCustomHardGame() throws Exception {
+
+        startAndVerifyCustomGame(GameDifficulty.HARD);
     }
 }

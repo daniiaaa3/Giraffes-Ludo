@@ -1194,6 +1194,8 @@ public class LudoApplication extends Application {
                                 scene, board),
 
                         () -> showMainMenu(scene));
+        view.setOnPlay(
+                board -> showCustomBoardSetup(scene, board));
 
         scene.setRoot(view.getRoot());
     }
@@ -1250,6 +1252,42 @@ public class LudoApplication extends Application {
                         settings.getSettings().theme(),
 
                         () -> showCustomBoardLibrary(scene));
+
+        scene.setRoot(view.getRoot());
+    }
+    /**
+     * Opens the player setup for a selected custom board.
+     */
+    private void showCustomBoardSetup(
+            Scene scene,
+            CustomBoardDefinition board) {
+
+        GameSetupView view = new GameSetupView(board);
+
+        view.setSelectedTurnTimer(
+                settings.getSettings().turnTimer());
+
+        new GameSetupController(
+                view,
+                new GameSetup(),
+                () -> showCustomBoardLibrary(scene),
+                players -> {
+
+                    GameState state =
+                            GameState.forCustomBoard(
+                                    players,
+                                    new Random(),
+                                    board);
+
+                    state.setTurnTimer(
+                            view.getSelectedTurnTimer(), 0);
+
+                    startGameplay(
+                            scene,
+                            state,
+                            false,
+                            false);
+                });
 
         scene.setRoot(view.getRoot());
     }

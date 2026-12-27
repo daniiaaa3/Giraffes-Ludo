@@ -89,13 +89,16 @@ public final class CustomBoardLibraryView {
             Theme.primary("Create Board");
 
     private final Button editButton =
-            Theme.primary("Edit Board");
-
+            Theme.secondary("Edit Board");
     private final Button refreshButton =
             Theme.secondary("Refresh");
 
     private final Button backButton =
             Theme.secondary("Main Menu");
+    private Consumer<CustomBoardDefinition> onPlay;
+
+    private final Button playButton =
+            Theme.primary("Play Board");
 
     private boolean updatingList;
 
@@ -350,18 +353,23 @@ public final class CustomBoardLibraryView {
         editButton.setMaxWidth(Double.MAX_VALUE);
 
         editButton.setDisable(true);
+        playButton.setId("library-play");
+        playButton.setMaxWidth(Double.MAX_VALUE);
+        playButton.setDisable(true);
+        playButton.setVisible(false);
+        playButton.setManaged(false);
+
+        HBox actions = new HBox(10, editButton, playButton);
+
+        HBox.setHgrow(editButton, Priority.ALWAYS);
+        HBox.setHgrow(playButton, Priority.ALWAYS);
 
         VBox panel = new VBox(
-
                 10,
-
                 selectedName,
-
                 selectedDetails,
-
                 previewHolder,
-
-                editButton);
+                actions);
 
         panel.setPadding(new Insets(14));
 
@@ -588,6 +596,8 @@ public final class CustomBoardLibraryView {
         previewHolder.getChildren().clear();
 
         editButton.setDisable(board == null);
+        playButton.setDisable(
+                board == null || onPlay == null);
 
         if (board == null) {
 
@@ -834,5 +844,28 @@ public final class CustomBoardLibraryView {
 
                             + secondary + ";");
         }
+    }
+    public void setOnPlay(
+            Consumer<CustomBoardDefinition> onPlay) {
+
+        this.onPlay = Objects.requireNonNull(onPlay);
+
+        playButton.setVisible(true);
+        playButton.setManaged(true);
+
+        playButton.setDisable(
+                boards.getSelectionModel()
+                        .getSelectedItem() == null);
+
+        playButton.setOnAction(event -> {
+
+            CustomBoardDefinition selected =
+                    boards.getSelectionModel()
+                            .getSelectedItem();
+
+            if (selected != null) {
+                this.onPlay.accept(selected);
+            }
+        });
     }
 }
