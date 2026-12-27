@@ -57,6 +57,7 @@ public class MainMenuView {
     private final Button soloButton;
     private final Button reviewButton;
     private final Button continueButton;
+    private final Button customBoardButton;
     private final Button challengeButton;
     private final Button tournamentButton;
     private final Button teamBattleButton;
@@ -111,6 +112,16 @@ public class MainMenuView {
                 "#2E8B63", "#DDF4E8");
         continueButton.setId("continue-game-button");
         setContinueAvailable(false, null);
+        customBoardButton = tile(
+                "Custom Board Studio",
+                GameIcons.Kind.BLOCKS,
+                "#61439B",
+                "#EEE6FA");
+
+        customBoardButton.setId("custom-board-button");
+
+        tooltip(customBoardButton,
+                "Create and edit your own Ludo boards");
         challengeButton = tile("Challenge Mode", GameIcons.Kind.TARGET,
                 "#B4701A", "#FFF1D6");
         challengeButton.setId("challenge-mode-button");
@@ -173,7 +184,21 @@ public class MainMenuView {
         grid.setId("main-menu-navigation-grid");
         Button[] destinations = {challengeButton, historyButton, howToPlayButton, learningLabButton,
                 tournamentButton, teamBattleButton, questionsButton, reviewButton};
-        VBox nav = new VBox(12, playModes, continueButton, grid);
+        HBox boardActions = new HBox(
+                10, continueButton, customBoardButton);
+
+        HBox.setHgrow(
+                continueButton, Priority.ALWAYS);
+
+        HBox.setHgrow(
+                customBoardButton, Priority.ALWAYS);
+
+        continueButton.setPrefWidth(205);
+
+        customBoardButton.setPrefWidth(205);
+
+        VBox nav = new VBox(
+                12, playModes, boardActions, grid);
         nav.setMaxWidth(430);
         nav.setFillWidth(true);
 
@@ -757,4 +782,8 @@ public class MainMenuView {
     public Button getQuestionsButton() { return questionsButton; }
     public Button getHowToPlayButton() { return howToPlayButton; }
     public Button getLearningLabButton() { return learningLabButton; }
+    public Button getCustomBoardButton() {
+
+        return customBoardButton;
+    }
 }

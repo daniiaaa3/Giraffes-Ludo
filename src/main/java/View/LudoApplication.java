@@ -18,6 +18,10 @@ import Controller.QuestionManagementController;
 import Controller.SettingsController;
 import Controller.GameHistoryController;
 import Controller.GameHistorySaveController;
+import Controller.CustomBoardLibraryController;
+import Controller.CustomBoardStudioController;
+import Model.CustomBoardDefinition;
+import Model.CustomBoardRepository;
 import Model.AdminAuthenticationService;
 import Model.Challenge;
 import Model.ChallengeType;
@@ -105,6 +109,17 @@ public class LudoApplication extends Application {
     private final Model.TeamBattleHistoryRepository teamBattleHistory =
             new Model.TeamBattleHistoryRepository(Path.of(System.getProperty("user.home"),
                     ".giraffes-ludo", "team-battle-history"));
+    private final CustomBoardRepository customBoardRepository =
+
+            new CustomBoardRepository(
+
+                    Path.of(
+
+                            System.getProperty("user.home"),
+
+                            ".giraffes-ludo",
+
+                            "custom-boards"));
 
     @Override
     public void start(Stage primaryStage) {
@@ -231,6 +246,8 @@ public class LudoApplication extends Application {
         view.getTeamBattleButton().setOnAction(event -> showTeamBattleSetup(scene));
         view.getSoloButton().setOnAction(event -> showSoloSetup(scene));
         view.getReviewButton().setOnAction(event -> showReviewArchive(scene));
+        view.getCustomBoardButton().setOnAction(
+                event -> showCustomBoardLibrary(scene));
         scene.setRoot(view.getRoot());
     }
 
@@ -1152,5 +1169,88 @@ public class LudoApplication extends Application {
     }
     public static void main(String[] args) {
         launch(args);
+    }
+    /**
+     * Opens the saved custom board library.
+     */
+    private void showCustomBoardLibrary(Scene scene) {
+
+        CustomBoardLibraryController controller =
+
+                new CustomBoardLibraryController(
+                        customBoardRepository);
+
+        CustomBoardLibraryView view =
+
+                new CustomBoardLibraryView(
+
+                        controller,
+
+                        settings.getSettings().theme(),
+
+                        () -> showNewCustomBoard(scene),
+
+                        board -> showExistingCustomBoard(
+                                scene, board),
+
+                        () -> showMainMenu(scene));
+
+        scene.setRoot(view.getRoot());
+    }
+
+    /**
+     * Creates a new custom board draft.
+     */
+    private void showNewCustomBoard(Scene scene) {
+
+        CustomBoardStudioController controller =
+
+                new CustomBoardStudioController(
+
+                        customBoardRepository,
+
+                        GameDifficulty.EASY);
+
+        CustomBoardStudioView view =
+
+                new CustomBoardStudioView(
+
+                        controller,
+
+                        settings.getSettings().theme(),
+
+                        () -> showCustomBoardLibrary(scene));
+
+        scene.setRoot(view.getRoot());
+    }
+
+    /**
+     * Opens a previously saved custom board.
+     */
+    private void showExistingCustomBoard(
+
+            Scene scene,
+
+            CustomBoardDefinition board) {
+
+        CustomBoardStudioController controller =
+
+                new CustomBoardStudioController(
+
+                        customBoardRepository,
+
+                        board);
+
+        CustomBoardStudioView view =
+
+                new CustomBoardStudioView(
+
+                        controller,
+
+                        settings.getSettings().theme(),
+
+                        () -> showCustomBoardLibrary(scene));
+
+        scene.setRoot(view.getRoot());
     }
 }
