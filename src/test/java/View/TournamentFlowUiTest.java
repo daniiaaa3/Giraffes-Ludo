@@ -189,6 +189,64 @@ class TournamentFlowUiTest {
         assertEquals(1, archive.loadAll().records().size());
     }
 
+    @Test void tournamentHistoryReturnsToSameFiltersAndScrollPosition() throws Exception {
+        var archive = new Model.TournamentHistoryRepository(
+                home.resolve(".giraffes-ludo/tournament-history"));
+        var players = List.of(new PlayerEntry("Yara", PlayerColor.RED),
+                new PlayerEntry("Nay", PlayerColor.BLUE));
+        for (int i = 0; i < 8; i++) {
+            var tournament = new TournamentSession(players, GameDifficulty.EASY, 3);
+            for (int j = 0; j < 3; j++) {
+                int round = tournament.startRound();
+                tournament.recordRound(round, new GameResult(players, GameDifficulty.EASY,
+                        Duration.ofMinutes(2), Instant.EPOCH.plusSeconds(i * 10L + j)));
+            }
+            archive.save(tournament);
+        }
+
+        FxSupport.click(scene.getRoot(), "Tournament Mode");
+        FxSupport.settle(scene);
+        FxSupport.click(scene.getRoot(), "Tournament History");
+        FxSupport.settle(scene);
+
+        var archiveRoot = FxSupport.fx(() -> scene.getRoot());
+        var scroll = FxSupport.fx(() -> (javafx.scene.control.ScrollPane)
+                archiveRoot.lookup("#tournament-history-scroll"));
+        FxSupport.fx(() -> {
+            ((TextField) archiveRoot.lookup("#tournament-history-search")).setText("Nay");
+            historyCombo(archiveRoot, "tournament-history-difficulty").setValue("Easy");
+            historyCombo(archiveRoot, "tournament-history-order").setValue("Oldest first");
+        });
+        FxSupport.settle(scene);
+        double savedPosition = FxSupport.fx(() -> {
+            assertTrue(scroll.getContent().getBoundsInLocal().getHeight()
+                    > scroll.getViewportBounds().getHeight(), "archive must actually scroll");
+            scroll.setVvalue(0.65);
+            return scroll.getVvalue();
+        });
+
+        FxSupport.click(archiveRoot, "View Results");
+        FxSupport.settle(scene);
+        FxSupport.click(scene.getRoot(), "Back to Tournament History");
+        FxSupport.settle(scene);
+
+        FxSupport.fx(() -> {
+            assertSame(archiveRoot, scene.getRoot());
+            assertEquals("Nay", ((TextField) archiveRoot.lookup("#tournament-history-search")).getText());
+            assertEquals("Easy", historyCombo(archiveRoot, "tournament-history-difficulty").getValue());
+            assertEquals("Oldest first", historyCombo(archiveRoot, "tournament-history-order").getValue());
+            assertEquals(savedPosition, scroll.getVvalue(), 0.001);
+            assertEquals("8 of 8 completed tournaments",
+                    ((Label) archiveRoot.lookup("#tournament-history-count")).getText());
+        });
+        assertEquals(8, archive.loadAll().records().size(), "viewing history must not create new records");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ComboBox<String> historyCombo(javafx.scene.Parent root, String id) {
+        return (ComboBox<String>) root.lookup("#" + id);
+    }
+
     @Test void activeRoundSaveUsesSeparateSlotAndResumesRealBoard() throws Exception {
         openAndFill(false);
         FxSupport.click(scene.getRoot(), "Start Tournament");
