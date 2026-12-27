@@ -96,6 +96,21 @@ public final class GameDialog {
                 + "Return to the main menu anyway?");
     }
 
+    /** Leaving keeps the last explicitly saved tournament checkpoint. */
+    public static boolean confirmLeaveTournament(Window owner) {
+        return show(owner, Type.CONFIRM,
+                "Leave this tournament?",
+                "Your saved checkpoint will be kept. Progress since the last save "
+                + "will be lost. Return to the main menu?");
+    }
+
+    /** Ending a championship explicitly removes its saved checkpoint. */
+    public static boolean confirmEndTournament(Window owner) {
+        return show(owner, Type.CONFIRM,
+                "End this tournament?",
+                "This will delete the saved tournament and its unfinished progress. Continue?");
+    }
+
     /**
      * Builds and displays a modal window with no operating-system title bar.
      *
