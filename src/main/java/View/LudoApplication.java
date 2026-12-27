@@ -1181,9 +1181,22 @@ public class LudoApplication extends Application {
             warning = "Tournament history could not be opened. Please try again.";
         }
         TournamentHistoryView view = new TournamentHistoryView(data, warning, back, record -> {
+            // Keep the actual archive screen, including search, filters and sort order.
+            var archiveRoot = scene.getRoot();
+            var scroll = (javafx.scene.control.ScrollPane)
+                    archiveRoot.lookup("#tournament-history-scroll");
+            double scrollPosition = scroll.getVvalue();
+
             TournamentStandingsView detail = new TournamentStandingsView(record.toSession());
             detail.setArchiveReadOnly();
-            detail.getMenuButton().setOnAction(event -> showTournamentHistory(scene, back));
+            detail.getMenuButton().setOnAction(event -> {
+                if (scene.getRoot() != detail.getRoot()) return;
+                scene.setRoot(archiveRoot);
+                // Restore the position after the original archive has been laid out again.
+                archiveRoot.applyCss();
+                archiveRoot.layout();
+                scroll.setVvalue(scrollPosition);
+            });
             scene.setRoot(detail.getRoot());
         });
         scene.setRoot(view.getRoot());

@@ -2,6 +2,7 @@ package View;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -20,6 +21,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -31,6 +33,7 @@ public final class TournamentHistoryView {
     private final VBox results = new VBox(12);
     private final TextField search = new TextField();
     private final ComboBox<String> difficulty = new ComboBox<>();
+    private final ComboBox<String> order = new ComboBox<>();
     private final Label count = Theme.label("", "pg-body");
     private final DateTimeFormatter date = DateTimeFormatter
             .ofPattern("dd MMM yyyy  •  HH:mm", Locale.ENGLISH).withZone(ZoneId.systemDefault());
@@ -46,6 +49,9 @@ public final class TournamentHistoryView {
         Label eyebrow = Theme.label("GIRAFFES LUDO  |  ARCHIVE", "pg-eyebrow");
         Label title = Theme.label("Tournament History", "pg-title");
         Label subtitle = Theme.label("Revisit championships, standings and round results.", "pg-body");
+        title.setWrapText(true);
+        subtitle.setWrapText(true);
+        search.setMinWidth(0);
         search.setPromptText("Search player or champion...");
         search.setId("tournament-history-search");
         search.setAccessibleText("Search tournaments");
@@ -57,9 +63,24 @@ public final class TournamentHistoryView {
         difficulty.setAccessibleText("Filter by difficulty");
         difficulty.getStyleClass().add("setup-count");
         difficulty.setPrefWidth(145);
-        HBox filters = new HBox(10, search, difficulty);
+        order.getItems().addAll("Newest first", "Oldest first");
+        order.setValue("Newest first");
+        order.setId("tournament-history-order");
+        order.setAccessibleText("Sort tournaments by completion date");
+        order.getStyleClass().add("setup-count");
+        order.setPrefWidth(145);
+        Button clear = Theme.secondary("Clear");
+        clear.setId("tournament-history-clear");
+        clear.setAccessibleText("Clear tournament history filters");
+        clear.setOnAction(event -> {
+            search.clear();
+            difficulty.setValue("All difficulties");
+            order.setValue("Newest first");
+        });
+        FlowPane filters = new FlowPane(10, 8, difficulty, order, clear);
         filters.setAlignment(Pos.CENTER_LEFT);
-        VBox header = new VBox(7, eyebrow, title, subtitle, filters, count);
+        count.setId("tournament-history-count");
+        VBox header = new VBox(7, eyebrow, title, subtitle, search, filters, count);
         header.setPadding(new Insets(18, 22, 12, 22));
         header.getStyleClass().add("pg-card");
         header.setMaxWidth(900);
@@ -76,11 +97,13 @@ public final class TournamentHistoryView {
         headerHolder.setPadding(new Insets(16, 22, 8, 22));
         root.setTop(headerHolder);
 
+        results.setId("tournament-history-list");
         results.setMaxWidth(900);
         StackPane content = new StackPane(results);
         content.setAlignment(Pos.TOP_CENTER);
         content.setPadding(new Insets(6, 22, 12, 22));
         ScrollPane scroll = new ScrollPane(content);
+        scroll.setId("tournament-history-scroll");
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("pg-scroll");
@@ -96,21 +119,26 @@ public final class TournamentHistoryView {
         root.setBottom(footer);
         search.textProperty().addListener((obs, old, value) -> refresh(false));
         difficulty.valueProperty().addListener((obs, old, value) -> refresh(false));
+        order.valueProperty().addListener((obs, old, value) -> refresh(false));
         refresh(true);
     }
 
     private void refresh(boolean animate) {
         String query = search.getText() == null ? "" : search.getText().strip().toLowerCase(Locale.ROOT);
         String level = difficulty.getValue();
+        Comparator<TournamentHistoryRecord> chronological =
+                Comparator.comparing(TournamentHistoryRecord::completedAt);
+        if (!"Oldest first".equals(order.getValue())) chronological = chronological.reversed();
         List<TournamentHistoryRecord> filtered = records.stream().filter(record ->
                 (level == null || level.equals("All difficulties") || record.difficulty().name().equalsIgnoreCase(level))
                 && record.players().stream().anyMatch(player -> player.name().toLowerCase(Locale.ROOT).contains(query)))
-                .toList();
+                .sorted(chronological.thenComparing(TournamentHistoryRecord::id)).toList();
         count.setText(filtered.size() + " of " + records.size() + " completed tournaments");
         results.getChildren().clear();
         if (filtered.isEmpty()) {
             Label empty = Theme.label(records.isEmpty() ? "Your first championship will appear here."
                     : "No tournaments match your search.", "pg-heading");
+            empty.setId("tournament-history-empty");
             empty.setWrapText(true);
             VBox box = new VBox(empty);
             box.setPadding(new Insets(26));
